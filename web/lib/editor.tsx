@@ -1,0 +1,222 @@
+"use client";
+
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ApiError, get, isOffline, post } from "./api";
+import type { ChatMessage, CheckReport, Clip, EditReport, Job, Material, Notes, ProjectState } from "./types";
+import { materials as listMaterials, snap } from "./values";
+
+export interface Notice {
+  id: number;
+  text: string;
+  problem: boolean;
+}
+
+type Event =
+  | { type: "hello" | "reload" }
+  | { type: "changed"; version: string; dirty: boolean; jobs: Job[] }
+  | { type: "note"; text: string }
+  | { type: "notes"; notes: Notes }
+  | { type: "edited"; edit: EditReport }
+  | { type: "checked"; job: number; report: CheckReport }
+  | { type: "chat"; working: boolean; typing?: string; message?: ChatMessage };
+
+export interface EditCommand {
+  id: string;
+  params?: Record<string, unknown>;
+}
+
+function useEditorState() {
+  const [state, setState] = useState<ProjectState | null>(null);
+  const [status, setStatus] = useState<"starting" | "offline" | "ready">("starting");
+  const [notes, setNotes] = useState<Notes | null>(null);
+  const [reports, setReports] = useState<Record<string, CheckReport>>({});
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const [selected, select] = useState<number[]>([]);
+  const [playhead, setPlayhead] = useState(0);
+  const [byAgent, setByAgent] = useState<number[]>([]);
+  const [chat, setChat] = useState<ChatMessage[]>([]);
+  const [typing, setTyping] = useState("");
+  const [working, setWorking] = useState(false);
+  const version = useRef<string | null>(null);
+  const reading = useRef<Promise<void> | null>(null);
+  const noticeId = useRef(0);
+
+  const tell = useCallback((text: string, problem = false) => {
+    const id = ++noticeId.current;
+    setNotices((all) => [...all.slice(-3), { id, text, problem }]);
+    setTimeout(() => setNotices((all) => all.filter((n) => n.id !== id)), problem ? 9000 : 4000);
+  }, []);
+
+  const fail = useCallback(
+    (e: unknown) => {
+      if (isOffline(e)) setStatus("offline");
+      else tell(e instanceof Error ? e.message : String(e), true);
+    },
+    [tell],
+  );
+
+  const show = useCallback((next: ProjectState) => {
+    version.current = next.version;
+    setState(next);
+    setStatus("ready");
+    const alive = new Set([...(next.sequence?.video ?? []), ...(next.sequence?.audio ?? [])].flatMap((t) => t.items.map((c) => c.clip)));
+    select((ids) => (ids.every((id) => alive.has(id)) ? ids : ids.filter((id) => alive.has(id))));
+  }, []);
+
+  /** Read the project again. Calls made while one is running share the next answer. */
+  const refresh = useCallback(async () => {
+    if (reading.current) await reading.current.catch(() => {});
+    reading.current ??= get<ProjectState>("/api/state")
+      .then(show)
+      .finally(() => {
+        reading.current = null;
+      });
+    await reading.current;
+  }, [show]);
+
+  const readAll = useCallback(async () => {
+    try {
+      await refresh();
+      const [found, talk, checks] = await Promise.all([
+        get<Notes>("/api/notes").catch(() => null),
+        get<{ messages: ChatMessage[]; working: boolean }>("/api/chat").catch(() => ({ messages: [], working: false })),
+        get<Record<string, CheckReport>>("/api/exports").catch(() => ({})),
+      ]);
+      setNotes(found);
+      setChat(talk.messages);
+      setWorking(talk.working);
+      setReports(checks);
+    } catch (e) {
+      fail(e);
+    }
+  }, [refresh, fail]);
+
+  const onEvent = useCallback(
+    (event: Event) => {
+      switch (event.type) {
+        case "hello":
+        case "reload":
+          void readAll();
+          break;
+        case "changed":
+          if (event.version !== version.current) refresh().catch(fail);
+          else setState((s) => s && { ...s, dirty: event.dirty, jobs: event.jobs });
+          break;
+        case "note":
+          tell(event.text, true);
+          break;
+        case "notes":
+          setNotes(event.notes);
+          break;
+        case "edited":
+          setByAgent((ids) => [...new Set([...ids, ...event.edit.added, ...event.edit.changed])]);
+          setChat((all) => [...all, { from: "edit", edit: event.edit }]);
+          break;
+        case "checked":
+          setReports((all) => ({ ...all, [event.job]: event.report }));
+          break;
+        case "chat":
+          setWorking(event.working);
+          if (event.typing) setTyping((t) => t + event.typing);
+          if (event.message) {
+            const message = event.message;
+            setTyping("");
+            setChat((all) => [...all, message]);
+          }
+          if (!event.working) setTyping("");
+      }
+    },
+    [readAll, refresh, fail, tell],
+  );
+
+  useEffect(() => {
+    let source: EventSource | null = null;
+    let retry: ReturnType<typeof setTimeout>;
+    const connect = () => {
+      source = new EventSource("/api/events");
+      source.onmessage = (e: MessageEvent<string>) => onEvent(JSON.parse(e.data) as Event);
+      source.onerror = () => {
+        source?.close();
+        setStatus("offline");
+        retry = setTimeout(connect, 2500);
+      };
+    };
+    connect();
+    return () => {
+      clearTimeout(retry);
+      source?.close();
+    };
+  }, [onEvent]);
+
+  /** Run something that changes the project, then read it again. Returns null if it was refused. */
+  const act = useCallback(
+    async <T,>(path: string, body?: unknown): Promise<T | null> => {
+      try {
+        const result = await post<T>(path, body);
+        await refresh();
+        return result;
+      } catch (e) {
+        if (e instanceof ApiError && e.code === "stale") {
+          await refresh().catch(fail);
+          tell("The project had just changed, so that edit was not made. Try it again.", true);
+        } else fail(e);
+        return null;
+      }
+    },
+    [refresh, fail, tell],
+  );
+
+  const edit = useCallback(
+    (label: string, ...edits: EditCommand[]) => act<EditReport & { results: unknown[] }>("/api/edit", { version: version.current, label, edits }),
+    [act],
+  );
+
+  const recipe = useCallback((name: string, inputs: object = {}) => act<EditReport>("/api/recipe", { version: version.current, recipe: name, ...inputs }), [act]);
+  const command = useCallback((id: string, params: object = {}) => act<{ result: unknown }>("/api/command", { id, params }), [act]);
+
+  const switchProject = useCallback(
+    async (path: string, body: object) => {
+      const next = await act<ProjectState>(path, body);
+      if (!next) return false;
+      select([]);
+      setPlayhead(0);
+      setByAgent([]);
+      await readAll();
+      return true;
+    },
+    [act, readAll],
+  );
+
+  const seek = useCallback(
+    (ticks: number) => setPlayhead(snap(Math.min(ticks, state?.sequence?.duration ?? 0), state?.frameTicks || 1)),
+    [state?.sequence?.duration, state?.frameTicks],
+  );
+
+  const clips = useMemo(() => {
+    const all = new Map<number, { clip: Clip; track: string }>();
+    state?.sequence?.video.forEach((t, i) => t.items.forEach((clip) => all.set(clip.clip, { clip, track: `V${i + 1}` })));
+    state?.sequence?.audio.forEach((t, i) => t.items.forEach((clip) => all.set(clip.clip, { clip, track: `A${i + 1}` })));
+    return all;
+  }, [state?.sequence]);
+
+  const items = useMemo(() => new Map<number, Material>((state ? listMaterials(state) : []).map((m) => [m.item, m])), [state]);
+
+  return {
+    state, status, notes, reports, notices, selected, select, playhead, setPlayhead, seek, byAgent, setByAgent, chat, typing, working,
+    clips, items, tell, fail, refresh, readAll, act, edit, recipe, command, switchProject,
+  };
+}
+
+export type Editor = ReturnType<typeof useEditorState>;
+
+const EditorContext = createContext<Editor | null>(null);
+
+export function EditorProvider({ children }: { children: ReactNode }) {
+  return <EditorContext value={useEditorState()}>{children}</EditorContext>;
+}
+
+export function useEditor(): Editor {
+  const editor = use(EditorContext);
+  if (!editor) throw new Error("useEditor needs an EditorProvider");
+  return editor;
+}

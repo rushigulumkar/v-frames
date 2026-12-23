@@ -1,0 +1,74 @@
+# v-frames
+
+A video editor that an AI tool and a person use together. The AI studies the footage, writes a plan, edits a real timeline and checks its own work. The person approves the plan, can change anything, and exports the video.
+
+It runs on your own computer. The backend is Rust, built on [FilmCraft](https://github.com/storytold/filmcraft)'s engine. The editor is a Next.js web app that opens in any browser.
+
+> **Status: early.** The web app builds and was tested in a browser against a small stand-in for the server. The Rust server is written but **has not been compiled or run yet**, so expect errors on the first build.
+
+## What it is made to do
+
+- **Materials:** raw videos, images, reference videos, voiceovers, music and sound effects, each kept apart.
+- **Shapes:** 9:16 for short videos and 16:9 for long ones, in Full HD or 4K.
+- **Voice:** text to speech with Pocket TTS, and speech to text for captions.
+- **Captions:** whole lines, or a few words at a time with the spoken word in colour.
+- **Editing:** a timeline, editing by words, cuts on the beat, punch-ins, speed ramps, music that drops under speech, and FilmCraft's effects.
+- **Export:** on the CPU, or on the GPU when the computer has one that works. Every finished file is checked for faults.
+- **AI tools:** a chat with Claude Code, and an MCP address for others such as Codex and Antigravity.
+
+[docs/VFRAMES-CHECK.md](docs/VFRAMES-CHECK.md) lists what is there and what is missing, factor by factor.
+
+## Start it
+
+You need [Rust](https://rustup.rs) 1.95 or newer, [Node.js](https://nodejs.org) 20.9 or newer and, on Windows, the Visual Studio Build Tools with C++.
+
+Start the server in one terminal. The first build downloads FilmCraft and takes a while.
+
+```
+cd server
+cargo run --release
+```
+
+Start the editor in a second one, then open <http://localhost:3012>.
+
+```
+cd web
+npm install
+npm run build
+npm run start
+```
+
+Optional: `pip install pocket-tts` for the voices, and `claude auth login` for the chat.
+
+Your videos, projects and exports stay in `data/`, which Git ignores.
+
+## How it is built
+
+| Folder | What it holds |
+| --- | --- |
+| `server/` | The Rust server on port 3013: projects, safe edits, materials, voice, captions, export, file check, and the tools for AI |
+| `web/` | The Next.js and TypeScript editor on port 3012 |
+| `docs/` | The factor list and the checks against it |
+| `research/`, `reference/` | Papers and other people's code, kept on the author's computer and left out of Git |
+
+The rules the server keeps:
+
+- An edit list is one undo step. If one part fails, nothing changes.
+- An edit based on an old version of the project is refused.
+- The AI's edits wait until a person approves its plan, and only a person can export.
+- The AI gets no file, web or export tools from v-frames.
+- Only this computer can connect.
+
+## AI tools and logins
+
+v-frames runs the official, unmodified Claude Code, and each person signs in to it themselves. v-frames never asks for, stores or shares a login.
+
+**Before selling or hosting v-frames:** OpenAI does not allow the normal Codex login in commercial or hosted products, so Codex would need its "Sign in with ChatGPT" service or an API key. Anthropic requires its Commercial Terms if Claude Code is supplied with a product. H.264 and H.265 may need patent licences.
+
+## Credits
+
+- **[FilmCraft](https://github.com/storytold/filmcraft)** by the ArtCraft team and contributors, MIT or Apache-2.0. v-frames uses its engine unchanged, at commit `323d345`. v-frames is a separate project and is not endorsed by the ArtCraft team. A packaged version of v-frames must include FilmCraft's licence and `NOTICE`, which also cover the fonts it carries.
+- **[Kinewright](https://github.com/CanadaApollo6/Kinewright)**, GPL-3.0. Ideas only: the conversation beside the picture, edit cards, transcript editing and safe edits. None of its code is used here.
+- **Research papers:** Cassette-Editor, VIVID, Video Harness and VE-Coder. Links are in [docs/VIDEO-EDITING-FACTORS.md](docs/VIDEO-EDITING-FACTORS.md#sources).
+- **[Pocket TTS](https://github.com/kyutai-labs/pocket-tts)** by Kyutai, a separate program that v-frames runs if it is installed. Check each voice's licence before you use it in an advert.
+- **[Next.js](https://nextjs.org)** and **[React](https://react.dev)**, MIT.

@@ -1,0 +1,17 @@
+import type { NextConfig } from "next";
+
+const server = "http://127.0.0.1:3013";
+
+const nextConfig: NextConfig = {
+  cacheComponents: true,
+  partialPrefetching: true,
+  // Live events must arrive one by one, not in compressed blocks.
+  compress: false,
+  // Making a voiceover or studying a long video can take minutes.
+  experimental: { proxyTimeout: 15 * 60 * 1000 },
+  async rewrites() {
+    return [{ source: "/api/:path*", destination: `${server}/api/:path*` }];
+  },
+};
+
+export default nextConfig;

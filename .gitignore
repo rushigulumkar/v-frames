@@ -1,0 +1,17 @@
+# Other people's source code, kept only to read. See README.md.
+/reference/
+
+# Research papers belong to their authors. Kept on this PC, linked in the docs.
+/research/*.pdf
+
+# Your videos, projects, exports and chats.
+/data/
+
+# Built or downloaded again on each computer.
+/server/target/
+node_modules/
+.next/
+*.tsbuildinfo
+
+# Never share settings with secrets.
+.env*

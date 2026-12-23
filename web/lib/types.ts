@@ -1,0 +1,188 @@
+/** The shapes the Rust server sends. All times are ticks unless a name says seconds. */
+
+export const TICKS = 254_016_000_000;
+
+export type Kind = "video" | "image" | "reference" | "voiceover" | "music" | "sound";
+
+export interface Param {
+  value: string;
+  keyframes: number;
+}
+
+export interface ClipEffect {
+  effect: string;
+  enabled: boolean;
+  params: Record<string, Param>;
+}
+
+export interface Clip {
+  clip: number;
+  item: number;
+  name: string;
+  start: number;
+  end: number;
+  duration: number;
+  sourceIn: number;
+  speed: number;
+  gainDb: number;
+  enabled: boolean;
+  link: number | null;
+  effects: ClipEffect[];
+}
+
+export interface Track {
+  id: number;
+  name: string;
+  locked: boolean;
+  enabled: boolean;
+  muted: boolean;
+  solo: boolean;
+  items: Clip[];
+}
+
+export interface Marker {
+  id: number;
+  start: number;
+  name: string;
+}
+
+export interface Sequence {
+  id: number;
+  name: string;
+  settings: { width: number; height: number };
+  duration: number;
+  markers: Marker[];
+  video: Track[];
+  audio: Track[];
+}
+
+export interface BinItem {
+  item: number;
+  name: string;
+  type: string;
+  duration: number;
+}
+
+export interface Bin {
+  id: number;
+  name: string;
+  children: (BinItem | Bin)[];
+}
+
+export interface Job {
+  id: number;
+  label: string;
+  kind: string;
+  progress: number;
+  etaSeconds: number | null;
+  status: string;
+  finished: boolean;
+  result: { path?: string; error?: string; encoder?: string; warnings?: string[] } | null;
+}
+
+export type Device = "cpu" | "gpu";
+
+export interface RenderDevices {
+  cpu: { threads: number };
+  gpu: { name: string | null; draws: boolean; encodes: boolean };
+  gpuUsable: boolean;
+}
+
+export interface ProjectState {
+  version: string;
+  dirty: boolean;
+  project: { name: string; path: string | null; root: Bin };
+  sequence: Sequence | null;
+  frameTicks: number;
+  undo: string | null;
+  redo: string | null;
+  jobs: Job[];
+}
+
+export interface Brief {
+  goal: string;
+  audience: string;
+  platform: string;
+  length: string;
+  style: string;
+}
+
+export interface Shot {
+  start: number;
+  end: number;
+  picture: string;
+  sound: string;
+}
+
+export interface Notes {
+  brief: Brief;
+  plan: { summary: string; shots: Shot[]; approval: "waiting" | "approved" } | null;
+  findings: { item: number | null; second: number | null; text: string }[];
+  sources: Record<string, { origin: string; licence: string; madeWithAi: boolean }>;
+}
+
+export interface EditReport {
+  label: string;
+  version: string;
+  added: number[];
+  changed: number[];
+  removed: number[];
+}
+
+export interface CheckReport {
+  result: "pass" | "look" | "fail";
+  findings: { level: "pass" | "look" | "fail"; about: string; text: string; second: number | null }[];
+}
+
+export interface ChatMessage {
+  from: "you" | "claude" | "tool" | "note" | "problem" | "edit";
+  text?: string | null;
+  tool?: string;
+  edit?: EditReport;
+}
+
+export interface AgentTool {
+  id: string;
+  name: string;
+  installed: boolean;
+  signedIn?: boolean;
+  chat: boolean;
+}
+
+export interface Word {
+  i: number;
+  text: string;
+  start: number;
+  end: number;
+}
+
+export interface EffectInfo {
+  id: string;
+  name: string;
+  kind: "Video" | "Audio" | "VideoTransition" | "AudioTransition";
+  folder: string | null;
+  paramInfo: ParamInfo[];
+}
+
+export interface ParamInfo {
+  id: string;
+  label: string;
+  type?: string;
+  min?: number;
+  max?: number;
+  unit?: string;
+  options?: string[];
+}
+
+export interface CommandInfo {
+  id: string;
+  label: string;
+  params: string;
+}
+
+export interface Material {
+  item: number;
+  name: string;
+  kind: Kind;
+  duration: number;
+}

@@ -1,0 +1,426 @@
+//! Editing techniques that take many engine commands, each done as one undo step.
+
+use filmcraft_engine::{EngineError, Session};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::engine::{self, TICKS_PER_SECOND};
+use crate::error::{AppError, Result};
+use crate::materials::{self, Kind};
+
+type Step<T> = std::result::Result<T, EngineError>;
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(tag = "recipe", rename_all = "snake_case")]
+pub enum Recipe {
+    /// Put one material on the timeline: footage on V1 with its sound on A1, voiceovers on A2,
+    /// music on A3 and sound effects on A4, so none of them covers another.
+    Place {
+        item: u64,
+        /// A track such as "V2" instead of the usual one.
+        onto: Option<String>,
+        /// In ticks. Without it, pictures go after the last one and sounds go to the start.
+        time: Option<i64>,
+        /// Use exactly this time, replacing what is there. Otherwise it moves to the next free spot.
+        #[serde(default)]
+        exact: bool,
+    },
+    /// Change the video's shape. Footage is scaled to fill it, never stretched.
+    Format {
+        width: u32,
+        height: u32,
+        /// Keep the original and work on a copy, e.g. a 9:16 short from a 16:9 video.
+        #[serde(default)]
+        copy: bool,
+    },
+    /// Every second clip on a track is shown closer, which hides jump cuts.
+    PunchIns { track: usize, percent: f64 },
+    /// A slow move closer (or away, with a negative percentage) over a whole clip.
+    PushIn { clips: Vec<u64>, percent: f64 },
+    /// Change speed smoothly, in small steps. For clips without sound.
+    SpeedRamp { clip: u64, from: f64, to: f64 },
+    /// Pictures and videos one after another, each cut on a beat.
+    CutToBeat {
+        items: Vec<u64>,
+        music: u64,
+        beats_per_cut: usize,
+        #[serde(default)]
+        beats: Vec<f64>,
+    },
+    /// Music gets quieter whenever somebody speaks.
+    DuckMusic,
+    /// Very short fades on every sound cut, so none of them clicks.
+    SmoothSoundCuts,
+    /// An empty layer above everything: effects on it change the whole picture underneath.
+    AdjustmentLayer,
+    /// Turn several clips into one that moves and gets effects as a whole.
+    Group { clips: Vec<u64>, name: String },
+    /// Clips pop in with a slight overshoot, one after another.
+    PopIn { clips: Vec<u64>, stagger_frames: i64 },
+}
+
+#[derive(Clone, Debug)]
+struct Clip {
+    id: u64,
+    item: u64,
+    start: i64,
+    length: i64,
+    scale: f64,
+    linked: bool,
+    track: usize,
+}
+
+pub fn run(s: &mut Session, version: Option<&str>, recipe: Recipe) -> Result<Value> {
+    match recipe {
+        Recipe::Place { item, onto, time, exact } => engine::change(s, version, "Add to the timeline", |s| place(s, item, onto, time, exact)),
+        Recipe::Format { width, height, copy } => engine::change(s, version, &format!("Change to {width} × {height}"), |s| format(s, width, height, copy)),
+        Recipe::PunchIns { track, percent } => {
+            let zoom = within(percent, 2.0, 50.0, "The zoom")?;
+            engine::change(s, version, "Add punch-ins", |s| {
+                let clips: Vec<Clip> = clips(s, "video")?.into_iter().filter(|c| c.track == track).collect();
+                if clips.len() < 2 {
+                    return Err(refuse("Punch-ins need at least two clips on that track"));
+                }
+                for clip in clips.iter().skip(1).step_by(2) {
+                    s.execute("effects.setParam", json!({"clip": clip.id, "effect": "motion", "param": "scale", "value": clip.scale * (1.0 + zoom / 100.0)}))?;
+                }
+                Ok(json!({"clips": clips.len() / 2}))
+            })
+        }
+        Recipe::PushIn { clips: ids, percent } => {
+            let zoom = within(percent, -30.0, 50.0, "The zoom")?;
+            engine::change(s, version, "Add a slow push-in", |s| {
+                for clip in chosen(s, &ids)? {
+                    let last = clip.start + clip.length - s.sequence_rate().tick_of(1).0;
+                    key(s, &clip, "scale", clip.start, clip.scale, "easeOut")?;
+                    key(s, &clip, "scale", last, clip.scale * (1.0 + zoom / 100.0), "easeIn")?;
+                }
+                Ok(json!({"clips": ids.len()}))
+            })
+        }
+        Recipe::SpeedRamp { clip, from, to } => {
+            within(from, 10.0, 1000.0, "The first speed")?;
+            within(to, 10.0, 1000.0, "The last speed")?;
+            engine::change(s, version, "Add a speed ramp", |s| speed_ramp(s, clip, from, to))
+        }
+        Recipe::CutToBeat { items, music, beats_per_cut, beats } => {
+            let cuts = cuts(&beats, beats_per_cut, items.len());
+            if items.is_empty() || cuts.len() <= items.len() {
+                return Err(AppError::bad("The music is too short for that many pictures. Use fewer pictures, or fewer beats for each one."));
+            }
+            engine::change(s, version, "Cut to the beat", |s| cut_to_beat(s, &items, music, &cuts))
+        }
+        Recipe::DuckMusic => engine::change(s, version, "Lower music under speech", duck),
+        Recipe::SmoothSoundCuts => engine::change(s, version, "Smooth every sound cut", |s| {
+            let (mut smoothed, mut left_alone) = (0, 0);
+            for clip in clips(s, "audio")? {
+                for edge in ["in", "out"] {
+                    match s.execute("sequence.applyAudioTransition", json!({"clip": clip.id, "effect": "constant_power", "frames": 3, "edge": edge})) {
+                        Ok(_) => smoothed += 1,
+                        // a cut that already has a fade, or a clip shorter than the fade
+                        Err(_) => left_alone += 1,
+                    }
+                }
+            }
+            if smoothed == 0 {
+                return Err(refuse("There was no sound cut to smooth"));
+            }
+            Ok(json!({"smoothed": smoothed, "leftAlone": left_alone}))
+        }),
+        Recipe::AdjustmentLayer => engine::change(s, version, "Add an adjustment layer", |s| {
+            let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
+            let (length, tracks) = (q.duration().0, q.video_tracks.len());
+            if length == 0 {
+                return Err(refuse("Put something on the timeline first"));
+            }
+            let layer = s.execute("file.newAdjustmentLayer", json!({"seconds": length as f64 / TICKS_PER_SECOND}))?;
+            s.execute("sequence.addTracks", json!({"video": 1, "audio": 0}))?;
+            s.execute("timeline.place", json!({"item": layer["item"], "track": format!("V{}", tracks + 1), "time": 0, "duration": length}))
+        }),
+        Recipe::Group { clips: ids, name } => engine::change(s, version, "Group clips", |s| {
+            if ids.is_empty() {
+                return Err(refuse("Choose the clips to group"));
+            }
+            s.execute("timeline.select", json!({"clips": ids}))?;
+            s.execute("clip.nest", json!({"name": name}))
+        }),
+        Recipe::PopIn { clips: ids, stagger_frames } => engine::change(s, version, "Pop clips in", |s| {
+            let rate = s.sequence_rate();
+            for (i, clip) in chosen(s, &ids)?.iter().enumerate() {
+                let at = |frame: i64| clip.start + rate.tick_of(frame + stagger_frames.clamp(0, 30) * i as i64).0;
+                if at(12) >= clip.start + clip.length {
+                    return Err(refuse("One of these clips is too short to pop in"));
+                }
+                for (frame, size, ease) in [(0, 0.6, "easeOut"), (7, 1.06, "easeOut"), (12, 1.0, "easeIn")] {
+                    key(s, clip, "scale", at(frame), clip.scale * size, ease)?;
+                }
+                for (frame, seen) in [(0, 0.0), (4, 100.0)] {
+                    s.execute("effects.setParam", json!({"clip": clip.id, "effect": "opacity", "param": "opacity", "value": seen, "time": at(frame), "keyframe": true, "interp": "linear"}))?;
+                }
+            }
+            Ok(json!({"clips": ids.len()}))
+        }),
+    }
+}
+
+fn place(s: &mut Session, item: u64, onto: Option<String>, time: Option<i64>, exact: bool) -> Step<Value> {
+    let kind = Kind::ALL.into_iter().find(|k| materials::items_of(s, *k).contains(&item)).ok_or_else(|| refuse("Add this file to the materials first"))?;
+    let (home, picture) = match kind {
+        Kind::Video | Kind::Image | Kind::Reference => ("V1", true),
+        Kind::Voiceover => ("A2", false),
+        Kind::Music => ("A3", false),
+        Kind::Sound => ("A4", false),
+    };
+    let track = onto.filter(|t| t.starts_with('V') == picture).unwrap_or_else(|| home.into());
+    // V1 carries the main sound. A video laid over it comes without its own.
+    let with_sound = kind == Kind::Video && track == "V1";
+    let mut busy = Vec::new();
+    for (list, letter) in [("video", 'V'), ("audio", 'A')] {
+        for clip in clips(s, list)? {
+            let on = format!("{letter}{}", clip.track + 1);
+            if on == track || (with_sound && on == "A1") {
+                busy.push((clip.start, clip.start + clip.length));
+            }
+        }
+    }
+    let last = busy.iter().map(|(_, end)| *end).max().unwrap_or(0);
+    let wanted = time.unwrap_or(if picture { last } else { 0 }).max(0);
+    let length = s.project.item(filmcraft_engine::project::ItemId(item)).map_or(0, |i| i.duration().0);
+    let at = if exact { wanted } else { free_spot(busy, wanted, length) };
+    let mut request = json!({"item": item, "track": track, "time": at});
+    if with_sound {
+        request["audioTrack"] = json!("A1");
+    } else if picture {
+        request["audio"] = json!(false);
+    }
+    let placed = s.execute("timeline.place", request)?;
+    if picture {
+        let new: Vec<u64> = placed["clips"].as_array().into_iter().flatten().filter_map(Value::as_u64).collect();
+        let shown: Vec<u64> = clips(s, "video")?.into_iter().map(|c| c.id).filter(|id| new.contains(id)).collect();
+        s.execute("clip.fillFrame", json!({"clips": shown}))?;
+    }
+    Ok(json!({"clips": placed["clips"], "track": track, "time": at, "withSound": with_sound || !picture}))
+}
+
+/// The first moment from `from` where `length` fits between the busy stretches.
+fn free_spot(mut busy: Vec<(i64, i64)>, from: i64, length: i64) -> i64 {
+    busy.sort_unstable();
+    let mut at = from;
+    for (start, end) in busy {
+        if start >= at + length {
+            break;
+        }
+        at = at.max(end);
+    }
+    at
+}
+
+fn format(s: &mut Session, width: u32, height: u32, copy: bool) -> Step<Value> {
+    if copy {
+        let original = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
+        s.execute("project.select", json!({"items": [original.0]}))?;
+        let made = s.execute("edit.duplicate", json!({}))?;
+        s.execute("sequence.open", json!({"item": made["items"][0]}))?;
+    }
+    s.execute("sequence.settings", json!({"width": width, "height": height}))?;
+    let mut footage = materials::items_of(s, Kind::Video);
+    footage.extend(materials::items_of(s, Kind::Image));
+    let ids: Vec<u64> = clips(s, "video")?.into_iter().filter(|c| footage.contains(&c.item)).map(|c| c.id).collect();
+    if !ids.is_empty() {
+        s.execute("clip.fillFrame", json!({"clips": ids}))?;
+    }
+    Ok(json!({"filled": ids.len()}))
+}
+
+const RAMP_STEPS: i64 = 10;
+
+/// FilmCraft saves speed keyframes but doesn't render them yet, so a ramp is made of short pieces
+/// whose speeds change little by little.
+fn speed_ramp(s: &mut Session, id: u64, from: f64, to: f64) -> Step<Value> {
+    let clip = chosen(s, &[id])?.remove(0);
+    if clip.linked {
+        return Err(refuse("This clip has sound linked to it. Place the video without its sound, then add the ramp."));
+    }
+    let rate = s.sequence_rate();
+    let frames = clip.length / rate.tick_of(1).0.max(1);
+    let steps = RAMP_STEPS.min(frames / 3);
+    if steps < 2 {
+        return Err(refuse("This clip is too short for a speed ramp"));
+    }
+    let track = format!("V{}", clip.track + 1);
+    let first = rate.frame_at(filmcraft_engine::time::Tick(clip.start));
+    for i in 1..steps {
+        s.execute("timeline.razor", json!({"time": rate.tick_of(first + frames * i / steps).0, "track": track}))?;
+    }
+    let end = clip.start + clip.length;
+    let mut pieces: Vec<Clip> = clips(s, "video")?.into_iter().filter(|c| c.track == clip.track && c.start >= clip.start && c.start < end).collect();
+    pieces.sort_by_key(|c| c.start);
+    let speeds = speeds(from, to, pieces.len());
+    // From the last piece back, so each change of length doesn't move the pieces still to do.
+    for (piece, speed) in pieces.iter().zip(&speeds).rev() {
+        s.execute("clip.speedDuration", json!({"clips": [piece.id], "speed": speed, "ripple": true, "interpolation": "opticalFlow"}))?;
+    }
+    Ok(json!({"pieces": pieces.iter().map(|p| p.id).collect::<Vec<_>>(), "speeds": speeds}))
+}
+
+/// Even steps to the ear and eye: each speed is the one before times the same amount.
+fn speeds(from: f64, to: f64, count: usize) -> Vec<f64> {
+    let last = count.saturating_sub(1).max(1) as f64;
+    (0..count).map(|i| engine::round(from * (to / from).powf(i as f64 / last))).collect()
+}
+
+/// Cut times in seconds: the start, then every `per_cut` beats.
+fn cuts(beats: &[f64], per_cut: usize, pictures: usize) -> Vec<f64> {
+    let mut found = vec![0.0];
+    found.extend(beats.iter().copied().filter(|b| *b > 0.2).skip(per_cut.max(1) - 1).step_by(per_cut.max(1)).take(pictures));
+    found
+}
+
+fn cut_to_beat(s: &mut Session, items: &[u64], music: u64, cuts: &[f64]) -> Step<Value> {
+    let rate = s.sequence_rate();
+    let frame = |second: f64| rate.tick_of((second * TICKS_PER_SECOND / rate.tick_of(1).0.max(1) as f64).round() as i64).0;
+    let mut placed = Vec::new();
+    for (item, cut) in items.iter().zip(cuts.windows(2)) {
+        let (from, to) = (frame(cut[0]), frame(cut[1]));
+        let done = s.execute("timeline.place", json!({"item": item, "track": "V1", "time": from, "duration": to - from, "audio": false}))?;
+        placed.extend(done["clips"].as_array().into_iter().flatten().filter_map(Value::as_u64));
+    }
+    s.execute("clip.fillFrame", json!({"clips": placed}))?;
+    let end = frame(cuts[items.len()]);
+    s.execute("timeline.place", json!({"item": music, "track": "A3", "time": 0, "duration": end}))?;
+    Ok(json!({"clips": placed, "seconds": engine::round(end as f64 / TICKS_PER_SECOND)}))
+}
+
+fn duck(s: &mut Session) -> Step<Value> {
+    let music = materials::items_of(s, Kind::Music);
+    let mut speech = materials::items_of(s, Kind::Voiceover);
+    speech.extend(materials::items_of(s, Kind::Video));
+    let sounds = clips(s, "audio")?;
+    let of = |items: &[u64]| sounds.iter().filter(|c| items.contains(&c.item)).map(|c| c.id).collect::<Vec<u64>>();
+    let (music, speech) = (of(&music), of(&speech));
+    if music.is_empty() || speech.is_empty() {
+        return Err(refuse("This needs music and speech on the timeline"));
+    }
+    s.execute("essentialSound.setType", json!({"clips": speech, "type": "dialogue"}))?;
+    s.execute("essentialSound.setType", json!({"clips": music, "type": "music"}))?;
+    s.execute("essentialSound.generateDucking", json!({"clips": music}))
+}
+
+fn key(s: &mut Session, clip: &Clip, param: &str, time: i64, value: f64, ease: &str) -> Step<Value> {
+    s.execute("effects.setParam", json!({"clip": clip.id, "effect": "motion", "param": param, "value": value, "time": time, "keyframe": true, "interp": ease}))
+}
+
+fn chosen(s: &mut Session, ids: &[u64]) -> Step<Vec<Clip>> {
+    let all = clips(s, "video")?;
+    let found: Vec<Clip> = ids.iter().filter_map(|id| all.iter().find(|c| c.id == *id).cloned()).collect();
+    if found.is_empty() || found.len() != ids.len() {
+        return Err(refuse("Choose clips that are on a video track"));
+    }
+    Ok(found)
+}
+
+fn clips(s: &mut Session, kind: &str) -> Step<Vec<Clip>> {
+    let sequence = s.execute("sequence.inspect", json!({}))?;
+    let tracks = sequence[kind].as_array().cloned().unwrap_or_default();
+    Ok(tracks
+        .iter()
+        .enumerate()
+        .flat_map(|(track, t)| t["items"].as_array().into_iter().flatten().filter_map(move |c| clip(track, c)))
+        .collect())
+}
+
+fn clip(track: usize, c: &Value) -> Option<Clip> {
+    let motion = c["effects"].as_array().into_iter().flatten().find(|e| e["effect"] == "motion");
+    Some(Clip {
+        id: c["clip"].as_u64()?,
+        item: c["item"].as_u64()?,
+        start: c["start"].as_i64()?,
+        length: c["duration"].as_i64()?,
+        scale: motion.and_then(|m| number(m["params"]["scale"]["value"].as_str()?)).unwrap_or(100.0),
+        linked: !c["link"].is_null(),
+        track,
+    })
+}
+
+/// The engine shows a value as `Float(100.0)`.
+fn number(shown: &str) -> Option<f64> {
+    shown.strip_prefix("Float(")?.strip_suffix(')')?.parse().ok()
+}
+
+fn refuse(why: &str) -> EngineError {
+    EngineError::Other(why.into())
+}
+
+fn within(value: f64, low: f64, high: f64, what: &str) -> Result<f64> {
+    if (low..=high).contains(&value) { Ok(value) } else { Err(AppError::bad(format!("{what} must be from {low} to {high} percent"))) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn reel(texts: usize) -> Session {
+        let mut s = Session::default();
+        s.execute("file.newSequence", json!({"name": "Test", "width": 1080, "height": 1920, "fps": 30})).unwrap();
+        for i in 0..texts {
+            s.execute("graphics.newText", json!({"text": "Hi", "track": 0, "time": s.sequence_rate().tick_of(60 * i as i64).0, "seconds": 2, "newClip": true})).unwrap();
+        }
+        s
+    }
+
+    #[test]
+    fn a_ramp_speeds_up_step_by_step() {
+        assert_eq!(speeds(100.0, 400.0, 3), [100.0, 200.0, 400.0]);
+    }
+
+    #[test]
+    fn cuts_land_on_beats() {
+        assert_eq!(cuts(&[0.0, 0.5, 1.0, 1.5, 2.0], 2, 2), [0.0, 1.0, 2.0]);
+        assert_eq!(cuts(&[0.5, 1.0], 1, 5).len(), 3);
+    }
+
+    #[test]
+    fn a_new_clip_goes_to_the_next_free_spot() {
+        assert_eq!(free_spot(vec![], 5, 10), 5);
+        assert_eq!(free_spot(vec![(0, 10), (12, 20)], 0, 2), 10);
+        assert_eq!(free_spot(vec![(12, 20), (0, 10)], 0, 5), 20);
+        assert_eq!(free_spot(vec![(0, 10)], 15, 5), 15);
+    }
+
+    #[test]
+    fn engine_numbers_are_read() {
+        assert_eq!(number("Float(112.5)"), Some(112.5));
+        assert_eq!(number("Vec2(1, 2)"), None);
+    }
+
+    #[test]
+    fn punch_ins_change_every_second_clip() {
+        let mut s = reel(3);
+        run(&mut s, None, Recipe::PunchIns { track: 0, percent: 15.0 }).unwrap();
+        let scales: Vec<f64> = clips(&mut s, "video").unwrap().iter().map(|c| c.scale.round()).collect();
+        assert_eq!(scales, [100.0, 115.0, 100.0]);
+        assert_eq!(s.undo().as_deref(), Some("Add punch-ins"));
+    }
+
+    #[test]
+    fn an_adjustment_layer_covers_the_whole_video() {
+        let mut s = reel(2);
+        let length = s.active_sequence().unwrap().duration();
+        let tracks = s.active_sequence().unwrap().video_tracks.len();
+        run(&mut s, None, Recipe::AdjustmentLayer).unwrap();
+        let q = s.active_sequence().unwrap();
+        assert_eq!(q.video_tracks.len(), tracks + 1);
+        assert_eq!(q.video_tracks[tracks].items.len(), 1);
+        assert_eq!(q.duration(), length);
+    }
+
+    #[test]
+    fn a_vertical_copy_leaves_the_original_alone() {
+        let mut s = reel(1);
+        let original = s.state.active_sequence.unwrap();
+        run(&mut s, None, Recipe::Format { width: 1920, height: 1080, copy: true }).unwrap();
+        assert_ne!(s.state.active_sequence, Some(original));
+        assert_eq!(s.project.sequence(original).unwrap().settings.width, 1080);
+        assert_eq!(s.active_sequence().unwrap().settings.width, 1920);
+    }
+}

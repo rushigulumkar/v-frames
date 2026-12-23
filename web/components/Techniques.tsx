@@ -1,0 +1,132 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useEditor } from "@/lib/editor";
+import type { EffectInfo } from "@/lib/types";
+import { Action, NumberField } from "./ui";
+
+/** The engine's effect list never changes while it runs, so it is read once. */
+let known: EffectInfo[] | null = null;
+
+export function useEffects() {
+  const { command } = useEditor();
+  const [effects, setEffects] = useState(known ?? []);
+  useEffect(() => {
+    if (known) return;
+    void command("effects.list", { detail: true }).then((r) => {
+      if (r) setEffects((known = r.result as EffectInfo[]));
+    });
+  }, [command]);
+  return effects;
+}
+
+export function Techniques() {
+  const { selected, clips, items, recipe, edit, tell } = useEditor();
+  const effects = useEffects();
+  const [search, setSearch] = useState("");
+  const [zoom, setZoom] = useState(15);
+  const [push, setPush] = useState(5);
+  const [from, setFrom] = useState(300);
+  const [to, setTo] = useState(60);
+  const [perCut, setPerCut] = useState(2);
+
+  const pictures = selected.filter((id) => clips.get(id)?.track[0] === "V");
+  const music = [...items.values()].filter((m) => m.kind === "music");
+  const footage = [...items.values()].filter((m) => m.kind === "video" || m.kind === "image");
+  const [song, setSong] = useState<number | null>(null);
+  const need = pictures.length ? "" : "Select a clip on the timeline first";
+
+  const found = useMemo(() => {
+    const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+    return effects.filter((e) => words.every((w) => `${e.name} ${e.folder ?? ""}`.toLowerCase().includes(w)));
+  }, [effects, search]);
+
+  const apply = async (effect: EffectInfo) => {
+    if (await edit(`Add ${effect.name}`, { id: "effects.apply", params: { clips: selected, effect: effect.id } })) tell(`${effect.name} added. Change it under Clip.`);
+  };
+
+  return (
+    <div className="stack">
+      <h3>Motion</h3>
+      <div className="technique">
+        <NumberField label="Punch-ins on every second V1 clip" unit="% closer" value={zoom} min={2} max={50} onCommit={setZoom} />
+        <Action onPress={() => recipe("punch_ins", { track: 0, percent: zoom })}>Add</Action>
+      </div>
+      <div className="technique">
+        <NumberField label="Slow push-in" unit="% closer" value={push} min={-30} max={50} onCommit={setPush} />
+        <Action disabled={!!need} onPress={() => recipe("push_in", { clips: pictures, percent: push })}>
+          Add
+        </Action>
+      </div>
+      <div className="technique">
+        <NumberField label="Speed ramp from" unit="%" value={from} min={10} max={1000} onCommit={setFrom} />
+        <NumberField label="to" unit="%" value={to} min={10} max={1000} onCommit={setTo} />
+        <Action disabled={pictures.length !== 1} onPress={() => recipe("speed_ramp", { clip: pictures[0], from, to })}>
+          Add
+        </Action>
+      </div>
+      <div className="technique">
+        <span>Pop in, one after another</span>
+        <Action disabled={!!need} onPress={() => recipe("pop_in", { clips: pictures, stagger_frames: 3 })}>
+          Add
+        </Action>
+      </div>
+      {need && <p className="hint">{need} for push-ins, ramps and pop-ins.</p>}
+
+      <h3>Layers</h3>
+      <div className="technique">
+        <span>Adjustment layer: one effect for the whole video</span>
+        <Action onPress={() => recipe("adjustment_layer")}>Add</Action>
+      </div>
+      <div className="technique">
+        <span>Group the selected clips into one</span>
+        <Action disabled={selected.length < 2} onPress={() => recipe("group", { clips: selected, name: "Group" })}>
+          Group
+        </Action>
+      </div>
+
+      <h3>Sound</h3>
+      <div className="technique">
+        <span>Lower the music under speech</span>
+        <Action onPress={() => recipe("duck_music")}>Add</Action>
+      </div>
+      <div className="technique">
+        <span>Tiny fades on every sound cut</span>
+        <Action onPress={() => recipe("smooth_sound_cuts")}>Add</Action>
+      </div>
+
+      <h3>Cut to the beat</h3>
+      {music.length && footage.length ? (
+        <div className="technique">
+          <label className="field">
+            <span>Music</span>
+            <select value={song ?? music[0].item} onChange={(e) => setSong(Number(e.target.value))}>
+              {music.map((m) => (
+                <option key={m.item} value={m.item}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <NumberField label="Beats for each picture" value={perCut} min={1} max={16} onCommit={setPerCut} />
+          <Action onPress={() => recipe("cut_to_beat", { items: footage.map((m) => m.item), music: song ?? music[0].item, beats_per_cut: perCut })}>Use all footage</Action>
+        </div>
+      ) : (
+        <p className="hint">Add music, and some videos or images, to Materials first.</p>
+      )}
+
+      <h3>All effects and transitions</h3>
+      <input type="search" aria-label="Search effects" placeholder="Search blur, glow, wipe, colour, noise" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <ul className="effects">
+        {found.map((e) => (
+          <li key={e.id}>
+            <button type="button" disabled={!selected.length} onClick={() => void apply(e)} title={selected.length ? undefined : "Select a clip first"}>
+              {e.name}
+              <small>{{ Video: e.folder ?? "Picture", Audio: "Sound", VideoTransition: "Transition", AudioTransition: "Sound transition" }[e.kind]}</small>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

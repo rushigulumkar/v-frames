@@ -1,0 +1,132 @@
+//! What the engine's project file has no place for: the brief, the plan and its approval, what the
+//! AI tool learned about the footage, and where each material came from.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::error::{AppError, Result};
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Notes {
+    pub brief: Brief,
+    pub plan: Option<Plan>,
+    pub findings: Vec<Finding>,
+    /// By project item id.
+    pub sources: BTreeMap<u64, Source>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Brief {
+    pub goal: String,
+    pub audience: String,
+    pub platform: String,
+    pub length: String,
+    pub style: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Approval {
+    #[default]
+    Waiting,
+    Approved,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Plan {
+    pub summary: String,
+    pub shots: Vec<Shot>,
+    pub approval: Approval,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Shot {
+    pub start: f64,
+    pub end: f64,
+    pub picture: String,
+    pub sound: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Finding {
+    pub item: Option<u64>,
+    pub second: Option<f64>,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Source {
+    pub origin: String,
+    pub licence: String,
+    pub made_with_ai: bool,
+}
+
+const MAX_FINDINGS: usize = 500;
+
+impl Notes {
+    /// The notes sit beside the project: `My reel.fcproj` and `My reel.notes.json`.
+    pub fn path(project: &Path) -> PathBuf {
+        project.with_extension("notes.json")
+    }
+
+    pub fn load(project: &Path) -> Result<Self> {
+        match std::fs::read(Self::path(project)) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| AppError::internal(format!("The project's notes can't be read: {e}"))),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// Written to a second file first, so a crash can't leave half a file.
+    pub fn save(&self, project: &Path) -> Result<()> {
+        let path = Self::path(project);
+        let draft = path.with_extension("json.new");
+        std::fs::write(&draft, serde_json::to_vec_pretty(self).map_err(AppError::internal)?)?;
+        std::fs::rename(&draft, &path)?;
+        Ok(())
+    }
+
+    pub fn waiting_for_approval(&self) -> bool {
+        self.plan.as_ref().is_some_and(|p| p.approval == Approval::Waiting)
+    }
+
+    pub fn remember(&mut self, finding: Finding) -> Result<()> {
+        if finding.text.trim().is_empty() || finding.text.chars().count() > 500 {
+            return Err(AppError::bad("A finding needs 1 to 500 characters"));
+        }
+        if self.findings.len() >= MAX_FINDINGS {
+            self.findings.remove(0);
+        }
+        self.findings.push(finding);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn notes_survive_saving() {
+        let dir = std::env::temp_dir().join(format!("vframes-notes-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let project = dir.join("Reel.fcproj");
+        assert!(Notes::load(&project).unwrap().plan.is_none());
+        let mut notes = Notes { plan: Some(Plan { summary: "Three shots".into(), ..Default::default() }), ..Default::default() };
+        notes.remember(Finding { item: Some(4), second: Some(2.5), text: "Best smile".into() }).unwrap();
+        assert!(notes.waiting_for_approval());
+        notes.save(&project).unwrap();
+        let back = Notes::load(&project).unwrap();
+        assert_eq!(back.findings[0].text, "Best smile");
+        assert!(back.waiting_for_approval());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

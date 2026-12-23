@@ -1,0 +1,827 @@
+//! The one open project, shared by the browser and the AI tool. Both go through the same checks.
+
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use filmcraft_engine::autosave::AutosaveConfig;
+use filmcraft_engine::media_pool::PoolProvider;
+use filmcraft_engine::project::{ItemId, Project};
+use filmcraft_engine::render::{self, RenderOptions};
+use filmcraft_engine::time::Tick;
+use filmcraft_engine::{EngineError, Session};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tokio::sync::{Semaphore, broadcast};
+
+use crate::check;
+use crate::error::{AppError, Result};
+use crate::hardware::{self, Device};
+use crate::materials::{self, Kind};
+use crate::notes::Notes;
+use crate::policy;
+
+/// Ticks in one second (FilmCraft's exact media time).
+pub const TICKS_PER_SECOND: f64 = 254_016_000_000.0;
+const MAX_EDITS: usize = 200;
+/// How long the project must be quiet before it is saved.
+const SAVE_AFTER: Duration = Duration::from_secs(2);
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Edit {
+    pub id: String,
+    #[serde(default)]
+    pub params: Value,
+}
+
+impl Edit {
+    pub fn new(id: &str, params: Value) -> Self {
+        Self { id: id.into(), params }
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct EditRequest {
+    /// The version the caller last read. The edit is refused if the project changed since then.
+    pub version: Option<String>,
+    pub label: String,
+    pub edits: Vec<Edit>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct NewProject {
+    pub name: String,
+    pub width: u32,
+    pub height: u32,
+    pub fps: f64,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct ExportRequest {
+    pub name: String,
+    pub width: u32,
+    pub height: u32,
+    pub fps: f64,
+    /// Bring the whole video to -14 LUFS, the level social apps aim for.
+    #[serde(default)]
+    pub level_sound: bool,
+    /// Also write the caption track as an SRT file.
+    #[serde(default)]
+    pub srt: bool,
+    /// Where to render. The CPU unless the person chose the GPU.
+    #[serde(default)]
+    pub device: Device,
+}
+
+/// An export that is running, kept to check its file and to start it again if the GPU fails.
+struct Running {
+    request: ExportRequest,
+    path: PathBuf,
+    expected: check::Expected,
+}
+
+pub struct Folders {
+    pub media: PathBuf,
+    pub projects: PathBuf,
+    pub exports: PathBuf,
+    pub agent: PathBuf,
+}
+
+pub struct Engine {
+    session: Mutex<Session>,
+    pub folders: Folders,
+    events: broadcast::Sender<Value>,
+    renders: Semaphore,
+    waveforms: Mutex<HashMap<(u64, u64), Arc<Vec<u8>>>>,
+    running: Mutex<HashMap<u64, Running>>,
+    checked: Mutex<BTreeMap<u64, Value>>,
+}
+
+impl Engine {
+    pub fn open(data: &Path) -> std::io::Result<Arc<Self>> {
+        let folders = Folders {
+            media: data.join("media"),
+            projects: data.join("projects"),
+            exports: data.join("exports"),
+            agent: data.join("agent"),
+        };
+        for dir in [&folders.media, &folders.projects, &folders.exports, &folders.agent] {
+            std::fs::create_dir_all(dir)?;
+        }
+        let mut session = Session::default();
+        if let Err(e) = session.start_autosave(AutosaveConfig::new(data.join("recovery"))) {
+            eprintln!("Recovery copies are off: {e}");
+        }
+        Ok(Arc::new(Self {
+            session: Mutex::new(session),
+            folders,
+            events: broadcast::channel(256).0,
+            renders: Semaphore::new(2),
+            waveforms: Mutex::default(),
+            running: Mutex::default(),
+            checked: Mutex::default(),
+        }))
+    }
+
+    /// A command that panicked has already been rolled back by the engine, so the lock stays usable.
+    fn lock(&self) -> MutexGuard<'_, Session> {
+        self.session.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Run `f` on the project, away from the web server's own threads.
+    pub async fn with<R, F>(self: &Arc<Self>, f: F) -> Result<R>
+    where
+        R: Send + 'static,
+        F: FnOnce(&mut Session) -> Result<R> + Send + 'static,
+    {
+        let engine = self.clone();
+        tokio::task::spawn_blocking(move || f(&mut engine.lock())).await.map_err(AppError::internal)?
+    }
+
+    /// Slow reading and rendering. Two run at a time, and none of them holds up an edit.
+    pub async fn apart<R, F>(self: &Arc<Self>, f: F) -> Result<R>
+    where
+        R: Send + 'static,
+        F: FnOnce(&Self) -> Result<R> + Send + 'static,
+    {
+        let _turn = self.renders.acquire().await.map_err(AppError::internal)?;
+        let engine = self.clone();
+        tokio::task::spawn_blocking(move || f(&engine)).await.map_err(AppError::internal)?
+    }
+
+    /// The project as it is now, with its media, for rendering while edits go on.
+    pub fn snapshot(&self) -> (Arc<Project>, PoolProvider) {
+        let s = self.lock();
+        (s.project.clone(), s.media.provider(s.project.clone(), s.services.clone()))
+    }
+
+    pub fn source(&self, item: u64) -> Result<filmcraft_media::SharedSource> {
+        self.lock().source(ItemId(item)).ok_or_else(|| AppError::not_found("This media file is missing"))
+    }
+
+    pub fn subscribe(&self) -> broadcast::Receiver<Value> {
+        self.events.subscribe()
+    }
+
+    /// Tell every open browser. Nobody listening is fine.
+    pub fn announce(&self, event: Value) {
+        let _ = self.events.send(event);
+    }
+
+    pub async fn state(self: &Arc<Self>) -> Result<Value> {
+        self.with(|s| state(s)).await
+    }
+
+    pub async fn command(self: &Arc<Self>, edit: Edit) -> Result<Value> {
+        if !policy::browser_may_run(&edit.id) {
+            return Err(AppError::bad(format!("`{}` is not available here", edit.id)));
+        }
+        self.with(move |s| {
+            let result = s.execute(&edit.id, object(edit.params))?;
+            Ok(json!({"result": result, "version": version(s)}))
+        })
+        .await
+    }
+
+    pub async fn edit(self: &Arc<Self>, request: EditRequest) -> Result<Value> {
+        self.with(move |s| edit(s, request)).await
+    }
+
+    // ---- brief, plan and findings ----
+
+    pub async fn notes(self: &Arc<Self>) -> Result<Notes> {
+        self.with(|s| Notes::load(&project_path(s)?)).await
+    }
+
+    pub async fn change_notes<F>(self: &Arc<Self>, f: F) -> Result<Notes>
+    where
+        F: FnOnce(&mut Notes) -> Result<()> + Send + 'static,
+    {
+        let notes = self
+            .with(move |s| {
+                let path = project_path(s)?;
+                let mut notes = Notes::load(&path)?;
+                f(&mut notes)?;
+                notes.save(&path)?;
+                Ok(notes)
+            })
+            .await?;
+        self.announce(json!({"type": "notes", "notes": notes}));
+        Ok(notes)
+    }
+
+    // ---- projects ----
+
+    pub async fn new_project(self: &Arc<Self>, p: NewProject) -> Result<Value> {
+        let name = clean_name(&p.name).ok_or_else(|| AppError::bad("Give the project a name"))?;
+        let path = self.folders.projects.join(format!("{name}.fcproj"));
+        if path.exists() {
+            return Err(AppError::bad(format!("There is already a project called {name}")));
+        }
+        check_format(p.width, p.height, p.fps)?;
+        self.with(move |s| {
+            save_if_needed(s)?;
+            s.execute("file.newProject", json!({"path": path.to_string_lossy()}))?;
+            s.execute("file.newSequence", json!({"name": name, "width": p.width, "height": p.height, "fps": p.fps, "video": 3, "audio": 4}))?;
+            s.execute("file.save", json!({}))?;
+            state(s)
+        })
+        .await
+    }
+
+    pub async fn open_project(self: &Arc<Self>, name: String) -> Result<Value> {
+        let name = clean_name(&name).ok_or_else(|| AppError::bad("Which project?"))?;
+        let path = self.folders.projects.join(format!("{name}.fcproj"));
+        if !path.is_file() {
+            return Err(AppError::not_found(format!("There is no project called {name}")));
+        }
+        self.with(move |s| {
+            save_if_needed(s)?;
+            s.execute("file.open", json!({"path": path.to_string_lossy()}))?;
+            state(s)
+        })
+        .await
+    }
+
+    /// Project names, newest first.
+    pub fn projects(&self) -> Result<Vec<String>> {
+        let mut found: Vec<(std::time::SystemTime, String)> = std::fs::read_dir(&self.folders.projects)?
+            .filter_map(|entry| {
+                let path = entry.ok()?.path();
+                let changed = path.metadata().ok()?.modified().ok()?;
+                (path.extension()? == "fcproj").then(|| Some((changed, path.file_stem()?.to_str()?.to_string())))?
+            })
+            .collect();
+        found.sort_by(|a, b| b.cmp(a));
+        Ok(found.into_iter().map(|(_, name)| name).collect())
+    }
+
+    pub async fn save(self: &Arc<Self>) -> Result<Value> {
+        self.with(|s| {
+            s.execute("file.save", json!({}))?;
+            state(s)
+        })
+        .await
+    }
+
+    // ---- pictures and sound ----
+
+    /// One frame of the video as JPEG. Rendering works on a snapshot, so edits don't wait for it.
+    pub async fn frame(self: &Arc<Self>, time: Option<i64>, width: u32) -> Result<Vec<u8>> {
+        let _turn = self.renders.acquire().await.map_err(AppError::internal)?;
+        let engine = self.clone();
+        tokio::task::spawn_blocking(move || {
+            let (project, provider, id, t, scale) = {
+                let s = engine.lock();
+                let id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
+                let full = s.active_sequence().ok_or(EngineError::NoSequence)?.settings.width.max(1);
+                let t = s.sequence_rate().snap(time.map_or_else(|| s.playhead(), Tick).max(Tick::ZERO));
+                let scale = (width.clamp(64, 2160) as f32 / full as f32).min(1.0);
+                (s.project.clone(), s.media.provider(s.project.clone(), s.services.clone()), id, t, scale)
+            };
+            let options = RenderOptions { scale, captions: true, ..Default::default() };
+            jpeg(&render::render_sequence(&project, id, t, options, &provider))
+        })
+        .await
+        .map_err(AppError::internal)?
+    }
+
+    /// A small picture of one media file.
+    pub async fn thumbnail(self: &Arc<Self>, item: u64, time: i64) -> Result<Vec<u8>> {
+        self.apart(move |engine| {
+            let (project, provider) = engine.snapshot();
+            let image = render::render_item(&project, ItemId(item), Tick(time.max(0)), 0.1, &provider)
+                .ok_or_else(|| AppError::not_found("This item has no picture"))?;
+            jpeg(&image)
+        })
+        .await
+    }
+
+    /// The finished mix as WAV, exactly as an export would sound.
+    pub async fn sound(self: &Arc<Self>, start: f64, seconds: f64) -> Result<Vec<u8>> {
+        let engine = self.clone();
+        tokio::task::spawn_blocking(move || {
+            let (rate, channels) = engine.mix(start, seconds.clamp(0.1, 10.0))?;
+            Ok(wav(rate, &channels))
+        })
+        .await
+        .map_err(AppError::internal)?
+    }
+
+    fn mix(&self, start: f64, seconds: f64) -> Result<(u32, Vec<Vec<f32>>)> {
+        let (project, provider, id) = {
+            let s = self.lock();
+            let id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
+            (s.project.clone(), s.media.provider(s.project.clone(), s.services.clone()), id)
+        };
+        let sequence = project.sequence(id).ok_or(EngineError::NoSequence)?;
+        let rate = sequence.settings.sample_rate.max(1);
+        let first = (start.max(0.0) * f64::from(rate)).round() as i64;
+        let frames = (seconds * f64::from(rate)).round() as usize;
+        let mixed = render::audio::mix_sequence(&project, sequence, first, frames, &provider);
+        Ok((mixed.sample_rate, mixed.channels))
+    }
+
+    /// Loudness over time, for an AI tool that can't listen: one reading every half second.
+    pub async fn sound_levels(self: &Arc<Self>, start: f64, seconds: f64) -> Result<Value> {
+        let engine = self.clone();
+        tokio::task::spawn_blocking(move || {
+            const STEP: f64 = 0.5;
+            let seconds = seconds.clamp(STEP, 120.0);
+            let mut readings = Vec::new();
+            let mut at = 0.0;
+            while at < seconds {
+                let part = (seconds - at).min(10.0);
+                let (rate, channels) = engine.mix(start + at, part)?;
+                let window = (STEP * f64::from(rate)) as usize;
+                let samples = channels.first().map_or(0, Vec::len);
+                for from in (0..samples).step_by(window.max(1)) {
+                    let to = (from + window).min(samples);
+                    let (mut sum, mut peak, mut count) = (0f64, 0f32, 0usize);
+                    for sample in channels.iter().flat_map(|c| &c[from..to]) {
+                        sum += f64::from(*sample).powi(2);
+                        peak = peak.max(sample.abs());
+                        count += 1;
+                    }
+                    let time = start + at + from as f64 / f64::from(rate);
+                    readings.push(json!({"second": round(time), "averageDb": decibels((sum / count.max(1) as f64).sqrt()), "peakDb": decibels(f64::from(peak))}));
+                }
+                at += part;
+            }
+            Ok(json!({"every": STEP, "silenceIsBelowDb": -45, "clippingIsAtDb": 0, "readings": readings}))
+        })
+        .await
+        .map_err(AppError::internal)?
+    }
+
+    /// Twenty peaks a second (0 to 255) of one media file.
+    pub async fn waveform(self: &Arc<Self>, item: u64) -> Result<Arc<Vec<u8>>> {
+        let engine = self.clone();
+        tokio::task::spawn_blocking(move || {
+            const RATE: u32 = 48_000;
+            const BUCKET: usize = RATE as usize / 20;
+            let (key, source) = {
+                let s = engine.lock();
+                ((s.document_epoch, item), s.source(ItemId(item)))
+            };
+            let source = source.ok_or_else(|| AppError::not_found("This media file is missing"))?;
+            let waveforms = || engine.waveforms.lock().unwrap_or_else(PoisonError::into_inner);
+            if let Some(done) = waveforms().get(&key) {
+                return Ok(done.clone());
+            }
+            if source.audio_info().is_none() {
+                return Ok(Arc::new(Vec::new()));
+            }
+            let total = (source.info().duration.0 as f64 / TICKS_PER_SECOND * f64::from(RATE)).ceil() as i64;
+            let mut peaks = Vec::new();
+            let mut at = 0i64;
+            while at < total {
+                let frames = (total - at).min(i64::from(RATE) * 10) as usize;
+                let sound = source.audio(at, frames, RATE).map_err(EngineError::from)?;
+                for from in (0..frames).step_by(BUCKET) {
+                    let peak = sound
+                        .channels
+                        .iter()
+                        .flat_map(|c| c.iter().skip(from).take(BUCKET))
+                        .fold(0f32, |peak, sample| peak.max(sample.abs()));
+                    peaks.push((peak.min(1.0) * 255.0) as u8);
+                }
+                at += frames as i64;
+            }
+            let peaks = Arc::new(peaks);
+            waveforms().insert(key, peaks.clone());
+            Ok(peaks)
+        })
+        .await
+        .map_err(AppError::internal)?
+    }
+
+    // ---- export ----
+
+    /// Start an export on the CPU or the GPU. Only one runs at a time: FilmCraft has an open crash
+    /// report on Windows for exports started back to back.
+    pub async fn export(self: &Arc<Self>, mut r: ExportRequest) -> Result<Value> {
+        let name = clean_name(&r.name).ok_or_else(|| AppError::bad("Give the export a name"))?;
+        check_format(r.width, r.height, r.fps)?;
+        let why = if r.device == Device::Gpu {
+            let (device, why) = hardware::choose(r.device, hardware::gpu().await);
+            r.device = device;
+            why
+        } else {
+            None
+        };
+        let path = free_path(&self.folders.exports, &name, "mp4");
+        let mut started = self.start_export(r.clone(), path).await?;
+        started["device"] = json!(r.device);
+        started["note"] = json!(why);
+        Ok(started)
+    }
+
+    async fn start_export(self: &Arc<Self>, r: ExportRequest, path: PathBuf) -> Result<Value> {
+        let engine = self.clone();
+        self.with(move |s| {
+            if s.execute("jobs.list", json!({}))?.as_array().into_iter().flatten().any(|j| j["kind"] == "export" && j["finished"] == false) {
+                return Err(AppError::busy("An export is already running"));
+            }
+            let length = s.active_sequence().ok_or(EngineError::NoSequence)?.duration().0;
+            let (encoding, drawing) = hardware::settings(r.device);
+            let mut settings = json!({
+                "path": path.to_string_lossy(), "format": "h264", "audioCodec": "aac", "h264Profile": "high",
+                "width": r.width, "height": r.height, "fps": r.fps, "bitrateMode": "crf", "crf": 18,
+                "hardwareEncoding": encoding, "gpuRendering": drawing, "range": "entire", "wait": false,
+            });
+            if r.level_sound {
+                settings["loudnessLufs"] = json!(-14.0);
+            }
+            if r.srt {
+                settings["captionSidecar"] = json!("srt");
+            }
+            let started = s.execute("file.exportMedia", settings)?;
+            let expected = check::Expected { width: r.width, height: r.height, fps: r.fps, seconds: length as f64 / TICKS_PER_SECOND };
+            if let Some(job) = started["job"].as_u64() {
+                engine.running.lock().unwrap_or_else(PoisonError::into_inner).insert(job, Running { request: r, path, expected });
+            }
+            Ok(started)
+        })
+        .await
+    }
+
+    /// Check every export that has just finished, without being asked. One that failed on the GPU
+    /// is started again on the CPU.
+    fn finish_exports(self: &Arc<Self>, jobs: &Value) {
+        for job in jobs.as_array().into_iter().flatten().filter(|j| j["finished"] == true) {
+            let Some(id) = job["id"].as_u64() else { continue };
+            let Some(done) = self.running.lock().unwrap_or_else(PoisonError::into_inner).remove(&id) else { continue };
+            let engine = self.clone();
+            if let Some(error) = job["result"]["error"].as_str() {
+                if done.request.device == Device::Gpu && error != "cancelled" {
+                    let error = error.to_string();
+                    tokio::spawn(async move {
+                        engine.announce(json!({"type": "note", "text": format!("The GPU could not finish this export ({error}). It is starting again on the CPU.")}));
+                        let again = ExportRequest { device: Device::Cpu, ..done.request };
+                        if let Err(e) = engine.start_export(again, done.path).await {
+                            engine.announce(json!({"type": "note", "text": format!("The CPU export could not start: {}", e.message)}));
+                        }
+                    });
+                }
+                continue;
+            }
+            tokio::spawn(async move {
+                let report = engine
+                    .apart(move |_| check::run(&done.path, &done.expected))
+                    .await
+                    .unwrap_or_else(|e| json!({"result": "fail", "findings": [{"level": "fail", "about": "Check", "text": format!("The finished file could not be checked: {}", e.message)}]}));
+                engine.checked.lock().unwrap_or_else(PoisonError::into_inner).insert(id, report.clone());
+                engine.announce(json!({"type": "checked", "job": id, "report": report}));
+            });
+        }
+    }
+
+    /// Results of the finished-file check, by export job.
+    pub fn reports(&self) -> Value {
+        json!(*self.checked.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// The file a finished export wrote.
+    pub async fn exported_file(self: &Arc<Self>, job: u64) -> Result<PathBuf> {
+        let jobs = self.with(|s| Ok(s.execute("jobs.list", json!({}))?)).await?;
+        jobs.as_array()
+            .into_iter()
+            .flatten()
+            .find(|j| j["id"] == job)
+            .and_then(|j| j["result"]["path"].as_str())
+            .map(PathBuf::from)
+            .filter(|path| path.starts_with(&self.folders.exports) && path.is_file())
+            .ok_or_else(|| AppError::not_found("This export isn't finished"))
+    }
+
+    // ---- background work ----
+
+    /// Move background jobs along, save quiet changes and tell browsers what changed.
+    pub async fn run(self: Arc<Self>) {
+        let mut tick = tokio::time::interval(Duration::from_millis(400));
+        tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        let (mut last, mut last_version, mut last_jobs, mut changed) = (String::new(), String::new(), Value::Null, Instant::now());
+        loop {
+            tick.tick().await;
+            let quiet = changed.elapsed() > SAVE_AFTER;
+            let step = self
+                .with(move |s| {
+                    s.pump_jobs(Duration::from_millis(20));
+                    s.poll_persistence();
+                    let notes: Vec<String> = s.drain_events().into_iter().filter_map(error_note).collect();
+                    let jobs = s.execute("jobs.list", json!({}))?;
+                    let saved = if quiet { save_if_needed(s) } else { Ok(()) };
+                    Ok((version(s), s.is_dirty(), jobs, notes, saved.err()))
+                })
+                .await;
+            let Ok((version, dirty, jobs, notes, save_error)) = step else { continue };
+            self.finish_exports(&jobs);
+            if last_version != version {
+                changed = Instant::now();
+                last_version.clone_from(&version);
+            }
+            if let Some(e) = save_error {
+                changed = Instant::now() + Duration::from_secs(30);
+                self.announce(json!({"type": "note", "text": format!("The project could not be saved: {}", e.message)}));
+            }
+            for text in notes {
+                self.announce(json!({"type": "note", "text": text}));
+            }
+            let key = format!("{version} {dirty}");
+            if key != last || jobs != last_jobs {
+                self.announce(json!({"type": "changed", "version": version, "dirty": dirty, "jobs": jobs}));
+                (last, last_jobs) = (key, jobs);
+            }
+        }
+    }
+
+    pub fn close(&self) {
+        let mut s = self.lock();
+        if let Err(e) = save_if_needed(&mut s) {
+            eprintln!("The project could not be saved: {}", e.message);
+        }
+        s.shutdown();
+    }
+}
+
+/// Identifies one state of one open project. Any edit, undo or redo gives a new one.
+pub fn version(s: &Session) -> String {
+    format!("{}.{}", s.document_epoch, s.revision)
+}
+
+pub fn state(s: &mut Session) -> Result<Value> {
+    let project = s.execute("project.inspect", json!({}))?;
+    let sequence = if s.active_sequence().is_some() { s.execute("sequence.inspect", json!({}))? } else { Value::Null };
+    let history = s.execute("history.list", json!({}))?;
+    let last = |key: &str| history[key].as_array().and_then(|a| a.last()).cloned().unwrap_or_default();
+    Ok(json!({
+        "version": version(s),
+        "dirty": s.is_dirty(),
+        "project": project,
+        "sequence": sequence,
+        "frameTicks": s.sequence_rate().tick_of(1).0,
+        "undo": last("undo"),
+        "redo": last("redo"),
+        "jobs": s.execute("jobs.list", json!({}))?,
+    }))
+}
+
+/// Run a list of edits as one undo step. If one fails, none of them happened.
+pub fn edit(s: &mut Session, request: EditRequest) -> Result<Value> {
+    if request.edits.is_empty() || request.edits.len() > MAX_EDITS {
+        return Err(AppError::bad(format!("Send 1 to {MAX_EDITS} edits at a time")));
+    }
+    if let Some(e) = request.edits.iter().find(|e| !policy::is_edit(&e.id)) {
+        return Err(AppError::bad(format!("`{}` is not an edit, so nothing was changed", e.id)));
+    }
+    apply(s, request)
+}
+
+/// [`edit`] for lists this server wrote itself, which may be longer.
+pub fn apply(s: &mut Session, request: EditRequest) -> Result<Value> {
+    change(s, request.version.as_deref(), &request.label, |s| {
+        let mut results = Vec::with_capacity(request.edits.len());
+        for (i, edit) in request.edits.iter().enumerate() {
+            let result = with_results(&edit.params, &results)
+                .and_then(|params| s.execute(&edit.id, object(params)).map_err(|e| e.to_string()))
+                .map_err(|e| EngineError::Other(format!("Edit {} ({}) failed, so nothing was changed: {e}", i + 1, edit.id)))?;
+            results.push(result);
+        }
+        Ok(json!(results))
+    })
+}
+
+/// The one way the timeline changes: refuses outdated requests, makes one undo step, takes
+/// everything back if any part fails, and reports which clips are different afterwards.
+pub fn change<F>(s: &mut Session, expected: Option<&str>, label: &str, f: F) -> Result<Value>
+where
+    F: FnOnce(&mut Session) -> std::result::Result<Value, EngineError>,
+{
+    let now = version(s);
+    if expected.is_some_and(|v| v != now) {
+        return Err(AppError::stale(&now));
+    }
+    let label = label.trim();
+    if label.is_empty() || label.chars().count() > 80 {
+        return Err(AppError::bad("Describe the edit in 1 to 80 characters"));
+    }
+    let before = clips(s);
+    let results = s.edit_group(label, |s| {
+        let results = f(s)?;
+        let references = materials::items_of(s, Kind::Reference);
+        if clips(s).values().any(|c| c[1]["item"].as_u64().is_some_and(|item| references.contains(&item))) {
+            return Err(EngineError::Other("A reference video is only for studying. It can't go in the video, so nothing was changed.".into()));
+        }
+        Ok(results)
+    })?;
+    let after = clips(s);
+    let added: Vec<u64> = after.keys().filter(|id| !before.contains_key(id)).copied().collect();
+    let removed: Vec<u64> = before.keys().filter(|id| !after.contains_key(id)).copied().collect();
+    let changed: Vec<u64> = after.iter().filter(|(id, clip)| before.get(id).is_some_and(|b| b != *clip)).map(|(id, _)| *id).collect();
+    Ok(json!({"label": label, "version": version(s), "added": added, "changed": changed, "removed": removed, "results": results}))
+}
+
+/// Every clip on the timeline by id, to compare before and after an edit.
+pub fn clips(s: &mut Session) -> BTreeMap<u64, Value> {
+    let Ok(sequence) = s.execute("sequence.inspect", json!({})) else { return BTreeMap::new() };
+    ["video", "audio"]
+        .iter()
+        .flat_map(|kind| sequence[*kind].as_array().cloned().unwrap_or_default())
+        .flat_map(|track| {
+            let id = track["id"].clone();
+            let items = track["items"].as_array().cloned().unwrap_or_default();
+            items.into_iter().map(move |clip| (clip["clip"].as_u64().unwrap_or_default(), json!([id.clone(), clip])))
+        })
+        .collect()
+}
+
+/// Lets an edit use what an earlier one in the same list returned: `"$1/clips/0"` is the first
+/// clip that edit 1 made.
+fn with_results(params: &Value, results: &[Value]) -> std::result::Result<Value, String> {
+    Ok(match params {
+        Value::String(text) => match text.strip_prefix('$').and_then(|t| t.split_once('/')) {
+            Some((n, pointer)) if n.parse::<usize>().is_ok() => {
+                let n: usize = n.parse().unwrap_or_default();
+                n.checked_sub(1)
+                    .and_then(|i| results.get(i))
+                    .and_then(|r| r.pointer(&format!("/{pointer}")))
+                    .cloned()
+                    .ok_or_else(|| format!("`{text}` points to nothing: use an earlier edit in this list"))?
+            }
+            _ => params.clone(),
+        },
+        Value::Array(list) => Value::Array(list.iter().map(|v| with_results(v, results)).collect::<std::result::Result<_, _>>()?),
+        Value::Object(map) => {
+            Value::Object(map.iter().map(|(k, v)| Ok((k.clone(), with_results(v, results)?))).collect::<std::result::Result<_, String>>()?)
+        }
+        _ => params.clone(),
+    })
+}
+
+/// Sizes and frame rates that video files and phones can use.
+fn check_format(width: u32, height: u32, fps: f64) -> Result<()> {
+    let size = |v: u32| (240..=4096).contains(&v) && v.is_multiple_of(2);
+    if !size(width) || !size(height) {
+        return Err(AppError::bad("The width and height must be even numbers from 240 to 4096"));
+    }
+    if !(10.0..=120.0).contains(&fps) {
+        return Err(AppError::bad("The frame rate must be from 10 to 120"));
+    }
+    Ok(())
+}
+
+fn project_path(s: &Session) -> Result<PathBuf> {
+    s.path.as_ref().map(PathBuf::from).ok_or_else(|| AppError::bad("Open a project first"))
+}
+
+fn save_if_needed(s: &mut Session) -> Result<()> {
+    if s.is_dirty() && s.path.is_some() {
+        s.execute("file.save", json!({}))?;
+    }
+    Ok(())
+}
+
+fn error_note(event: filmcraft_engine::Event) -> Option<String> {
+    match event {
+        filmcraft_engine::Event::Toast { message, error: true } => Some(message),
+        _ => None,
+    }
+}
+
+fn object(params: Value) -> Value {
+    if params.is_null() { json!({}) } else { params }
+}
+
+/// A name that is safe as a file name on Windows, macOS and Linux.
+pub fn clean_name(name: &str) -> Option<String> {
+    let kept: String = name.chars().filter(|c| !c.is_control() && !r#"\/:*?"<>|"#.contains(*c)).take(80).collect();
+    let kept = kept.trim().trim_matches('.').trim();
+    let stem = kept.split('.').next().unwrap_or_default().trim().to_ascii_uppercase();
+    let numbered = |prefix: &str| stem.strip_prefix(prefix).is_some_and(|n| n.len() == 1 && n.chars().all(|c| c.is_ascii_digit()));
+    let reserved = ["CON", "PRN", "AUX", "NUL"].contains(&stem.as_str()) || numbered("COM") || numbered("LPT");
+    (!kept.is_empty() && !reserved).then(|| kept.to_string())
+}
+
+/// `name.ext`, or `name 2.ext` and so on when that file is there already.
+pub fn free_path(dir: &Path, name: &str, ext: &str) -> PathBuf {
+    let first = dir.join(format!("{name}.{ext}"));
+    if !first.exists() {
+        return first;
+    }
+    (2..).map(|n| dir.join(format!("{name} {n}.{ext}"))).find(|p| !p.exists()).unwrap_or(first)
+}
+
+pub fn round(v: f64) -> f64 {
+    (v * 100.0).round() / 100.0
+}
+
+pub fn decibels(level: f64) -> f64 {
+    if level <= 0.000_01 { -100.0 } else { (200.0 * level.log10()).round() / 10.0 }
+}
+
+pub fn jpeg(image: &render::Image) -> Result<Vec<u8>> {
+    let rgb: Vec<u8> = image.over_black_rgba8().chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
+    let mut out = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 84)
+        .encode(&rgb, image.w as u32, image.h as u32, image::ExtendedColorType::Rgb8)
+        .map_err(AppError::internal)?;
+    Ok(out)
+}
+
+/// 16-bit stereo WAV.
+fn wav(rate: u32, channels: &[Vec<f32>]) -> Vec<u8> {
+    let frames = channels.first().map_or(0, Vec::len);
+    let bytes = (frames * 4) as u32;
+    let mut out = Vec::with_capacity(44 + bytes as usize);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(36 + bytes).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&16u32.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&2u16.to_le_bytes());
+    out.extend_from_slice(&rate.to_le_bytes());
+    out.extend_from_slice(&(rate * 4).to_le_bytes());
+    out.extend_from_slice(&4u16.to_le_bytes());
+    out.extend_from_slice(&16u16.to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&bytes.to_le_bytes());
+    for i in 0..frames {
+        for side in 0..2 {
+            let sample = channels.get(side).or_else(|| channels.first()).and_then(|c| c.get(i)).copied().unwrap_or(0.0);
+            out.extend_from_slice(&((sample.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes());
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn reel() -> Session {
+        let mut s = Session::default();
+        s.execute("file.newSequence", json!({"name": "Test", "width": 1080, "height": 1920, "fps": 30})).unwrap();
+        s
+    }
+
+    fn text(params: Value) -> Edit {
+        Edit { id: "graphics.newText".into(), params }
+    }
+
+    #[test]
+    fn an_edit_is_one_undo_step() {
+        let mut s = reel();
+        let steps = s.history.undo.len();
+        let edits = vec![text(json!({"text": "One", "seconds": 2, "newClip": true})), text(json!({"text": "Two", "seconds": 2, "newClip": true}))];
+        edit(&mut s, EditRequest { version: Some(version(&s)), label: "Add titles".into(), edits }).unwrap();
+        assert_eq!(s.history.undo.len(), steps + 1);
+        assert_eq!(s.undo().as_deref(), Some("Add titles"));
+    }
+
+    #[test]
+    fn one_bad_edit_changes_nothing() {
+        let mut s = reel();
+        let before = clips(&mut s);
+        let edits = vec![
+            text(json!({"text": "Keep?", "seconds": 2})),
+            Edit { id: "timeline.trim".into(), params: json!({"clip": 999_999, "edge": "in", "deltaFrames": 5}) },
+        ];
+        assert!(edit(&mut s, EditRequest { version: None, label: "Bad".into(), edits }).is_err());
+        assert_eq!(clips(&mut s), before);
+    }
+
+    #[test]
+    fn an_outdated_edit_is_refused() {
+        let mut s = reel();
+        let old = version(&s);
+        edit(&mut s, EditRequest { version: None, label: "First".into(), edits: vec![text(json!({"text": "A"}))] }).unwrap();
+        let late = edit(&mut s, EditRequest { version: Some(old), label: "Late".into(), edits: vec![text(json!({"text": "B"}))] });
+        assert_eq!(late.unwrap_err().code, "stale");
+    }
+
+    #[test]
+    fn edits_can_use_earlier_results() {
+        let results = [json!({"clips": [7, 8]})];
+        assert_eq!(with_results(&json!({"clip": "$1/clips/1"}), &results).unwrap(), json!({"clip": 8}));
+        assert_eq!(with_results(&json!("$5 off"), &results).unwrap(), json!("$5 off"));
+        assert!(with_results(&json!("$2/clips/0"), &results).is_err());
+    }
+
+    #[test]
+    fn names_stay_inside_their_folder() {
+        assert_eq!(clean_name("../../secret").as_deref(), Some("secret"));
+        assert_eq!(clean_name("My reel 1").as_deref(), Some("My reel 1"));
+        for bad in ["", "  ", "..", "NUL", "com1.txt"] {
+            assert_eq!(clean_name(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn wav_header_matches_its_data() {
+        let file = wav(48_000, &[vec![0.0, 1.0], vec![0.0, -1.0]]);
+        assert_eq!(file.len(), 44 + 8);
+        assert_eq!(&file[40..44], &8u32.to_le_bytes());
+    }
+}

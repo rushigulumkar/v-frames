@@ -1,0 +1,225 @@
+//! Raw material, kept apart by what it is for: each kind has its own folder and project bin.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use filmcraft_audio_dsp::remix;
+use filmcraft_engine::project::ItemId;
+use filmcraft_engine::render;
+use filmcraft_engine::time::Tick;
+use filmcraft_engine::{EngineError, Session};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::engine::{Engine, TICKS_PER_SECOND, jpeg, round};
+use crate::error::{AppError, Result};
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Video,
+    Image,
+    Reference,
+    Voiceover,
+    Music,
+    Sound,
+}
+
+impl Kind {
+    pub const ALL: [Self; 6] = [Self::Video, Self::Image, Self::Reference, Self::Voiceover, Self::Music, Self::Sound];
+
+    /// The project bin, and what the web app calls this kind.
+    pub fn bin(self) -> &'static str {
+        match self {
+            Self::Video => "Videos",
+            Self::Image => "Images",
+            Self::Reference => "Reference videos",
+            Self::Voiceover => "Voiceovers",
+            Self::Music => "Music",
+            Self::Sound => "Sound effects",
+        }
+    }
+
+    pub fn folder(self) -> &'static str {
+        match self {
+            Self::Video => "videos",
+            Self::Image => "images",
+            Self::Reference => "references",
+            Self::Voiceover => "voiceovers",
+            Self::Music => "music",
+            Self::Sound => "sounds",
+        }
+    }
+
+    /// Whether the engine's type for a file fits this kind.
+    fn fits(self, engine_type: &str) -> bool {
+        match self {
+            Self::Video | Self::Reference => matches!(engine_type, "Movie" | "Image Sequence"),
+            Self::Image => engine_type == "Still Image",
+            Self::Voiceover | Self::Music | Self::Sound => engine_type == "Audio",
+        }
+    }
+
+    fn wanted(self) -> &'static str {
+        match self {
+            Self::Video | Self::Reference => "a video",
+            Self::Image => "an image",
+            Self::Voiceover | Self::Music | Self::Sound => "a sound file",
+        }
+    }
+}
+
+/// Add one file to the project as `kind`. A file of the wrong type is taken out again.
+pub fn import(s: &mut Session, path: &Path, kind: Kind) -> Result<Value> {
+    let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+    let found = s.edit_group(&format!("Add {name}"), |s| {
+        let bin = match bin_id(s, kind.bin()) {
+            Some(id) => id,
+            None => s.execute("file.newBin", json!({"name": kind.bin()}))?["bin"].as_u64().unwrap_or_default(),
+        };
+        let done = s.execute("file.import", json!({"paths": [path.to_string_lossy()], "bin": bin}))?;
+        let id = done["items"][0].as_u64().ok_or_else(|| {
+            let why = done["errors"][0].as_str().unwrap_or("the file can't be read").to_string();
+            EngineError::Other(format!("{name} was not added: {why}"))
+        })?;
+        let engine_type = s.project.item(ItemId(id)).map(|i| i.type_label()).unwrap_or_default();
+        if !kind.fits(engine_type) {
+            return Err(EngineError::Other(format!("{name} is not {}, so it was not added to {}", kind.wanted(), kind.bin())));
+        }
+        Ok(id)
+    })?;
+    Ok(json!({"item": found, "name": name, "kind": kind}))
+}
+
+fn bin_id(s: &Session, name: &str) -> Option<u64> {
+    let project = filmcraft_engine::commands::inspect_project(s);
+    project["root"]["children"].as_array()?.iter().find(|c| c["children"].is_array() && c["name"] == name)?["id"].as_u64()
+}
+
+/// The items that were added as this kind.
+pub fn items_of(s: &Session, kind: Kind) -> Vec<u64> {
+    let project = filmcraft_engine::commands::inspect_project(s);
+    let bins = project["root"]["children"].as_array().cloned().unwrap_or_default();
+    let bin = bins.iter().find(|b| b["children"].is_array() && b["name"] == kind.bin());
+    bin.and_then(|b| b["children"].as_array()).into_iter().flatten().filter_map(|i| i["item"].as_u64()).collect()
+}
+
+impl Engine {
+    /// A new, unused file path for material of this kind.
+    pub fn material_path(&self, kind: Kind, name: &str) -> Result<PathBuf> {
+        let dir = self.folders.media.join(kind.folder());
+        std::fs::create_dir_all(&dir)?;
+        let name = crate::engine::clean_name(name).ok_or_else(|| AppError::bad("The file needs a name"))?;
+        let path = Path::new(&name);
+        let ext = path.extension().and_then(|e| e.to_str()).ok_or_else(|| AppError::bad("The file name needs an ending such as .mp4"))?;
+        Ok(crate::engine::free_path(&dir, &path.file_stem().unwrap_or_default().to_string_lossy(), ext))
+    }
+
+    pub async fn add_material(self: &Arc<Self>, path: PathBuf, kind: Kind) -> Result<Value> {
+        if !path.is_absolute() || !path.is_file() {
+            return Err(AppError::not_found(format!("There is no file at {}", path.display())));
+        }
+        self.with(move |s| import(s, &path, kind)).await
+    }
+
+    /// Where the beats of a piece of music fall, in seconds.
+    pub async fn beats(self: &Arc<Self>, item: u64) -> Result<Value> {
+        const RATE: u32 = 44_100;
+        const LONGEST: f64 = 900.0;
+        self.apart(move |engine| {
+            let source = engine.source(item)?;
+            if source.audio_info().is_none() {
+                return Err(AppError::bad("This file has no sound"));
+            }
+            let seconds = (source.info().duration.0 as f64 / TICKS_PER_SECOND).min(LONGEST);
+            let sound = source.audio(0, (seconds * f64::from(RATE)) as usize, RATE).map_err(EngineError::from)?;
+            let channels: Vec<&[f32]> = sound.channels.iter().map(Vec::as_slice).collect();
+            let found = remix::analyze(&channels, RATE).map_err(|e| AppError::bad(format!("No steady beat was found: {e}")))?;
+            let beats: Vec<f64> = found.beats.iter().map(|b| (*b as f64 / f64::from(RATE) * 1000.0).round() / 1000.0).collect();
+            Ok(json!({"item": item, "bpm": round(found.bpm), "beats": beats}))
+        })
+        .await
+    }
+
+    /// Where a video cuts from one shot to the next, for studying a reference or indexing footage.
+    pub async fn shots(self: &Arc<Self>, item: u64) -> Result<Value> {
+        const MOST_FRAMES: f64 = 1200.0;
+        self.apart(move |engine| {
+            let seconds = engine.source(item)?.info().duration.0 as f64 / TICKS_PER_SECOND;
+            let step = (seconds / MOST_FRAMES).max(0.125);
+            let (project, provider) = engine.snapshot();
+            let (mut cuts, mut last, mut at) = (vec![0.0], None::<[f32; 48]>, 0.0);
+            while at < seconds {
+                let frame = render::render_item(&project, ItemId(item), Tick((at * TICKS_PER_SECOND) as i64), 0.05, &provider)
+                    .ok_or_else(|| AppError::bad("This file has no picture"))?;
+                let now = colours(&frame.over_black_rgba8());
+                let apart = last.map_or(0.0, |before| difference(&before, &now));
+                let long_enough = cuts.last().is_none_or(|cut| at - cut >= 0.25);
+                if apart > 0.45 && long_enough {
+                    cuts.push(at);
+                }
+                last = Some(now);
+                at += step;
+            }
+            let shots: Vec<Value> = cuts
+                .iter()
+                .enumerate()
+                .map(|(i, start)| {
+                    let end = cuts.get(i + 1).copied().unwrap_or(seconds);
+                    json!({"start": round(*start), "end": round(end), "seconds": round(end - start)})
+                })
+                .collect();
+            Ok(json!({"item": item, "seconds": round(seconds), "accurateTo": round(step), "note": "Hard cuts only. Slow fades are not detected.", "shots": shots}))
+        })
+        .await
+    }
+
+    /// Frames of one file, whether or not it is on the timeline.
+    pub async fn look_at(self: &Arc<Self>, item: u64, seconds: f64) -> Result<Vec<u8>> {
+        self.apart(move |engine| {
+            let (project, provider) = engine.snapshot();
+            let time = Tick((seconds.max(0.0) * TICKS_PER_SECOND) as i64);
+            let image = render::render_item(&project, ItemId(item), time, 0.4, &provider).ok_or_else(|| AppError::bad("This file has no picture"))?;
+            jpeg(&image)
+        })
+        .await
+    }
+}
+
+/// How much of the picture falls in each of 16 brightness steps, for red, green and blue.
+fn colours(rgba: &[u8]) -> [f32; 48] {
+    let mut found = [0f32; 48];
+    let pixels = (rgba.len() / 4).max(1) as f32;
+    for pixel in rgba.chunks_exact(4) {
+        for (channel, value) in pixel.iter().take(3).enumerate() {
+            found[channel * 16 + usize::from(value / 16)] += 1.0 / pixels;
+        }
+    }
+    found
+}
+
+/// 0 for the same colours, 1 for nothing in common.
+fn difference(a: &[f32; 48], b: &[f32; 48]) -> f32 {
+    a.iter().zip(b).map(|(x, y)| (x - y).abs()).sum::<f32>() / 6.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_shot_looks_different_and_the_same_shot_does_not() {
+        let dark = colours(&[10, 10, 10, 255].repeat(50));
+        let light = colours(&[240, 240, 240, 255].repeat(50));
+        assert!(difference(&dark, &dark) < 0.001);
+        assert!(difference(&dark, &light) > 0.99);
+    }
+
+    #[test]
+    fn files_only_fit_their_own_kind() {
+        assert!(Kind::Image.fits("Still Image"));
+        assert!(!Kind::Image.fits("Movie"));
+        assert!(!Kind::Music.fits("Movie"));
+        assert!(Kind::Reference.fits("Movie"));
+    }
+}

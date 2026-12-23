@@ -1,0 +1,121 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useEditor } from "@/lib/editor";
+import { clock } from "@/lib/values";
+import { usePlayback } from "@/lib/usePlayback";
+
+const typingIn = (e: KeyboardEvent) => e.target instanceof HTMLElement && (e.target.closest("input, textarea, select, dialog") !== null || e.target.isContentEditable);
+
+export function Viewer() {
+  const editor = useEditor();
+  const { state, playhead, setPlayhead, seek, fail, selected, edit, command } = editor;
+  const [guides, setGuides] = useState(false);
+  const [picture, setPicture] = useState<string | null>(null);
+  const [slow, setSlow] = useState(false);
+  const sequence = state?.sequence;
+  const frame = state?.frameTicks || 1;
+  const duration = sequence?.duration ?? 0;
+  const { playing, play, stop } = usePlayback({ duration, playhead, onTime: setPlayhead, onProblem: fail });
+
+  // Ask for one picture at a time: while one is on its way, only the newest wish is remembered.
+  const loading = useRef(false);
+  const wish = useRef("");
+  const shown = useRef("");
+  const at = Math.min(Math.round(playhead / frame) * frame, Math.max(0, duration - frame));
+  const url = `/api/frame?t=${at}&w=${playing ? 360 : 1080}&v=${state?.version}`;
+  const load = useCallback(function loadLatest() {
+    if (loading.current || wish.current === shown.current) return;
+    const next = wish.current;
+    loading.current = true;
+    const image = new window.Image();
+    const waiting = setTimeout(() => setSlow(true), 600);
+    const done = (ok: boolean) => {
+      clearTimeout(waiting);
+      setSlow(false);
+      loading.current = false;
+      shown.current = next;
+      if (ok) setPicture(next);
+      loadLatest();
+    };
+    image.onload = () => done(true);
+    image.onerror = () => done(false);
+    image.src = next;
+  }, []);
+  useEffect(() => {
+    wish.current = url;
+    load();
+  }, [url, load]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (typingIn(e) || document.querySelector("dialog[open]")) return;
+      const key = e.key.toLowerCase();
+      const mod = e.ctrlKey || e.metaKey;
+      const step = (e.shiftKey ? 10 : 1) * frame;
+      const actions: Record<string, () => void> = {
+        " ": () => (playing ? stop() : play()),
+        k: stop,
+        l: play,
+        j: () => seek(playhead - 5 * step),
+        arrowleft: () => seek(playhead - step),
+        arrowright: () => seek(playhead + step),
+        home: () => seek(0),
+        end: () => seek(duration),
+        s: () => void edit("Split", { id: "timeline.razor", params: { time: at, ...(selected.length === 1 ? { clip: selected[0] } : {}) } }),
+        delete: () => selected.length && void edit(e.shiftKey ? "Delete and close the gap" : "Delete", { id: "timeline.delete", params: { clips: selected, ripple: e.shiftKey } }),
+        m: () => void edit("Add marker", { id: "markers.add", params: { target: "program", time: at } }),
+      };
+      actions.backspace = actions.delete;
+      if (mod && key === "z") {
+        e.preventDefault();
+        void command(e.shiftKey ? "edit.redo" : "edit.undo");
+      } else if (!mod && actions[key]) {
+        // a focused button keeps its own space bar
+        if (key === " " && e.target instanceof HTMLElement && e.target.closest("button")) return;
+        e.preventDefault();
+        actions[key]();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [playing, play, stop, seek, playhead, frame, duration, at, selected, edit, command]);
+
+  if (!sequence) return null;
+  const { width, height } = sequence.settings;
+  const tall = height > width;
+  return (
+    <main className="viewer">
+      <div className="stage">
+        <div className="picture" style={{ aspectRatio: `${width} / ${height}`, "--ratio": width / height } as React.CSSProperties}>
+          {duration > 0 && picture ? (
+            // eslint-disable-next-line @next/next/no-img-element -- live frames from this computer; there is nothing to optimise
+            <img src={picture} alt="The video at the playhead" />
+          ) : (
+            <p>{duration ? "Loading the picture…" : "Add materials, or tell the assistant what you want to make."}</p>
+          )}
+          {guides && (
+            <div className="guides" data-tall={tall || undefined} aria-hidden="true">
+              <i />
+              <span>{tall ? "Keep text inside. App buttons and descriptions cover the rest." : "Keep text inside. Player controls cover the rest."}</span>
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="transport">
+        <button type="button" className="play" onClick={playing ? stop : play} disabled={!duration}>
+          {playing ? "Pause" : "Play"}
+        </button>
+        <output>
+          {clock(playhead, frame)} <small>of {clock(duration, frame)}</small>
+        </output>
+        <input type="range" aria-label="Position" min={0} max={Math.max(1, duration)} step={frame} value={Math.min(playhead, duration)} onChange={(e) => seek(Number(e.target.value))} />
+        {slow && <small>Rendering…</small>}
+        <label className="check">
+          <input type="checkbox" checked={guides} onChange={(e) => setGuides(e.target.checked)} />
+          Safe area
+        </label>
+      </div>
+    </main>
+  );
+}

@@ -1,0 +1,447 @@
+//! The v-frames server. It listens on this computer only.
+
+mod agent;
+mod captions;
+mod check;
+mod engine;
+mod error;
+mod hardware;
+mod materials;
+mod mcp;
+mod notes;
+mod policy;
+mod programs;
+mod recipes;
+mod voice;
+
+use std::convert::Infallible;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::body::Body;
+use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::sse::{Event, KeepAlive, Sse};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use futures_util::{Stream, StreamExt};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tokio::io::AsyncWriteExt;
+use tokio::sync::broadcast::error::RecvError;
+use tower::ServiceExt;
+use tower_http::cors::CorsLayer;
+use tower_http::services::ServeFile;
+
+use crate::agent::Agent;
+use crate::engine::{Edit, EditRequest, Engine, ExportRequest, NewProject};
+use crate::error::{AppError, Result};
+use crate::materials::Kind;
+use crate::mcp::Tools;
+use crate::notes::{Approval, Brief, Source};
+use crate::recipes::Recipe;
+
+const PORT: u16 = 3013;
+const WEB_PORT: u16 = 3012;
+
+struct Shared {
+    engine: Arc<Engine>,
+    agent: Arc<Agent>,
+    tools: Tools,
+    /// One voice at a time: each one loads its own speech model.
+    speaking: tokio::sync::Mutex<()>,
+}
+
+type App = State<Arc<Shared>>;
+type Answer = Result<Json<Value>>;
+
+#[tokio::main]
+async fn main() -> std::io::Result<()> {
+    hardware::register();
+    let data = std::env::var_os("VFRAMES_DATA").map_or_else(|| PathBuf::from("../data"), PathBuf::from);
+    std::fs::create_dir_all(&data)?;
+    let engine = Engine::open(&std::path::absolute(data)?)?;
+    let shared = Arc::new(Shared {
+        engine: engine.clone(),
+        agent: Agent::new(engine.clone(), PORT),
+        tools: Tools::new(engine.clone()),
+        speaking: tokio::sync::Mutex::default(),
+    });
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", PORT)).await?;
+    println!("v-frames server is ready. Open http://localhost:{WEB_PORT}");
+    let work = tokio::spawn(engine.clone().run());
+    let web = axum::serve(listener, router(shared.clone())).with_graceful_shutdown(async {
+        let _ = tokio::signal::ctrl_c().await;
+    });
+    // Open event streams never end by themselves, so don't wait for them for long.
+    tokio::select! {
+        done = web => done?,
+        () = async { let _ = tokio::signal::ctrl_c().await; tokio::time::sleep(Duration::from_secs(2)).await; } => {}
+    }
+    work.abort();
+    shared.agent.stop();
+    engine.close();
+    Ok(())
+}
+
+fn router(shared: Arc<Shared>) -> Router {
+    // Files come straight from the browser: Next.js cuts what it passes on at 10 MB.
+    let from_the_web_app = CorsLayer::new()
+        .allow_origin([HeaderValue::from_static("http://localhost:3012"), HeaderValue::from_static("http://127.0.0.1:3012")])
+        .allow_methods([Method::POST])
+        .allow_headers([header::CONTENT_TYPE]);
+    Router::new()
+        .route("/api/health", get(|| async { Json(json!({"ok": true, "version": env!("CARGO_PKG_VERSION")})) }))
+        .route("/api/state", get(state))
+        .route("/api/events", get(events))
+        // projects and formats
+        .route("/api/projects", get(projects).post(new_project))
+        .route("/api/projects/open", post(open_project))
+        .route("/api/projects/save", post(save))
+        .route("/api/notes", get(notes))
+        .route("/api/notes/brief", post(brief))
+        .route("/api/notes/plan", post(plan))
+        .route("/api/notes/source", post(source))
+        // materials
+        .route("/api/materials/{kind}", post(upload).layer(DefaultBodyLimit::disable()).layer(from_the_web_app))
+        .route("/api/materials/{kind}/from-path", post(from_path))
+        .route("/api/items/{item}/thumb", get(thumb))
+        .route("/api/items/{item}/waveform", get(waveform))
+        .route("/api/items/{item}/beats", get(beats))
+        .route("/api/items/{item}/shots", get(shots))
+        // voice, words and captions
+        .route("/api/voices", get(|| async { Json(voice::list()) }))
+        .route("/api/voices/speak", post(speak))
+        .route("/api/transcript", get(transcript).post(transcribe))
+        .route("/api/captions", post(caption))
+        // editing
+        .route("/api/commands", get(commands))
+        .route("/api/command", post(command))
+        .route("/api/edit", post(edit))
+        .route("/api/recipe", post(recipe))
+        .route("/api/frame", get(frame))
+        .route("/api/audio", get(audio))
+        // finishing
+        .route("/api/exports", get(reports).post(export))
+        .route("/api/exports/{job}/file", get(exported))
+        .route("/api/render-devices", get(|| async { Json(hardware::describe().await) }))
+        // the AI tool
+        .route("/api/agents", get(agents))
+        .route("/api/chat", get(history).post(send))
+        .route("/api/chat/stop", post(stop))
+        .route("/api/chat/new", post(start_again))
+        .route("/mcp", post(tools))
+        .layer(middleware::from_fn(only_this_computer))
+        .with_state(shared)
+}
+
+/// Other websites open in the same browser must not reach the project: the address has to be this
+/// computer, and a page that sends a request has to be the v-frames web app.
+async fn only_this_computer(request: Request, next: Next) -> Response {
+    if allowed(request.headers()) { next.run(request).await } else { AppError::new(StatusCode::FORBIDDEN, "forbidden", "Only the v-frames app on this computer may do this").into_response() }
+}
+
+fn allowed(headers: &HeaderMap) -> bool {
+    let local = |host: &str| {
+        let name = host.rsplit_once(':').map_or(host, |(name, _)| name);
+        name == "localhost" || name == "127.0.0.1"
+    };
+    let ok = |name: &str, test: &dyn Fn(&str) -> bool| headers.get_all(name).iter().all(|v| v.to_str().is_ok_and(test));
+    let web = [format!("http://localhost:{WEB_PORT}"), format!("http://127.0.0.1:{WEB_PORT}")];
+    headers.contains_key(header::HOST) && ok("host", &local) && ok("x-forwarded-host", &local) && ok("origin", &|o| web.iter().any(|w| w == o))
+}
+
+async fn state(State(app): App) -> Answer {
+    Ok(Json(app.engine.state().await?))
+}
+
+async fn events(State(app): App) -> Sse<impl Stream<Item = std::result::Result<Event, Infallible>>> {
+    let stream = futures_util::stream::unfold(app.engine.subscribe(), |mut events| async move {
+        let event = match events.recv().await {
+            Ok(event) => event,
+            // this browser fell behind: tell it to read everything again
+            Err(RecvError::Lagged(_)) => json!({"type": "reload"}),
+            Err(RecvError::Closed) => return None,
+        };
+        Some((Ok(Event::default().data(event.to_string())), events))
+    });
+    let hello = futures_util::stream::once(async { Ok(Event::default().data(json!({"type": "hello"}).to_string())) });
+    Sse::new(hello.chain(stream)).keep_alive(KeepAlive::new().interval(Duration::from_secs(10)))
+}
+
+async fn projects(State(app): App) -> Answer {
+    Ok(Json(json!(app.engine.projects()?)))
+}
+
+async fn new_project(State(app): App, Json(p): Json<NewProject>) -> Answer {
+    Ok(Json(app.engine.new_project(p).await?))
+}
+
+#[derive(Deserialize)]
+struct Name {
+    name: String,
+}
+
+async fn open_project(State(app): App, Json(p): Json<Name>) -> Answer {
+    Ok(Json(app.engine.open_project(p.name).await?))
+}
+
+async fn save(State(app): App) -> Answer {
+    Ok(Json(app.engine.save().await?))
+}
+
+async fn notes(State(app): App) -> Answer {
+    Ok(Json(json!(app.engine.notes().await?)))
+}
+
+async fn brief(State(app): App, Json(brief): Json<Brief>) -> Answer {
+    Ok(Json(json!(app.engine.change_notes(move |n| Ok(n.brief = brief)).await?)))
+}
+
+#[derive(Deserialize)]
+struct Decision {
+    approved: bool,
+}
+
+/// Approve the AI tool's plan, or take it away.
+async fn plan(State(app): App, Json(d): Json<Decision>) -> Answer {
+    let changed = app.engine.change_notes(move |n| {
+        let plan = n.plan.as_mut().ok_or_else(|| AppError::bad("There is no plan to decide on"))?;
+        if d.approved {
+            plan.approval = Approval::Approved;
+        } else {
+            n.plan = None;
+        }
+        Ok(())
+    });
+    Ok(Json(json!(changed.await?)))
+}
+
+#[derive(Deserialize)]
+struct SourceOf {
+    item: u64,
+    source: Source,
+}
+
+async fn source(State(app): App, Json(s): Json<SourceOf>) -> Answer {
+    Ok(Json(json!(app.engine.change_notes(move |n| Ok(drop(n.sources.insert(s.item, s.source)))).await?)))
+}
+
+/// Save a file from the browser straight to disk, then add it to the project.
+async fn upload(State(app): App, Path(kind): Path<Kind>, Query(q): Query<Name>, body: Body) -> Answer {
+    let path = app.engine.material_path(kind, &q.name)?;
+    let saved = async {
+        let mut file = tokio::fs::File::create_new(&path).await?;
+        let mut parts = body.into_data_stream();
+        while let Some(part) = parts.next().await {
+            file.write_all(&part.map_err(|_| AppError::bad("The upload stopped before it was complete"))?).await?;
+        }
+        file.flush().await?;
+        app.engine.add_material(path.clone(), kind).await
+    }
+    .await;
+    if saved.is_err() {
+        // this file was made just now, by this upload
+        let _ = tokio::fs::remove_file(&path).await;
+    }
+    Ok(Json(saved?))
+}
+
+#[derive(Deserialize)]
+struct FromPath {
+    path: PathBuf,
+}
+
+/// Use a file where it is, without copying it. Good for very large footage.
+async fn from_path(State(app): App, Path(kind): Path<Kind>, Json(p): Json<FromPath>) -> Answer {
+    Ok(Json(app.engine.add_material(p.path, kind).await?))
+}
+
+#[derive(Deserialize)]
+struct At {
+    t: Option<i64>,
+    w: Option<u32>,
+}
+
+async fn thumb(State(app): App, Path(item): Path<u64>, Query(q): Query<At>) -> Result<Response> {
+    Ok(jpeg(app.engine.thumbnail(item, q.t.unwrap_or(0)).await?))
+}
+
+async fn frame(State(app): App, Query(q): Query<At>) -> Result<Response> {
+    Ok(jpeg(app.engine.frame(q.t, q.w.unwrap_or(720)).await?))
+}
+
+fn jpeg(bytes: Vec<u8>) -> Response {
+    ([(header::CONTENT_TYPE, "image/jpeg"), (header::CACHE_CONTROL, "private, max-age=600")], bytes).into_response()
+}
+
+async fn waveform(State(app): App, Path(item): Path<u64>) -> Result<Response> {
+    let peaks = app.engine.waveform(item).await?;
+    Ok(([(header::CONTENT_TYPE, "application/octet-stream")], peaks.to_vec()).into_response())
+}
+
+async fn beats(State(app): App, Path(item): Path<u64>) -> Answer {
+    Ok(Json(app.engine.beats(item).await?))
+}
+
+async fn shots(State(app): App, Path(item): Path<u64>) -> Answer {
+    Ok(Json(app.engine.shots(item).await?))
+}
+
+#[derive(Deserialize)]
+struct Speak {
+    text: String,
+    voice: String,
+    /// Put it on the voice track at this time, in ticks, or at the next free spot after it.
+    place: Option<i64>,
+}
+
+async fn speak(State(app): App, Json(r): Json<Speak>) -> Answer {
+    // a project has to be open before minutes of speech are made for it
+    app.engine.notes().await?;
+    let title: String = r.text.split_whitespace().take(5).collect::<Vec<_>>().join(" ");
+    let path = app.engine.material_path(Kind::Voiceover, &format!("{} {title}.wav", voice::name(&r.voice)))?;
+    let _turn = app.speaking.lock().await;
+    voice::speak(&r.text, &r.voice, &path).await?;
+    let mut added = app.engine.add_material(path, Kind::Voiceover).await?;
+    let item = added["item"].as_u64().unwrap_or_default();
+    let made = Source { origin: format!("Pocket TTS, voice {}", voice::name(&r.voice)), licence: "Check the voice's licence before using it in an ad".into(), made_with_ai: true };
+    app.engine.change_notes(move |n| Ok(drop(n.sources.insert(item, made)))).await?;
+    if let Some(time) = r.place {
+        added["placed"] = mcp::run_recipe(&app.engine, None, Recipe::Place { item, onto: None, time: Some(time), exact: false }).await?;
+    }
+    Ok(Json(added))
+}
+
+async fn transcript(State(app): App) -> Answer {
+    Ok(Json(app.engine.with(|s| Ok(s.execute("transcript.inspect", json!({}))?)).await?))
+}
+
+#[derive(Deserialize)]
+struct Transcribe {
+    items: Vec<u64>,
+    language: Option<String>,
+    model: Option<String>,
+}
+
+/// Turn speech into text in the background. The words arrive with a `changed` event.
+async fn transcribe(State(app): App, Json(r): Json<Transcribe>) -> Answer {
+    let mut request = json!({"items": r.items, "language": r.language.unwrap_or_else(|| "auto".into()), "wait": false});
+    if let Some(model) = r.model {
+        request["model"] = json!(model);
+    }
+    Ok(Json(app.engine.with(move |s| Ok(s.execute("transcript.generate", request)?)).await?))
+}
+
+async fn caption(State(app): App, Json(r): Json<captions::Request>) -> Answer {
+    Ok(Json(app.engine.with(move |s| captions::create(s, &r)).await?))
+}
+
+async fn commands() -> Json<Value> {
+    let list: Vec<Value> = filmcraft_engine::command_specs()
+        .iter()
+        .filter(|c| policy::is_edit(c.id))
+        .map(|c| json!({"id": c.id, "label": c.label, "params": c.params}))
+        .collect();
+    Json(json!(list))
+}
+
+async fn command(State(app): App, Json(c): Json<Edit>) -> Answer {
+    Ok(Json(app.engine.command(c).await?))
+}
+
+async fn edit(State(app): App, Json(r): Json<EditRequest>) -> Answer {
+    Ok(Json(app.engine.edit(r).await?))
+}
+
+#[derive(Deserialize)]
+struct RecipeRequest {
+    version: Option<String>,
+    #[serde(flatten)]
+    recipe: Recipe,
+}
+
+async fn recipe(State(app): App, Json(r): Json<RecipeRequest>) -> Answer {
+    Ok(Json(mcp::run_recipe(&app.engine, r.version, r.recipe).await?))
+}
+
+#[derive(Deserialize)]
+struct Part {
+    start: f64,
+    seconds: f64,
+}
+
+async fn audio(State(app): App, Query(p): Query<Part>) -> Result<Response> {
+    Ok(([(header::CONTENT_TYPE, "audio/wav")], app.engine.sound(p.start, p.seconds).await?).into_response())
+}
+
+async fn export(State(app): App, Json(r): Json<ExportRequest>) -> Answer {
+    Ok(Json(app.engine.export(r).await?))
+}
+
+async fn reports(State(app): App) -> Json<Value> {
+    Json(app.engine.reports())
+}
+
+async fn exported(State(app): App, Path(job): Path<u64>, request: Request) -> Result<Response> {
+    let path = app.engine.exported_file(job).await?;
+    match ServeFile::new(path).oneshot(request).await {
+        Ok(response) => Ok(response.into_response()),
+        Err(never) => match never {},
+    }
+}
+
+async fn agents(State(app): App) -> Json<Value> {
+    Json(app.agent.available().await)
+}
+
+async fn history(State(app): App) -> Answer {
+    Ok(Json(app.agent.history().await?))
+}
+
+#[derive(Deserialize)]
+struct Message {
+    text: String,
+}
+
+async fn send(State(app): App, Json(m): Json<Message>) -> Answer {
+    Ok(Json(app.agent.send(m.text).await?))
+}
+
+async fn stop(State(app): App) -> Json<Value> {
+    app.agent.stop();
+    Json(json!({"working": false}))
+}
+
+async fn start_again(State(app): App) -> Answer {
+    Ok(Json(app.agent.start_again().await?))
+}
+
+async fn tools(State(app): App, Json(message): Json<Value>) -> Response {
+    match app.tools.answer(message).await {
+        Some(answer) => Json(answer).into_response(),
+        None => StatusCode::ACCEPTED.into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn headers(list: &[(&'static str, &str)]) -> HeaderMap {
+        list.iter().map(|(k, v)| (header::HeaderName::from_static(k), v.parse().unwrap())).collect()
+    }
+
+    #[test]
+    fn only_the_web_app_and_local_programs_get_in() {
+        assert!(allowed(&headers(&[("host", "127.0.0.1:3013")])));
+        assert!(allowed(&headers(&[("host", "127.0.0.1:3013"), ("origin", "http://localhost:3012")])));
+        assert!(!allowed(&headers(&[("host", "127.0.0.1:3013"), ("origin", "https://example.com")])));
+        assert!(!allowed(&headers(&[("host", "evil.example:3013")])));
+        assert!(!allowed(&headers(&[("host", "localhost:3013"), ("x-forwarded-host", "evil.example")])));
+        assert!(!allowed(&headers(&[])));
+    }
+}
