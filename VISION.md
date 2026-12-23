@@ -36,9 +36,9 @@ Everything an agent needs is a proper tool, not a trick on top of the screen. Ag
 | Rule | Today | Still to do |
 | --- | --- | --- |
 | 1. Open to everyone | Public, MIT, with credits | Include every licence notice in packaged versions |
-| 2. Rust and browser | Server and web app written; one start command | Compile and prove the server, then test on Windows, macOS and Linux |
-| 3. Easy to pick up | Player, timeline, trimming and basic shortcuts | More shortcuts, a keyframe list and colour scopes |
+| 2. Rust and browser | Server and web app work together; tested on Linux, compiled on Windows; one start command | Test on real computers with Windows, macOS and Linux |
+| 3. Easy to pick up | Player, timeline, trimming, colour graphs and basic shortcuts | More shortcuts and a keyframe list |
 | 4. Footage stays yours | Files stay local, and only this computer can connect | A clear notice before an online AI sees footage; support for an AI that runs locally |
-| 5. Made for agents | MCP and JSON API written | Prove them on real edits, then add the command line |
+| 5. Made for agents | MCP, JSON API, chat and 121 skills; tested with stand-ins for the AI tools | Prove them with the real AI tools on real footage, then add the command line |
 
 The details are in [docs/VFRAMES-CHECK.md](docs/VFRAMES-CHECK.md).

@@ -50,7 +50,7 @@ The person jumps to 5 places in the exported file: does it start cleanly each ti
 
 ## Limits today
 
-The export window has no field for picture spacing or sound data rate, and the check doesn't report them. Say so on the delivery list.
+By default an H.264 export has a full picture every 2 seconds and 320 kbps AAC sound. The export window has no field to change that, and the finished-file check doesn't report it. Say so on the delivery list.
 
 ## Done when
 

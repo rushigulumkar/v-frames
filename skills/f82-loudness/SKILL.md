@@ -34,7 +34,7 @@ As loud as other videos, never distorted, and complete on a phone.
 |---|---|---|
 | Whole video | −14 LUFS, ±1 | −14 to −16 LUFS |
 | True peak | −1 dBTP or lower | −1 dBTP or lower |
-| Speech target for `autoMatch` | −16 to −15 | −15 to −14 |
+| Speech target for `essentialSound.autoMatch` | −16 to −15 | −15 to −14 |
 | Loss in mono | Under 3 dB | Under 3 dB |
 
 Broadcast and cinema have their own rules. Ask for the delivery sheet.

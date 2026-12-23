@@ -4,7 +4,7 @@ A video editor that an AI tool and a person use together. The AI studies the foo
 
 It runs on your own computer. The backend is Rust, built on [FilmCraft](https://github.com/storytold/filmcraft)'s engine. The editor is a Next.js web app that opens in any browser.
 
-> **Status: early.** The web app builds and was tested in a browser against a small stand-in for the server. The Rust server is written but **has not been compiled or run yet**, so expect errors on the first build.
+> **Status: early.** The server compiles on Linux and Windows. On Linux, an automatic test takes a video all the way: chat, plan, approval, edits, export and file check, with stand-ins for the three AI tools. Real footage, real AI chats and graphics cards are **not tested yet**.
 
 The rules behind it are in [VISION.md](VISION.md).
 
@@ -18,6 +18,7 @@ The rules behind it are in [VISION.md](VISION.md).
 - **Graphics:** name banners, callouts, glass cards, counters, bar charts, progress bars, split screens, watermarks and end cards.
 - **Export:** H.264, H.265 or ProRes, on the CPU, or on the GPU when the computer has one that works. Every finished file is checked for faults.
 - **Chat:** tell Claude Code, Codex or Antigravity what you want, in the app. It studies the footage, shows you a plan, edits the timeline once you approve, compares its work and fixes faults. Any other tool can connect through MCP.
+- **Skills:** [a written skill for each of the 121 factors](skills/README.md), which the AI reads before it does that kind of work.
 
 [docs/VFRAMES-CHECK.md](docs/VFRAMES-CHECK.md) lists what is there and what is missing, factor by factor.
 
@@ -44,7 +45,7 @@ For the chat, install at least one of these and sign in to it once in a terminal
 | Codex | `codex login` | The `codex` command, not only the Codex app |
 | Antigravity | `agy` | The `agy` command, not only the Antigravity app |
 
-**Windows with Smart App Control on:** Windows blocks programs that were built on your own computer and aren't signed, and that includes this server. The message is `os error 4551`.
+**Windows with Smart App Control on:** Windows blocks programs that were built on your own computer and aren't signed, and that includes this server. The message is `os error 4551`. Windows has no exception for a single program: you either turn Smart App Control off in Windows Security, which lowers the protection of the whole computer, or run v-frames on another system. Microsoft's [questions and answers](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions) say that recent Windows updates let you turn it on again without reinstalling.
 
 Your videos, projects and exports stay in `data/`, which Git ignores.
 
@@ -54,7 +55,8 @@ Your videos, projects and exports stay in `data/`, which Git ignores.
 | --- | --- |
 | `server/` | The Rust server on port 3013: projects, safe edits, materials, voice, captions, export, file check, and the tools for AI |
 | `web/` | The Next.js and TypeScript editor on port 3012 |
-| `scripts/` | `npm run dev` |
+| `skills/` | One skill for each factor: when, how, starting values, checks and limits |
+| `scripts/` | `npm run dev`, and the check of the skills |
 | `tests/` | Edits and exports real videos through the chat, with stand-ins for the three AI tools |
 | `docs/` | The factor list and the checks against it |
 | `research/`, `reference/` | Papers and other people's code, kept on the author's computer and left out of Git |
