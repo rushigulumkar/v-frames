@@ -10,6 +10,7 @@
 # Built or downloaded again on each computer.
 /server/target/
 node_modules/
+/package-lock.json
 .next/
 *.tsbuildinfo
 

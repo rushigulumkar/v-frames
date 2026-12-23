@@ -6,6 +6,8 @@ It runs on your own computer. The backend is Rust, built on [FilmCraft](https://
 
 > **Status: early.** The web app builds and was tested in a browser against a small stand-in for the server. The Rust server is written but **has not been compiled or run yet**, so expect errors on the first build.
 
+The rules behind it are in [VISION.md](VISION.md).
+
 ## What it is made to do
 
 - **Materials:** raw videos, images, reference videos, voiceovers, music and sound effects, each kept apart.
@@ -22,21 +24,14 @@ It runs on your own computer. The backend is Rust, built on [FilmCraft](https://
 
 You need [Rust](https://rustup.rs) 1.95 or newer, [Node.js](https://nodejs.org) 20.9 or newer and, on Windows, the Visual Studio Build Tools with C++.
 
-Start the server in one terminal. The first build downloads FilmCraft and takes a while.
-
 ```
-cd server
-cargo run --release
-```
-
-Start the editor in a second one, then open <http://localhost:3012>.
-
-```
-cd web
+git clone https://github.com/rushigulumkar/v-frames.git
+cd v-frames
 npm install
-npm run build
-npm run start
+npm run dev
 ```
+
+Then open <http://localhost:3012>. `npm run dev` starts the Rust server and the web app together, and Ctrl+C stops both. The first start downloads and builds FilmCraft's engine, which takes a while. Until it is ready, the page says that the server isn't running, then opens the editor by itself.
 
 Optional: `pip install pocket-tts` for the voices, and `claude auth login` for the chat.
 
@@ -48,6 +43,7 @@ Your videos, projects and exports stay in `data/`, which Git ignores.
 | --- | --- |
 | `server/` | The Rust server on port 3013: projects, safe edits, materials, voice, captions, export, file check, and the tools for AI |
 | `web/` | The Next.js and TypeScript editor on port 3012 |
+| `scripts/` | `npm run dev` |
 | `docs/` | The factor list and the checks against it |
 | `research/`, `reference/` | Papers and other people's code, kept on the author's computer and left out of Git |
 
