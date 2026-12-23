@@ -93,6 +93,8 @@ export interface ProjectState {
   dirty: boolean;
   project: { name: string; path: string | null; root: Bin };
   sequence: Sequence | null;
+  /** Every video in the project: the first one, copies in other shapes, and groups. */
+  videos: { item: number; name: string; open: boolean }[];
   frameTicks: number;
   undo: string | null;
   redo: string | null;

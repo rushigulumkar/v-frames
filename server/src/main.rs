@@ -14,6 +14,7 @@ mod policy;
 mod programs;
 mod recipes;
 mod review;
+mod skills;
 mod style;
 mod voice;
 
@@ -104,6 +105,7 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/projects", get(projects).post(new_project))
         .route("/api/projects/open", post(open_project))
         .route("/api/projects/save", post(save))
+        .route("/api/video", post(open_video))
         .route("/api/notes", get(notes))
         .route("/api/notes/brief", post(brief))
         .route("/api/notes/plan", post(plan))
@@ -427,6 +429,16 @@ struct RecipeRequest {
     version: Option<String>,
     #[serde(flatten)]
     recipe: Recipe,
+}
+
+/// Put another video of the project on the timeline: the original, a copy, or the inside of a group.
+async fn open_video(State(app): App, Json(v): Json<Video>) -> Answer {
+    Ok(Json(app.engine.with(move |s| engine::open_video(s, v.item)).await?))
+}
+
+#[derive(Deserialize)]
+struct Video {
+    item: u64,
 }
 
 async fn recipe(State(app): App, Json(r): Json<RecipeRequest>) -> Answer {

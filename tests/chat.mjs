@@ -172,6 +172,11 @@ try {
   await picture("claude-2s", 2);
   await picture("claude-4s", 3.4);
 
+  // the written skills are there to read
+  const [skills, skill] = works(await chat("claude", "Read how to do it", [{ tool: "find_skills", args: { job: "name banner" } }, { tool: "read_skill", args: { name: "F37" } }]));
+  assert.ok(skills.skills.some((s) => s.name === "f37-name-banners"), JSON.stringify(skills));
+  assert.match(JSON.stringify(skill), /Lower thirds/);
+
   // an old version is refused, and a group of edits that fails halfway changes nothing
   const before = (await call("/api/state")).version;
   const [old, half] = await chat("claude", "Break it", [
@@ -216,6 +221,15 @@ try {
   await picture("antigravity-end", 6);
   await exportVideo("landscape", { width: 1920, height: 1080, megabits: 20 });
   await exportVideo("master", { width: 1280, height: 720, format: "prores", level_sound: false });
+  // a vertical copy, and back to the original
+  works(await chat("codex", "Make a vertical copy", [recipe("format", { width: 1080, height: 1920, copy: true })]));
+  const { videos } = await call("/api/state");
+  const [first, copy] = [videos.find((v) => !v.open), videos.find((v) => v.open)];
+  assert.ok(videos.length === 2 && first && copy, JSON.stringify(videos));
+  assert.equal((await call("/api/state")).sequence.settings.height, 1920);
+  await call("/api/video", { item: first.item });
+  assert.equal((await call("/api/state")).sequence.settings.height, 1080, "the original did not come back");
+  step("a vertical copy was made, and the original opened again");
   assert.equal((await call("/api/scores", { project: "Chat test", stars: 4, why: "" })).average, 4);
   step("all of it works");
 } finally {

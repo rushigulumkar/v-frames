@@ -1,10 +1,11 @@
 "use client";
 
+import { post } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
 import { FORMATS } from "@/lib/values";
 
 export function TopBar({ onProjects, onExport, onCommands }: { onProjects: () => void; onExport: () => void; onCommands: () => void }) {
-  const { state, command, recipe, tell } = useEditor();
+  const { state, command, recipe, tell, refresh, fail } = useEditor();
   const settings = state?.sequence?.settings;
   if (!state || !settings) return null;
   const now = FORMATS.find((f) => f.width === settings.width && f.height === settings.height);
@@ -14,7 +15,16 @@ export function TopBar({ onProjects, onExport, onCommands }: { onProjects: () =>
     const format = FORMATS.find((f) => f.id === id);
     if (!format) return;
     const done = await recipe("format", { width: format.width, height: format.height, copy: mode === "copy" });
-    if (done && mode === "copy") tell(`This is a ${format.name} copy. Your original is still in the project.`);
+    if (done && mode === "copy") tell(`This is a ${format.name} copy. Your original is in the list of videos at the top.`);
+  };
+
+  const open = async (item: number) => {
+    try {
+      await post("/api/video", { item });
+      await refresh();
+    } catch (e) {
+      fail(e);
+    }
   };
 
   return (
@@ -23,6 +33,18 @@ export function TopBar({ onProjects, onExport, onCommands }: { onProjects: () =>
       <button type="button" className="quiet project-name" onClick={onProjects} title="Projects">
         {state.project.name}
       </button>
+      {state.videos.length > 1 && (
+        <label className="format">
+          <span className="hidden">Video on the timeline</span>
+          <select value={state.videos.find((v) => v.open)?.item} onChange={(e) => void open(Number(e.target.value))}>
+            {state.videos.map((v) => (
+              <option key={v.item} value={v.item}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <span className="saved">{state.dirty ? "Saving…" : "Saved"}</span>
       <label className="format">
         <span className="hidden">Video shape</span>

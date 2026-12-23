@@ -490,5 +490,11 @@ mod tests {
         assert_ne!(s.state.active_sequence, Some(original));
         assert_eq!(s.project.sequence(original).unwrap().settings.width, 1080);
         assert_eq!(s.active_sequence().unwrap().settings.width, 1920);
+        // a person can go back, and an edit planned on the copy is then outdated
+        let on_the_copy = engine::version(&s);
+        engine::open_video(&mut s, original.0).unwrap();
+        assert_eq!(s.active_sequence().unwrap().settings.width, 1080);
+        assert_ne!(engine::version(&s), on_the_copy);
+        assert!(engine::open_video(&mut s, 999_999).is_err());
     }
 }

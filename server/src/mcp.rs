@@ -17,16 +17,19 @@ use crate::error::{AppError, Result};
 use crate::materials::{self, Kind};
 use crate::notes::{Approval, Finding, Plan};
 use crate::policy;
-use crate::style;
 use crate::recipes::{self, Recipe};
+use crate::skills;
+use crate::style;
 
 pub const TOOLS: &[&str] = &[
     "get_project", "get_transcript", "find_commands", "edit", "recipe", "add_captions", "look", "measure_colour", "listen", "find_beats",
     "find_shots", "study_material", "compare", "check_edit", "propose_plan", "remember", "learn_style", "undo_my_last_edit",
+    "find_skills", "read_skill",
 ];
 
 pub const GUIDE: &str = "You edit a real video project inside v-frames. Work like a careful editor: \
-call get_project first and follow the person's style rules in it, study_material every file you will use, \
+call get_project first and follow the person's style rules in it. Before the first job read the skill `basics` with read_skill, \
+and before each new kind of work call find_skills and follow the skill that fits; read each skill once. Then study_material every file you will use, \
 look at the footage and read the transcript before you cut, make edits in small steps, \
 then use compare, look and listen to check each result, and fix what is wrong. \
 Before you say the video is ready, call check_edit and fix every fail; try at most three times, then tell the person what is left. \
@@ -155,6 +158,8 @@ impl Tools {
                 pictures.into_iter().flat_map(|(when, picture)| [json!({"type": "text", "text": format!("{when}, at {} seconds:", wanted.second)}), jpeg(&picture)]).collect()
             }
             "check_edit" => text(&engine.review().await?),
+            "find_skills" => text(&skills::find(&read::<Job>(args)?.job)),
+            "read_skill" => vec![json!({"type": "text", "text": skills::text(&read::<Name>(args)?.name)?})],
             "learn_style" => {
                 style::learn(&engine.folders.data, &read::<Rule>(args)?.rule)?;
                 text(&json!("Saved for every video from now on"))
@@ -227,6 +232,16 @@ pub async fn run_recipe(engine: &Arc<Engine>, version: Option<String>, mut recip
 #[derive(Deserialize)]
 struct Search {
     search: String,
+}
+
+#[derive(Deserialize)]
+struct Job {
+    job: String,
+}
+
+#[derive(Deserialize)]
+struct Name {
+    name: String,
 }
 
 #[derive(Deserialize)]
@@ -312,6 +327,7 @@ fn overview(s: &mut Session) -> Result<Value> {
     Ok(json!({
         "version": engine::version(s),
         "name": sequence["name"],
+        "otherVideos": s.project.sequences().filter(|v| s.state.active_sequence != Some(v.id)).map(|v| v.name.clone()).collect::<Vec<_>>(),
         "width": sequence["settings"]["width"], "height": sequence["settings"]["height"],
         "ticksPerFrame": s.sequence_rate().tick_of(1).0,
         "seconds": seconds(&sequence["duration"]),
@@ -344,7 +360,7 @@ fn find_commands(search: &str) -> Value {
     json!({"commands": commands, "note": "Use these in `edit`. For effects, `effects.apply` takes a name such as gaussian_blur."})
 }
 
-fn list() -> Vec<Value> {
+pub fn list() -> Vec<Value> {
     let version = json!({"type": "string", "description": "The version from your latest get_project"});
     let tool = |name: &str, about: &str, properties: Value, required: &[&str], changes: bool| {
         json!({
@@ -398,6 +414,9 @@ fn list() -> Vec<Value> {
             json!({"text": {"type": "string"}, "item": {"type": "integer"}, "second": {"type": "number"}}), &["text"], true),
         tool("learn_style", "Save one lasting rule about how this person likes their videos. Use it when they correct you in a way that will matter next time.", json!({"rule": {"type": "string"}}), &["rule"], true),
         tool("undo_my_last_edit", "Take back your own last edit, if nothing changed since.", json!({}), &[], true),
+        tool("find_skills", "Find the written skills for a job: how a careful editor does it, with steps, starting values, checks and limits. Use plain words such as: captions, jump cuts, music under speech, skin colour.",
+            json!({"job": {"type": "string"}}), &["job"], false),
+        tool("read_skill", "Read one skill by its name, or by its factor such as F36. Start with `basics`.", json!({"name": {"type": "string"}}), &["name"], false),
     ]
 }
 

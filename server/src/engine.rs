@@ -610,9 +610,10 @@ impl Engine {
     }
 }
 
-/// Identifies one state of one open project. Any edit, undo or redo gives a new one.
+/// Identifies one state of one open project. Any edit, undo or redo gives a new one, and so does
+/// opening another video in it.
 pub fn version(s: &Session) -> String {
-    format!("{}.{}", s.document_epoch, s.revision)
+    format!("{}.{}.{}", s.document_epoch, s.revision, s.state.active_sequence.map_or(0, |id| id.0))
 }
 
 pub fn state(s: &mut Session) -> Result<Value> {
@@ -625,11 +626,22 @@ pub fn state(s: &mut Session) -> Result<Value> {
         "dirty": s.is_dirty(),
         "project": project,
         "sequence": sequence,
+        "videos": videos(s),
         "frameTicks": s.sequence_rate().tick_of(1).0,
         "undo": last("undo"),
         "redo": last("redo"),
         "jobs": s.execute("jobs.list", json!({}))?,
     }))
+}
+
+/// Every video in the project: the first one, copies in other shapes, and groups.
+fn videos(s: &Session) -> Vec<Value> {
+    s.project.sequences().map(|v| json!({"item": v.id.0, "name": v.name, "open": s.state.active_sequence == Some(v.id)})).collect()
+}
+
+pub fn open_video(s: &mut Session, item: u64) -> Result<Value> {
+    s.execute("sequence.open", json!({"item": item}))?;
+    Ok(json!({"version": version(s)}))
 }
 
 /// Run a list of edits as one undo step. If one fails, none of them happened.

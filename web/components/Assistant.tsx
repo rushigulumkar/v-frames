@@ -25,6 +25,8 @@ const TOOL_WORDS: Record<string, string> = {
   remember: "Saved a note",
   learn_style: "Learned a style rule",
   undo_my_last_edit: "Took back its last edit",
+  find_skills: "Looked for the right skill",
+  read_skill: "Read a skill",
 };
 
 const NAMES: Record<Tool, string> = { claude: "Claude", codex: "Codex", antigravity: "Antigravity" };
