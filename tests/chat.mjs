@@ -1,0 +1,225 @@
+// Edits and exports real videos through the chat, from the first message to the finished file.
+// Everything is real except the three AI tools, which tests/pretend-ai.mjs stands in for.
+// Linux and macOS: node tests/chat.mjs <server program> <folder for the results>
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join, resolve } from "node:path";
+import { crc32, deflateSync } from "node:zlib";
+
+const [program, results] = process.argv.slice(2).map((p) => resolve(p));
+const SERVER = "http://127.0.0.1:3013";
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+const step = (text) => console.log(`${((Date.now() - began) / 1000).toFixed(1).padStart(6)} s  ${text}`);
+const began = Date.now();
+mkdirSync(results, { recursive: true });
+
+// ---- the server, with stand-ins for the AI tools ----
+const home = mkdtempSync(join(tmpdir(), "vframes-"));
+const bin = join(home, "bin");
+mkdirSync(bin);
+for (const name of ["claude", "codex", "agy"]) {
+  copyFileSync(join(import.meta.dirname, "pretend-ai.mjs"), join(bin, name));
+  chmodSync(join(bin, name), 0o755);
+}
+writeFileSync(join(bin, "package.json"), '{"type":"module"}');
+const server = spawn(program, { cwd: home, stdio: "inherit", env: { ...process.env, PATH: bin + delimiter + process.env.PATH, VFRAMES_DATA: join(home, "data") } });
+let ended = false;
+server.once("exit", () => (ended = true));
+
+async function call(path, body, type = "application/json") {
+  const response = await fetch(SERVER + path, body === undefined ? {} : { method: "POST", headers: { "content-type": type }, body: type === "application/json" ? JSON.stringify(body) : body });
+  const text = await response.text();
+  assert.ok(response.ok, `${path} answered ${response.status}: ${text.slice(0, 500)}`);
+  return JSON.parse(text);
+}
+async function until(what, seconds, look) {
+  for (const end = Date.now() + seconds * 1000; Date.now() < end; await pause(200)) {
+    assert.ok(!ended, "the server stopped");
+    const found = await look();
+    if (found) return found;
+  }
+  assert.fail(`${what} took longer than ${seconds} seconds`);
+}
+
+/** Send a chat message that makes the tool do these calls, and read what each call answered. */
+async function chat(tool, words, calls) {
+  await call("/api/chat", { tool, text: `${words}\nCALL ${JSON.stringify(calls)}` });
+  const { messages } = await until(`${tool}'s answer`, 120, async () => {
+    const now = await call("/api/chat");
+    return !now.working && now;
+  });
+  const last = messages.at(-1);
+  assert.equal(last.from, "assistant", JSON.stringify(last));
+  assert.equal(last.by, tool);
+  const answers = JSON.parse(last.text);
+  answers.forEach((a) => step(`${tool}: ${a.tool} ${a.refused ? "refused" : a.isError ? `said no: ${a.text[0]}` : "worked"}`));
+  return answers;
+}
+const works = (answers) => {
+  for (const a of answers) assert.equal(a.isError, false, `${a.tool}: ${a.text}`);
+  return answers.map((a) => a.text.map((t) => { try { return JSON.parse(t); } catch { return t; } })[0]);
+};
+
+async function exportVideo(name, more = {}) {
+  const { job } = await call("/api/exports", { name, width: 1080, height: 1920, fps: 30, level_sound: true, srt: false, device: "cpu", ...more });
+  const report = await until(`the export of ${name}`, 400, async () => {
+    const failed = (await call("/api/state")).jobs.find((j) => j.id === job && j.finished && !j.result?.path);
+    assert.ok(!failed, JSON.stringify(failed));
+    return (await call("/api/exports"))[job];
+  });
+  const file = Buffer.from(await (await fetch(`${SERVER}/api/exports/${job}/file`)).arrayBuffer());
+  writeFileSync(join(results, `${name}.${more.format === "prores" ? "mov" : "mp4"}`), file);
+  step(`${name}: ${(file.length / 1e6).toFixed(1)} MB, check says ${report.result}: ${report.findings.map((f) => `${f.level} ${f.about}`).join(", ")}`);
+  assert.notEqual(report.result, "fail", JSON.stringify(report.findings));
+  return file;
+}
+async function picture(name, seconds) {
+  const response = await fetch(`${SERVER}/api/frame?t=${seconds * 254016000000}&w=540`);
+  assert.equal(response.status, 200);
+  writeFileSync(join(results, `${name}.jpg`), Buffer.from(await response.arrayBuffer()));
+}
+
+// ---- materials ----
+/** A photo-like picture: a sky, a hill and a sun. */
+function png(width, height) {
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc32(body), body.length + 4);
+    return out;
+  };
+  const rows = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const at = y * (width * 3 + 1) + 1 + x * 3;
+      const sun = Math.hypot(x - width * 0.7, y - height * 0.25) < width * 0.12;
+      const hill = y > height * (0.7 + 0.08 * Math.sin((x / width) * 5));
+      const [r, g, b] = sun ? [250, 215, 120] : hill ? [60, 110, 70 + (x % 7)] : [90 + (60 * y) / height, 130 + (50 * y) / height, 190];
+      rows.set([r, g, b], at);
+    }
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(width, 0);
+  head.writeUInt32BE(height, 4);
+  head.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
+}
+/** Music with a beat twice a second. */
+function wav(seconds) {
+  const rate = 48000;
+  const out = Buffer.alloc(44 + rate * seconds * 2);
+  out.write("RIFF", 0), out.writeUInt32LE(out.length - 8, 4), out.write("WAVEfmt ", 8), out.writeUInt32LE(16, 16), out.writeUInt16LE(1, 20), out.writeUInt16LE(1, 22);
+  out.writeUInt32LE(rate, 24), out.writeUInt32LE(rate * 2, 28), out.writeUInt16LE(2, 32), out.writeUInt16LE(16, 34), out.write("data", 36), out.writeUInt32LE(out.length - 44, 40);
+  for (let i = 0; i < rate * seconds; i++) {
+    const t = i / rate;
+    const drum = Math.exp(-(t % 0.5) * 18) * Math.sin(2 * Math.PI * 70 * t);
+    const tune = 0.25 * Math.sin(2 * Math.PI * (220 + 55 * (Math.floor(t) % 4)) * t);
+    out.writeInt16LE(Math.round(14000 * (drum * 0.7 + tune)), 44 + i * 2);
+  }
+  return out;
+}
+const upload = async (kind, name, bytes) => (await call(`/api/materials/${kind}?name=${name}`, bytes, "application/octet-stream")).item;
+
+try {
+  await until("the server's start", 60, () => fetch(`${SERVER}/api/health`).then((r) => r.ok, () => false));
+  const { tools } = await call("/api/agents");
+  assert.deepEqual(tools.map((t) => [t.id, t.installed, t.signedIn]), [["claude", true, true], ["codex", true, true], ["antigravity", true, null]]);
+
+  // ---- Claude Code: a short from a photo and music ----
+  await call("/api/projects", { name: "Chat test", width: 1080, height: 1920, fps: 30 });
+  const photo = await upload("image", "photo.png", png(1080, 1920));
+  const music = await upload("music", "beat.wav", wav(12));
+  step("materials added");
+
+  const place = (item) => ({ tool: "recipe", args: { version: "now", recipe: "place", item } });
+  const [planned, tooEarly] = await chat("claude", "Make a short from my photo", [
+    { tool: "propose_plan", args: { summary: "Photo with a name banner", shots: [{ start: 0, end: 5, picture: "The photo", sound: "The beat" }] } },
+    place(photo),
+  ]);
+  assert.equal(planned.isError, false);
+  assert.equal(tooEarly.isError, true, "an edit went through before the plan was approved");
+  assert.equal((await call("/api/state")).sequence.duration, 0);
+
+  await call("/api/notes/plan", { approved: true });
+  const recipe = (name, args) => ({ tool: "recipe", args: { version: "now", recipe: name, ...args } });
+  const studied = works(
+    await chat("claude", "I approve the plan", [
+      { tool: "study_material", args: { item: music } },
+      place(photo),
+      place(music),
+    ]),
+  );
+  assert.ok(studied[0].bpm > 100 && studied[0].bpm < 140, `the tempo is 120, but ${studied[0].bpm} was found`);
+  const timeline = JSON.parse((await chat("claude", "Look", [{ tool: "get_project" }]))[0].text[0]);
+  const shot = timeline.video[0].clips[0];
+  assert.equal(shot.item, photo);
+  const sound = timeline.audio.flatMap((t) => t.clips)[0];
+  assert.equal(sound.item, music);
+  works(
+    await chat("claude", "Add the graphics", [
+      recipe("lower_third", { title: "Asha Rao", subtitle: "Trail guide", start: 0.5, seconds: 3 }),
+      recipe("counter", { from: 0, to: 1250, suffix: " m", start: 1, seconds: 3 }),
+      recipe("progress_bar", {}),
+      { tool: "edit", args: { version: "now", label: "End the music with the picture", edits: [{ id: "timeline.trim", params: { clip: sound.clip, edge: "out", delta: Math.round((shot.end - sound.end) * 254016000000) } }] } },
+      { tool: "learn_style", args: { rule: "Yellow banners" } },
+    ]),
+  );
+  const [, compared] = await chat("claude", "Check your work", [{ tool: "check_edit" }, { tool: "compare", args: { second: 2 } }, { tool: "look", args: { seconds: [1, 2] } }, { tool: "listen", args: { start: 0, seconds: 4 } }]);
+  assert.equal(compared.pictures, 2);
+  await picture("claude-2s", 2);
+  await picture("claude-4s", 3.4);
+
+  // an old version is refused, and a group of edits that fails halfway changes nothing
+  const before = (await call("/api/state")).version;
+  const [old, half] = await chat("claude", "Break it", [
+    { tool: "edit", args: { version: "0.0", label: "Old", edits: [{ id: "timeline.delete", params: { clips: [shot.clip] } }] } },
+    { tool: "edit", args: { version: "now", label: "Half", edits: [{ id: "timeline.delete", params: { clips: [shot.clip] } }, { id: "timeline.trim", params: { clip: 999999, edge: "in", delta: 1 } }] } },
+  ]);
+  assert.ok(old.isError && half.isError);
+  assert.equal((await call("/api/state")).sequence.video[0].items.length, 1, "half an edit stayed");
+  step(`safe edits hold (version ${before})`);
+
+  const scopes = await call(`/api/scopes?t=${254016000000}`);
+  assert.equal(scopes.histogram.y.length, 256);
+  assert.equal(Object.keys(scopes.parade.traces).length, 3);
+  assert.equal((await call("/api/style")).text, "- Yellow banners");
+  const short = await exportVideo("short");
+
+  // ---- Codex: a second project that uses the first video as footage ----
+  await call("/api/projects", { name: "Codex test", width: 1920, height: 1080, fps: 30 });
+  const footage = await upload("video", "short.mp4", short);
+  const made = works(
+    await chat("codex", "Make a landscape video", [
+      { tool: "study_material", args: { item: footage } },
+      place(footage),
+      recipe("callout", { mark: "circle", area: { x: 0.4, y: 0.3, width: 0.2, height: 0.3 }, start: 1, seconds: 2 }),
+      recipe("bar_chart", { bars: [{ label: "May", value: 12 }, { label: "June", value: 30 }], start: 1, seconds: 3 }),
+      recipe("smooth_gradients", {}),
+      { tool: "look", args: { seconds: [2] } },
+    ]),
+  );
+  assert.equal(made[0].picture.height, 1920);
+  assert.equal(made[0].hasSound, true);
+  await picture("codex-3s", 3);
+
+  // ---- Antigravity joins the same project ----
+  const [command, ...ours] = await chat("antigravity", "Finish it", [
+    { tool: "run_command" },
+    recipe("end_card", { title: "Follow for more", subtitle: "New trail every week", seconds: 2 }),
+    { tool: "check_edit" },
+  ]);
+  assert.equal(command.refused, true, "Antigravity was allowed to run a command");
+  works(ours);
+  await picture("antigravity-end", 6);
+  await exportVideo("landscape", { width: 1920, height: 1080, megabits: 20 });
+  await exportVideo("master", { width: 1280, height: 720, format: "prores", level_sound: false });
+  assert.equal((await call("/api/scores", { project: "Chat test", stars: 4, why: "" })).average, 4);
+  step("all of it works");
+} finally {
+  server.kill("SIGINT");
+  await pause(1500);
+  if (!ended) server.kill("SIGKILL");
+}

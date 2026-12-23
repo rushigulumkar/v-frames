@@ -121,6 +121,13 @@ export interface Notes {
   sources: Record<string, { origin: string; licence: string; madeWithAi: boolean }>;
 }
 
+export interface Finding {
+  level: "pass" | "look" | "fail";
+  about: string;
+  text: string;
+  second: number | null;
+}
+
 export interface EditReport {
   label: string;
   version: string;
@@ -131,22 +138,33 @@ export interface EditReport {
 
 export interface CheckReport {
   result: "pass" | "look" | "fail";
-  findings: { level: "pass" | "look" | "fail"; about: string; text: string; second: number | null }[];
+  findings: Finding[];
 }
 
 export interface ChatMessage {
-  from: "you" | "claude" | "tool" | "note" | "problem" | "edit";
+  from: "you" | "assistant" | "tool" | "note" | "problem" | "edit";
   text?: string | null;
   tool?: string;
+  by?: Tool;
   edit?: EditReport;
 }
 
+export type Tool = "claude" | "codex" | "antigravity";
+
 export interface AgentTool {
-  id: string;
+  id: Tool;
   name: string;
   installed: boolean;
-  signedIn?: boolean;
-  chat: boolean;
+  /** Null when the tool has no way to tell. */
+  signedIn: boolean | null;
+  /** What to type in a terminal to sign in. */
+  signIn: string;
+}
+
+export interface Scores {
+  scores: { project: string; request: string; stars: number; why: string }[];
+  average: number | null;
+  enoughToJudge: boolean;
 }
 
 export interface Word {

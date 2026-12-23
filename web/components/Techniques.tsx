@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useEditor } from "@/lib/editor";
 import type { EffectInfo } from "@/lib/types";
+import { get, sendFile } from "@/lib/api";
 import { Action, NumberField } from "./ui";
 
 /** The engine's effect list never changes while it runs, so it is read once. */
@@ -95,6 +96,24 @@ export function Techniques() {
         <Action onPress={() => recipe("smooth_sound_cuts")}>Add</Action>
       </div>
 
+      <div className="technique">
+        <span>Fill gaps in speech with the sound of the room</span>
+        <Action onPress={() => recipe("room_tone")}>Add</Action>
+      </div>
+
+      <h3>Finish</h3>
+      <Luts clips={pictures} />
+      <div className="technique">
+        <span>Light grain, so skies and dark areas stay smooth</span>
+        <Action onPress={() => recipe("smooth_gradients")}>Add</Action>
+      </div>
+      <div className="technique">
+        <span>Remove flicker from the selected clip</span>
+        <Action disabled={pictures.length !== 1} onPress={() => recipe("deflicker", { clip: pictures[0] })}>
+          Repair
+        </Action>
+      </div>
+
       <h3>Cut to the beat</h3>
       {music.length && footage.length ? (
         <div className="technique">
@@ -127,6 +146,51 @@ export function Techniques() {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** Colour looks from .cube files. They stay on this computer for every project. */
+function Luts({ clips }: { clips: number[] }) {
+  const { recipe, tell, fail } = useEditor();
+  const [names, setNames] = useState<string[]>([]);
+  const [name, setName] = useState("");
+  useEffect(() => {
+    get<string[]>("/api/luts").then(setNames, fail);
+  }, [fail]);
+  const add = async (file: File) => {
+    try {
+      setNames(await sendFile<string[]>(`/api/luts?name=${encodeURIComponent(file.name)}`, file));
+      tell("LUT added");
+    } catch (e) {
+      fail(e);
+    }
+  };
+  const chosen = name || names[0];
+  return (
+    <div className="technique">
+      <label className="field">
+        <span>Colour look (LUT) for the selected clips</span>
+        <select value={chosen ?? ""} disabled={!names.length} onChange={(e) => setName(e.target.value)}>
+          {names.length ? names.map((n) => <option key={n}>{n}</option>) : <option value="">Add a .cube file first</option>}
+        </select>
+      </label>
+      <label className="button quiet">
+        Add file
+        <input
+          type="file"
+          accept=".cube"
+          aria-label="Add a .cube file"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void add(file);
+          }}
+        />
+      </label>
+      <Action disabled={!chosen || !clips.length} onPress={() => recipe("lut", { clips, name: chosen })}>
+        Apply
+      </Action>
     </div>
   );
 }

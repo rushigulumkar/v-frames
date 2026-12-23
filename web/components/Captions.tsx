@@ -23,6 +23,7 @@ export function Captions() {
   const [color, setColor] = useState("#ffffff");
   const [highlight, setHighlight] = useState("#ffd400");
   const [atATime, setAtATime] = useState(3);
+  const [pop, setPop] = useState(true);
 
   useEffect(() => {
     get<{ words: Word[] }>("/api/transcript").then((t) => setWords(t.words.length), fail);
@@ -108,7 +109,13 @@ export function Captions() {
           </>
         )}
       </div>
-      <Action className="primary" disabled={!words} onPress={() => act("/api/captions", { style, color, highlight, wordsAtATime: atATime, version: state?.version })}>
+      {style === "words" && (
+        <label className="check">
+          <input type="checkbox" checked={pop} onChange={(e) => setPop(e.target.checked)} />
+          Each new group of words pops in
+        </label>
+      )}
+      <Action className="primary" disabled={!words} onPress={() => act("/api/captions", { style, color, highlight, wordsAtATime: atATime, pop, version: state?.version })}>
         Add captions
       </Action>
     </div>

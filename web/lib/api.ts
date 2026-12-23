@@ -45,6 +45,9 @@ export const get = <T>(path: string) => call<T>(path);
 export const post = <T>(path: string, body: unknown = {}) =>
   call<T>(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
+/** A small file, passed on by the web app. */
+export const sendFile = <T>(path: string, file: File) => call<T>(path, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: file });
+
 /** Uploads with progress, which `fetch` can't report. */
 export function upload<T>(path: string, file: File, onProgress: (part: number) => void): Promise<T> {
   return new Promise((resolve, reject) => {

@@ -181,16 +181,16 @@ impl Engine {
         if let Some(known) = known {
             return Ok(known);
         }
-        let info = self
+        let (still, mut found) = self
             .apart(move |engine| {
                 let source = engine.source(item)?;
                 let info = source.info();
                 let video = info.video.as_ref().map(|v| json!({"width": v.width, "height": v.height, "fps": round(TICKS_PER_SECOND / v.frame_rate.tick_of(1).0.max(1) as f64)}));
-                Ok(json!({"seconds": round(info.duration.0 as f64 / TICKS_PER_SECOND), "picture": video, "hasSound": source.audio_info().is_some()}))
+                let still = info.kind == filmcraft_media::MediaKind::Still;
+                Ok((still, json!({"seconds": round(info.duration.0 as f64 / TICKS_PER_SECOND), "picture": video, "hasSound": source.audio_info().is_some()})))
             })
             .await?;
-        let mut found = info;
-        if !found["picture"].is_null() {
+        if !still && !found["picture"].is_null() {
             found["shots"] = self.shots(item).await?["shots"].take();
         }
         if found["hasSound"] == true {

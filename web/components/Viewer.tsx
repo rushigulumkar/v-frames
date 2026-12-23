@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useEditor } from "@/lib/editor";
 import { clock } from "@/lib/values";
+import { Scopes } from "./Scopes";
 import { usePlayback } from "@/lib/usePlayback";
 
 const typingIn = (e: KeyboardEvent) => e.target instanceof HTMLElement && (e.target.closest("input, textarea, select, dialog") !== null || e.target.isContentEditable);
@@ -11,6 +12,7 @@ export function Viewer() {
   const editor = useEditor();
   const { state, playhead, setPlayhead, seek, fail, selected, edit, command } = editor;
   const [guides, setGuides] = useState(false);
+  const [scopes, setScopes] = useState(false);
   const [picture, setPicture] = useState<string | null>(null);
   const [slow, setSlow] = useState(false);
   const sequence = state?.sequence;
@@ -102,6 +104,7 @@ export function Viewer() {
           )}
         </div>
       </div>
+      {scopes && duration > 0 && !playing && <Scopes time={at} version={state?.version ?? ""} />}
       <div className="transport">
         <button type="button" className="play" onClick={playing ? stop : play} disabled={!duration}>
           {playing ? "Pause" : "Play"}
@@ -114,6 +117,10 @@ export function Viewer() {
         <label className="check">
           <input type="checkbox" checked={guides} onChange={(e) => setGuides(e.target.checked)} />
           Safe area
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={scopes} onChange={(e) => setScopes(e.target.checked)} />
+          Colour graphs
         </label>
       </div>
     </main>

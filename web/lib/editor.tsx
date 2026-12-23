@@ -2,7 +2,7 @@
 
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError, get, isOffline, post } from "./api";
-import type { ChatMessage, CheckReport, Clip, EditReport, Job, Material, Notes, ProjectState } from "./types";
+import type { Tool, ChatMessage, CheckReport, Clip, EditReport, Job, Material, Notes, ProjectState } from "./types";
 import { materials as listMaterials, snap } from "./values";
 
 export interface Notice {
@@ -37,6 +37,7 @@ function useEditorState() {
   const [chat, setChat] = useState<ChatMessage[]>([]);
   const [typing, setTyping] = useState("");
   const [working, setWorking] = useState(false);
+  const [tool, setTool] = useState<Tool>("claude");
   const version = useRef<string | null>(null);
   const reading = useRef<Promise<void> | null>(null);
   const noticeId = useRef(0);
@@ -79,12 +80,13 @@ function useEditorState() {
       await refresh();
       const [found, talk, checks] = await Promise.all([
         get<Notes>("/api/notes").catch(() => null),
-        get<{ messages: ChatMessage[]; working: boolean }>("/api/chat").catch(() => ({ messages: [], working: false })),
+        get<{ messages: ChatMessage[]; working: boolean; tool?: Tool }>("/api/chat").catch(() => ({ messages: [], working: false, tool: undefined })),
         get<Record<string, CheckReport>>("/api/exports").catch(() => ({})),
       ]);
       setNotes(found);
       setChat(talk.messages);
       setWorking(talk.working);
+      if (talk.tool) setTool(talk.tool);
       setReports(checks);
     } catch (e) {
       fail(e);
@@ -174,6 +176,21 @@ function useEditorState() {
   const recipe = useCallback((name: string, inputs: object = {}) => act<EditReport>("/api/recipe", { version: version.current, recipe: name, ...inputs }), [act]);
   const command = useCallback((id: string, params: object = {}) => act<{ result: unknown }>("/api/command", { id, params }), [act]);
 
+  /** Send a message to the chosen AI tool. */
+  const ask = useCallback(
+    async (text: string) => {
+      try {
+        await post("/api/chat", { text, tool });
+        setWorking(true);
+        return true;
+      } catch (e) {
+        fail(e);
+        return false;
+      }
+    },
+    [tool, fail],
+  );
+
   const switchProject = useCallback(
     async (path: string, body: object) => {
       const next = await act<ProjectState>(path, body);
@@ -202,7 +219,7 @@ function useEditorState() {
   const items = useMemo(() => new Map<number, Material>((state ? listMaterials(state) : []).map((m) => [m.item, m])), [state]);
 
   return {
-    state, status, notes, reports, notices, selected, select, playhead, setPlayhead, seek, byAgent, setByAgent, chat, typing, working,
+    state, status, notes, reports, notices, selected, select, playhead, setPlayhead, seek, byAgent, setByAgent, chat, typing, working, tool, setTool, ask,
     clips, items, tell, fail, refresh, readAll, act, edit, recipe, command, switchProject,
   };
 }

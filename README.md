@@ -15,8 +15,9 @@ The rules behind it are in [VISION.md](VISION.md).
 - **Voice:** text to speech with Pocket TTS, and speech to text for captions.
 - **Captions:** whole lines, or a few words at a time with the spoken word in colour.
 - **Editing:** a timeline, editing by words, cuts on the beat, punch-ins, speed ramps, music that drops under speech, and FilmCraft's effects.
-- **Export:** on the CPU, or on the GPU when the computer has one that works. Every finished file is checked for faults.
-- **AI tools:** a chat with Claude Code, and an MCP address for others such as Codex and Antigravity.
+- **Graphics:** name banners, callouts, glass cards, counters, bar charts, progress bars, split screens, watermarks and end cards.
+- **Export:** H.264, H.265 or ProRes, on the CPU, or on the GPU when the computer has one that works. Every finished file is checked for faults.
+- **Chat:** tell Claude Code, Codex or Antigravity what you want, in the app. It studies the footage, shows you a plan, edits the timeline once you approve, compares its work and fixes faults. Any other tool can connect through MCP.
 
 [docs/VFRAMES-CHECK.md](docs/VFRAMES-CHECK.md) lists what is there and what is missing, factor by factor.
 
@@ -33,7 +34,17 @@ npm run dev
 
 Then open <http://localhost:3012>. `npm run dev` starts the Rust server and the web app together, and Ctrl+C stops both. The first start downloads and builds FilmCraft's engine, which takes a while. Until it is ready, the page says that the server isn't running, then opens the editor by itself.
 
-Optional: `pip install pocket-tts` for the voices, and `claude auth login` for the chat.
+Optional: `pip install pocket-tts` for the voices.
+
+For the chat, install at least one of these and sign in to it once in a terminal. The app shows which ones it found.
+
+| Tool | Sign in with | What must be installed |
+| --- | --- | --- |
+| Claude Code | `claude auth login` | The `claude` command |
+| Codex | `codex login` | The `codex` command, not only the Codex app |
+| Antigravity | `agy` | The `agy` command, not only the Antigravity app |
+
+**Windows with Smart App Control on:** Windows blocks programs that were built on your own computer and aren't signed, and that includes this server. The message is `os error 4551`.
 
 Your videos, projects and exports stay in `data/`, which Git ignores.
 
@@ -44,6 +55,7 @@ Your videos, projects and exports stay in `data/`, which Git ignores.
 | `server/` | The Rust server on port 3013: projects, safe edits, materials, voice, captions, export, file check, and the tools for AI |
 | `web/` | The Next.js and TypeScript editor on port 3012 |
 | `scripts/` | `npm run dev` |
+| `tests/` | Edits and exports real videos through the chat, with stand-ins for the three AI tools |
 | `docs/` | The factor list and the checks against it |
 | `research/`, `reference/` | Papers and other people's code, kept on the author's computer and left out of Git |
 
@@ -57,7 +69,7 @@ The rules the server keeps:
 
 ## AI tools and logins
 
-v-frames runs the official, unmodified Claude Code, and each person signs in to it themselves. v-frames never asks for, stores or shares a login.
+v-frames runs the official, unmodified Claude Code, Codex and Antigravity, and each person signs in to them themselves. In the chat they can use only v-frames' editing tools: no files, terminal or web. v-frames never asks for, stores or shares a login.
 
 **Before selling or hosting v-frames:** OpenAI does not allow the normal Codex login in commercial or hosted products, so Codex would need its "Sign in with ChatGPT" service or an API key. Anthropic requires its Commercial Terms if Claude Code is supplied with a product. H.264 and H.265 may need patent licences.
 

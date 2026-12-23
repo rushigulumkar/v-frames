@@ -29,6 +29,7 @@ export function ClipPanel() {
 function Picture({ clip, ids }: { clip: Clip; ids: number[] }) {
   const { edit, playhead } = useEditor();
   const [animate, setAnimate] = useState(false);
+  const [ease, setEase] = useState("easeOut");
   const at = Math.min(Math.max(playhead, clip.start), clip.end);
   const number = (param: string, fallback: number, effect = "motion") => {
     const value = paramOf(clip, effect, param);
@@ -37,7 +38,7 @@ function Picture({ clip, ids }: { clip: Clip; ids: number[] }) {
   const place = paramOf(clip, "motion", "position");
   const [x, y] = Array.isArray(place) && place.length === 2 ? place : [0, 0];
   const set = (label: string, param: string, value: unknown, effect = "motion") =>
-    void edit(label, ...ids.map((id) => ({ id: "effects.setParam", params: { clip: id, effect, param, value, time: at, ...(animate ? { keyframe: true, interp: "easeOut" } : {}) } })));
+    void edit(label, ...ids.map((id) => ({ id: "effects.setParam", params: { clip: id, effect, param, value, time: at, ...(animate ? { keyframe: true, interp: ease } : {}) } })));
   const text = clip.effects.findIndex((e) => typeof readValue(e.params.text?.value) === "string");
 
   return (
@@ -65,6 +66,18 @@ function Picture({ clip, ids }: { clip: Clip; ids: number[] }) {
         <input type="checkbox" checked={animate} onChange={(e) => setAnimate(e.target.checked)} />
         Animate: each change becomes a keyframe at the playhead
       </label>
+      {animate && (
+        <label className="field">
+          <span>How it moves from this keyframe</span>
+          <select value={ease} onChange={(e) => setEase(e.target.value)}>
+            <option value="easeOut">Starts slowly</option>
+            <option value="easeIn">Arrives slowly</option>
+            <option value="autoBezier">Smooth all the way</option>
+            <option value="linear">Same speed</option>
+            <option value="hold">Jumps, without moving</option>
+          </select>
+        </label>
+      )}
       <div className="row">
         <Action onPress={() => edit("Fill the frame", { id: "clip.fillFrame", params: { clips: ids } })}>Fill frame</Action>
         <Action onPress={() => edit("Fit in the frame", { id: "clip.fitToFrame", params: { clips: ids } })}>Fit in frame</Action>
@@ -88,7 +101,7 @@ function Speed({ clip, ids }: { clip: Clip; ids: number[] }) {
 }
 
 function Sound({ clip, ids }: { clip: Clip; ids: number[] }) {
-  const { edit } = useEditor();
+  const { edit, recipe } = useEditor();
   const as = (type: string, label: string) => edit(`Mark as ${label}`, { id: "essentialSound.setType", params: { clips: ids, type } });
   const repair = (label: string, values: Record<string, unknown>) =>
     edit(label, { id: "essentialSound.setType", params: { clips: ids, type: "dialogue" } }, { id: "essentialSound.set", params: { clips: ids, values } });
@@ -109,6 +122,7 @@ function Sound({ clip, ids }: { clip: Clip; ids: number[] }) {
         <Action onPress={() => as("sfx", "a sound effect")}>Effect</Action>
         <Action onPress={() => as("ambience", "background sound")}>Background</Action>
       </div>
+      {ids.length === 1 && <Action onPress={() => recipe("loop_sound", { clip: ids[0] })}>Repeat until the video ends</Action>}
     </>
   );
 }

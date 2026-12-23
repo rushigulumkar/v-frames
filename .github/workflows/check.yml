@@ -48,6 +48,12 @@ jobs:
           key: ${{ matrix.os }}-${{ hashFiles('server/Cargo.lock') }}-${{ github.run_id }}
           restore-keys: ${{ matrix.os }}-${{ hashFiles('server/Cargo.lock') }}-
       - run: cargo test --locked
+      # chat, edit and export real videos; only the AI tools themselves are stand-ins
+      - if: matrix.os == 'ubuntu-latest'
+        run: cargo build --locked && node ../tests/chat.mjs target/debug/vframes-server ../results
+      - if: always() && matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with: { name: videos, path: results, if-no-files-found: ignore, retention-days: 7 }
       # FilmCraft takes long to compile, so keep it even when a test of ours fails
       - if: always()
         uses: actions/cache/save@v4

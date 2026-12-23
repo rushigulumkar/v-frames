@@ -475,11 +475,10 @@ mod tests {
     fn an_adjustment_layer_covers_the_whole_video() {
         let mut s = reel(2);
         let length = s.active_sequence().unwrap().duration();
-        let tracks = s.active_sequence().unwrap().video_tracks.len();
         run(&mut s, None, Recipe::AdjustmentLayer).unwrap();
         let q = s.active_sequence().unwrap();
-        assert_eq!(q.video_tracks.len(), tracks + 1);
-        assert_eq!(q.video_tracks[tracks].items.len(), 1);
+        // the footage is on V1, so the first free track above it is V2
+        assert_eq!(q.video_tracks[1].items.len(), 1);
         assert_eq!(q.duration(), length);
     }
 

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { get, post } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
-import type { AgentTool, Brief, ChatMessage } from "@/lib/types";
+import type { AgentTool, Brief, ChatMessage, Tool } from "@/lib/types";
 import { Action } from "./ui";
 
 const TOOL_WORDS: Record<string, string> = {
@@ -18,13 +18,25 @@ const TOOL_WORDS: Record<string, string> = {
   listen: "Checked the sound",
   find_beats: "Found the beats",
   find_shots: "Studied the shots",
+  study_material: "Studied a material",
+  compare: "Compared before and after",
+  check_edit: "Checked the whole edit",
   propose_plan: "Wrote a plan",
   remember: "Saved a note",
+  learn_style: "Learned a style rule",
   undo_my_last_edit: "Took back its last edit",
 };
 
+const NAMES: Record<Tool, string> = { claude: "Claude", codex: "Codex", antigravity: "Antigravity" };
+
+const INSTALL: Record<Tool, string> = {
+  claude: "Install Claude Code from claude.com/claude-code.",
+  codex: "Install the Codex command-line tool from OpenAI. The Codex app alone is not enough.",
+  antigravity: "Install Antigravity’s command-line tool, agy. The Antigravity app alone is not enough.",
+};
+
 export function Assistant() {
-  const { chat, typing, working, notes, fail, readAll } = useEditor();
+  const { chat, typing, working, notes, fail, readAll, tool, setTool, ask } = useEditor();
   const [agents, setAgents] = useState<{ address: string; tools: AgentTool[] } | null>(null);
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
@@ -37,25 +49,16 @@ export function Assistant() {
     if (chat.length || typing || notes?.plan) end.current?.scrollIntoView({ block: "end" });
   }, [chat.length, typing, notes?.plan]);
 
-  const claude = agents?.tools.find((t) => t.id === "claude");
-  const ready = !!claude?.installed && !!claude.signedIn;
-  const send = async (message: string) => {
-    try {
-      await post("/api/chat", { text: message });
-      return true;
-    } catch (e) {
-      fail(e);
-      return false;
-    }
-  };
+  const agent = agents?.tools.find((t) => t.id === tool);
+  const ready = !!agent?.installed && agent.signedIn !== false;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (text.trim() && (await send(text))) setText("");
+    if (text.trim() && (await ask(text))) setText("");
   };
   const decide = async (approved: boolean) => {
     try {
       await post("/api/notes/plan", { approved });
-      if (ready) await send(approved ? "I approve the plan. Go ahead." : "I don't want this plan. Ask me what to change.");
+      if (ready) await ask(approved ? "I approve the plan. Go ahead." : "I don't want this plan. Ask me what to change.");
     } catch (e) {
       fail(e);
     }
@@ -69,7 +72,7 @@ export function Assistant() {
         {chat.map((m, i) => (
           <Message key={i} message={m} />
         ))}
-        {typing && <p className="message claude">{typing}</p>}
+        {typing && <p className="message">{typing}</p>}
         {plan && (
           <section className="plan" aria-label="Plan">
             <h3>{plan.approval === "approved" ? "Approved plan" : "Plan to approve"}</h3>
@@ -95,17 +98,17 @@ export function Assistant() {
             )}
           </section>
         )}
-        {agents && !ready && (
+        {agent && (!ready || (agent.signedIn === null && !chat.some((m) => m.by === tool))) && !working && (
           <section className="setup">
-            <h3>{claude?.installed ? "Sign in to Claude Code" : "Claude Code isn’t installed"}</h3>
-            <p>{claude?.installed ? "Run this in a terminal. v-frames never sees your login." : "Install it from claude.com/claude-code, then sign in."}</p>
-            {claude?.installed && <code>claude auth login</code>}
+            <h3>{!agent.installed ? `${agent.name} isn’t installed` : agent.signedIn === null ? `First time with ${agent.name}?` : `Sign in to ${agent.name}`}</h3>
+            <p>{agent.installed ? "Run this once in a terminal to sign in. v-frames never sees your login." : INSTALL[agent.id]}</p>
+            {agent.installed && <code>{agent.signIn}</code>}
             <Action onPress={look}>Check again</Action>
           </section>
         )}
         <details className="setup">
-          <summary>Use Codex, Antigravity or another AI tool</summary>
-          <p>Open the tool yourself and add v-frames as an MCP server at this address. It gets the same editing tools and safety checks.</p>
+          <summary>Use another AI tool</summary>
+          <p>Any tool that supports MCP can edit this project. Add this address to it. It gets the same editing tools and safety checks.</p>
           <code>{agents?.address ?? "…"}</code>
         </details>
         <div ref={end} />
@@ -125,6 +128,14 @@ export function Assistant() {
           }}
         />
         <div className="row">
+          <select aria-label="AI tool" value={tool} disabled={working} onChange={(e) => setTool(e.target.value as Tool)}>
+            {(agents?.tools ?? []).map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+                {t.installed ? "" : " (not installed)"}
+              </option>
+            ))}
+          </select>
           <button type="button" className="quiet" disabled={working || !chat.length} onClick={() => post("/api/chat/new").then(readAll, fail)}>
             New chat
           </button>
@@ -165,7 +176,12 @@ function Message({ message: m }: { message: ChatMessage }) {
     );
   }
   if (m.from === "tool") return m.tool === "edit" ? null : <p className="tool">{TOOL_WORDS[m.tool ?? ""] ?? m.tool}</p>;
-  return <p className={`message ${m.from}`}>{m.text}</p>;
+  return (
+    <div className={`message ${m.from}`}>
+      {m.by && <small>{NAMES[m.by]}</small>}
+      <p>{m.text}</p>
+    </div>
+  );
 }
 
 const QUESTIONS: [keyof Brief, string, string][] = [
@@ -192,6 +208,32 @@ function BriefForm() {
           <input key={brief[key]} defaultValue={brief[key]} placeholder={example} onBlur={(e) => e.target.value !== brief[key] && post("/api/notes/brief", { ...brief, [key]: e.target.value }).catch(fail)} />
         </label>
       ))}
+      <Style />
     </details>
+  );
+}
+
+/** Rules for every video. The assistant reads them first and adds to them when it is corrected. */
+function Style() {
+  const { fail, tell } = useEditor();
+  const [saved, setSaved] = useState<string | null>(null);
+  useEffect(() => {
+    get<{ text: string }>("/api/style").then((r) => setSaved(r.text), fail);
+  }, [fail]);
+  if (saved === null) return null;
+  const save = async (text: string) => {
+    if (text === saved) return;
+    try {
+      setSaved((await post<{ text: string }>("/api/style", { text })).text);
+      tell("Style saved for every video");
+    } catch (e) {
+      fail(e);
+    }
+  };
+  return (
+    <label className="field">
+      <span>Your style, for every video</span>
+      <textarea key={saved} rows={3} defaultValue={saved} placeholder={"- Yellow captions\n- No fast zooms"} onBlur={(e) => void save(e.target.value)} />
+    </label>
   );
 }

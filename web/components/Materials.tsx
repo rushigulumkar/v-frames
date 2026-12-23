@@ -136,6 +136,20 @@ function Item({ material: m, open, onToggle }: { material: Material; open: boole
           {speech && (
             <Action onPress={async () => (await editor.act("/api/transcript", { items: [m.item] })) && editor.tell("Listening to the speech. The words appear under Words.")}>Speech to text</Action>
           )}
+          {m.kind === "video" && (
+            <Action
+              onPress={async () => {
+                try {
+                  await post(`/api/items/${m.item}/proxy`);
+                  editor.tell("Making a light copy in the background. The player uses it; exports use the original.");
+                } catch (e) {
+                  editor.fail(e);
+                }
+              }}
+            >
+              Make playback lighter
+            </Action>
+          )}
           {found && <p>{found}</p>}
           <label className="field">
             <span>Where it came from, and its licence</span>

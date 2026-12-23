@@ -403,7 +403,7 @@ impl Counter {
         let longest = if says(self.from).len() > says(self.to).len() { says(self.from) } else { says(self.to) };
         let size = Stage::fit(&longest, stage.w * 0.8, stage.short * 0.2);
         let mut g = Graphic::new(self.when)?;
-        let layer = g.text(s, &says(self.from), [stage.w / 2.0, stage.h / 2.0], size, "center", "#ffffff")?;
+        let layer = g.text(s, &says(self.from), [stage.w / 2.0, stage.h / 2.0 + size * 0.35], size, "center", "#ffffff")?;
         s.execute("graphics.set", json!({"clip": g.clip, "layer": layer, "props": {"shadow": true}}))?;
         let counting = (self.when.seconds * 0.6).min(2.0);
         let keys: Vec<(f64, Value)> = (0..=STEPS)
@@ -781,7 +781,8 @@ mod tests {
         recipe(&mut s, json!({"recipe": "counter", "from": 0, "to": 12500, "prefix": "₹", "start": 0.0, "seconds": 3.0}));
         recipe(&mut s, json!({"recipe": "bar_chart", "bars": [{"label": "May", "value": 2}, {"label": "June", "value": 4}], "color": "#ff0000", "start": 0.0, "seconds": 3.0}));
         assert!(pixel(&mut s, 2.0, 0.71, 0.5)[1] < 60, "June's bar is tall");
-        assert!(close(pixel(&mut s, 2.0, 0.29, 0.38), GREY), "May's bar is shorter");
+        // beside the counter, which is still in the middle
+        assert!(close(pixel(&mut s, 2.0, 0.18, 0.4), GREY), "May's bar is shorter");
         recipe(&mut s, json!({"recipe": "glass_card", "area": {"x": 0.1, "y": 0.1, "width": 0.3, "height": 0.2}, "text": "Hello", "start": 0.0, "seconds": 3.0}));
         assert!(pixel(&mut s, 1.5, 0.12, 0.12)[0] > 134, "the glass is lighter");
         recipe(&mut s, json!({"recipe": "watermark", "text": "v-frames"}));

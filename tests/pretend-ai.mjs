@@ -1,0 +1,102 @@
+#!/usr/bin/env node
+// Stands in for Claude Code, Codex and Antigravity in tests/chat.mjs. It speaks each tool's real
+// protocol and calls the real editing tools, but it doesn't think: the message says what to call,
+// as `CALL [{"tool": "...", "args": {...}}]`.
+import { readFileSync } from "node:fs";
+import { basename } from "node:path";
+import { createInterface } from "node:readline";
+
+const me = basename(process.argv[1]);
+const args = process.argv.slice(2);
+const print = (event) => process.stdout.write(`${JSON.stringify(event)}\n`);
+
+let id = 0;
+async function ask(address, method, params) {
+  const response = await fetch(address, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
+  });
+  const { result, error } = await response.json();
+  if (error) throw new Error(error.message);
+  return result;
+}
+
+/** Do every call in the message, tell `show` about each, and answer with all results as JSON. */
+async function work(address, message, show) {
+  await ask(address, "initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: me, version: "0" } });
+  const calls = JSON.parse(message.slice(message.lastIndexOf("CALL ") + 5));
+  const results = [];
+  for (const { tool, args: input = {} } of calls) {
+    if (input.version === "now") {
+      const project = await ask(address, "tools/call", { name: "get_project", arguments: {} });
+      input.version = JSON.parse(project.content[0].text).version;
+    }
+    if ((await show(tool, input)) === false) {
+      results.push({ tool, refused: true });
+      continue;
+    }
+    const { content, isError } = await ask(address, "tools/call", { name: tool, arguments: input });
+    const text = content.filter((c) => c.type === "text").map((c) => c.text);
+    results.push({ tool, isError, text, pictures: content.filter((c) => c.type === "image").length });
+  }
+  return JSON.stringify(results);
+}
+
+const input = async () => {
+  let text = "";
+  for await (const part of process.stdin) text += part;
+  return text;
+};
+
+if (me === "claude") {
+  if (args[0] === "auth") print({ loggedIn: true });
+  else {
+    const { mcpServers } = JSON.parse(readFileSync(args[args.indexOf("--mcp-config") + 1], "utf8"));
+    print({ type: "system", subtype: "init", session_id: "claude-1" });
+    const said = await work(mcpServers.vframes.url, await input(), (tool, input) =>
+      print({ type: "assistant", message: { content: [{ type: "tool_use", name: `mcp__vframes__${tool}`, input }] } }),
+    );
+    print({ type: "assistant", message: { content: [{ type: "text", text: said }] } });
+    print({ type: "result", is_error: false, result: said });
+  }
+} else if (me === "codex") {
+  if (args[0] === "exec") {
+    const address = args.find((a) => a.startsWith("mcp_servers.vframes.url=")).split("=")[1];
+    print({ type: "thread.started", thread_id: "codex-1" });
+    const said = await work(address, await input(), (tool, input) =>
+      print({ type: "item.started", item: { type: "mcp_tool_call", server: "vframes", tool, arguments: input, status: "in_progress" } }),
+    );
+    print({ type: "item.completed", item: { type: "agent_message", text: said } });
+    print({ type: "turn.completed", usage: {} });
+  }
+} else {
+  let address;
+  const waiting = new Map();
+  const send = (message) => print({ jsonrpc: "2.0", ...message });
+  const update = (update) => send({ method: "session/update", params: { sessionId: "agy-1", update } });
+  createInterface({ input: process.stdin }).on("line", async (line) => {
+    const { id, method, params, result } = JSON.parse(line);
+    if (!method) return waiting.get(id)?.(result);
+    if (method === "initialize") send({ id, result: { protocolVersion: 1, agentCapabilities: { mcpCapabilities: { http: true } } } });
+    if (method === "session/new") {
+      address = params.mcpServers[0].url;
+      send({ id, result: { sessionId: "agy-1" } });
+    }
+    if (method === "session/prompt") {
+      let asked = 0;
+      const said = await work(address, params.prompt[0].text, async (tool, input) => {
+        const title = tool === "run_command" ? "Run a command" : `vframes/${tool}`;
+        const toolCall = { toolCallId: `${asked}`, title, kind: tool === "run_command" ? "execute" : "other", rawInput: input };
+        update({ sessionUpdate: "tool_call", ...toolCall });
+        const question = `ask-${++asked}`;
+        const answer = new Promise((done) => waiting.set(question, done));
+        const options = [{ optionId: "yes", name: "Allow", kind: "allow_once" }, { optionId: "no", name: "Reject", kind: "reject_once" }];
+        send({ id: question, method: "session/request_permission", params: { sessionId: "agy-1", toolCall, options } });
+        return (await answer).outcome.optionId === "yes";
+      });
+      for (let i = 0; i < said.length; i += 500) update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: said.slice(i, i + 500) } });
+      send({ id, result: { stopReason: "end_turn" } });
+    }
+  });
+}
