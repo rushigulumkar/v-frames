@@ -23,12 +23,14 @@ pub struct Request {
     pub color: String,
     pub highlight: String,
     pub words_at_a_time: usize,
+    /// Each new group of words pops in.
+    pub pop: bool,
     pub version: Option<String>,
 }
 
 impl Default for Request {
     fn default() -> Self {
-        Self { style: Style::Words, color: "#ffffff".into(), highlight: "#ffd400".into(), words_at_a_time: 3, version: None }
+        Self { style: Style::Words, color: "#ffffff".into(), highlight: "#ffd400".into(), words_at_a_time: 3, pop: false, version: None }
     }
 }
 
@@ -134,6 +136,18 @@ fn highlighted(words: &[Word], w: u32, h: u32, tracks: usize, r: &Request) -> Ve
                 edits.push(Edit::new("graphics.set", json!({"clip": clip, "layer": 0, "props": {
                     "align": "center", "fill_color": r.color, "stroke": true, "stroke_color": "#000000", "stroke_width": size * 0.09,
                 }})));
+                if r.pop && i == 0 {
+                    // grow from the middle of the words, not from the middle of the picture
+                    let middle = json!([wide / 2.0, high * (1.0 - bottom_margin(w, h)) - size * 0.35]);
+                    for param in ["anchor", "position"] {
+                        edits.push(Edit::new("effects.setParam", json!({"clip": clip, "effect": "motion", "param": param, "value": middle})));
+                    }
+                    let quick = (seconds / 3.0).min(0.1);
+                    for (after, scale) in [(0.0, 72.0), (quick, 108.0), (quick * 2.0, 100.0)] {
+                        let time = word.start + (after * TICKS_PER_SECOND) as i64;
+                        edits.push(Edit::new("effects.setParam", json!({"clip": clip, "effect": "motion", "param": "scale", "value": scale, "time": time, "keyframe": true, "interp": "easeOut"})));
+                    }
+                }
                 edits.push(Edit::new("graphics.setCharStyle", json!({"clip": clip, "layer": 0, "start": at, "end": at + length, "style": {"color": r.highlight}})));
             }
             at += length + 1;
@@ -165,6 +179,9 @@ mod tests {
         assert_eq!(edits[6].params["start"], 3);
         assert_eq!(edits[6].params["end"], 6);
         assert_eq!(edits[6].params["clip"], "$5/clip");
+        // popping moves only the first word of a group
+        let popping = highlighted(&words, 1080, 1920, 3, &Request { pop: true, ..Request::default() });
+        assert_eq!(popping.len(), edits.len() + 5);
         // the first word stays up until the second begins
         assert!((edits[1].params["seconds"].as_f64().unwrap() - 0.4).abs() < 1e-6);
     }

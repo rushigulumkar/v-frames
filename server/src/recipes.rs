@@ -4,11 +4,12 @@ use filmcraft_engine::{EngineError, Session};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::design;
 use crate::engine::{self, TICKS_PER_SECOND};
 use crate::error::{AppError, Result};
 use crate::materials::{self, Kind};
 
-type Step<T> = std::result::Result<T, EngineError>;
+pub type Step<T> = std::result::Result<T, EngineError>;
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "recipe", rename_all = "snake_case")]
@@ -57,17 +58,47 @@ pub enum Recipe {
     Group { clips: Vec<u64>, name: String },
     /// Clips pop in with a slight overshoot, one after another.
     PopIn { clips: Vec<u64>, stagger_frames: i64 },
+    LowerThird(design::LowerThird),
+    Callout(design::Callout),
+    GlassCard(design::Card),
+    ProgressBar(design::ProgressBar),
+    Counter(design::Counter),
+    BarChart(design::BarChart),
+    EndCard(design::EndCard),
+    Watermark(design::Watermark),
+    SplitScreen(design::SplitScreen),
+    /// Repeat a sound, such as an ambience, until the video ends.
+    LoopSound { clip: u64 },
+    /// Give clips the colours of an uploaded .cube file.
+    Lut {
+        clips: Vec<u64>,
+        name: String,
+        /// Found by the server.
+        #[serde(skip)]
+        path: Option<std::path::PathBuf>,
+    },
+    /// A trace of grain against banding.
+    SmoothGradients,
+    /// Even out brightness that jumps from frame to frame.
+    Deflicker { clip: u64 },
+    /// Fill the gaps on A1 with the sound of the empty room.
+    RoomTone {
+        /// Found by the server: the recording and where its quiet second begins.
+        #[serde(skip)]
+        from: Option<(u64, f64)>,
+    },
 }
 
 #[derive(Clone, Debug)]
-struct Clip {
-    id: u64,
-    item: u64,
-    start: i64,
-    length: i64,
+pub struct Clip {
+    pub id: u64,
+    pub item: u64,
+    pub start: i64,
+    pub length: i64,
+    source: i64,
     scale: f64,
     linked: bool,
-    track: usize,
+    pub track: usize,
 }
 
 pub fn run(s: &mut Session, version: Option<&str>, recipe: Recipe) -> Result<Value> {
@@ -127,16 +158,32 @@ pub fn run(s: &mut Session, version: Option<&str>, recipe: Recipe) -> Result<Val
             }
             Ok(json!({"smoothed": smoothed, "leftAlone": left_alone}))
         }),
-        Recipe::AdjustmentLayer => engine::change(s, version, "Add an adjustment layer", |s| {
-            let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
-            let (length, tracks) = (q.duration().0, q.video_tracks.len());
-            if length == 0 {
-                return Err(refuse("Put something on the timeline first"));
-            }
-            let layer = s.execute("file.newAdjustmentLayer", json!({"seconds": length as f64 / TICKS_PER_SECOND}))?;
-            s.execute("sequence.addTracks", json!({"video": 1, "audio": 0}))?;
-            s.execute("timeline.place", json!({"item": layer["item"], "track": format!("V{}", tracks + 1), "time": 0, "duration": length}))
-        }),
+        Recipe::AdjustmentLayer => engine::change(s, version, "Add an adjustment layer", design::adjustment_layer),
+        Recipe::LowerThird(d) => engine::change(s, version, "Add a name banner", |s| d.add(s)),
+        Recipe::Callout(d) => engine::change(s, version, "Point something out", |s| d.add(s)),
+        Recipe::GlassCard(d) => engine::change(s, version, "Add a glass card", |s| d.add(s)),
+        Recipe::ProgressBar(d) => engine::change(s, version, "Add a progress bar", |s| d.add(s)),
+        Recipe::Counter(d) => engine::change(s, version, "Add a counter", |s| d.add(s)),
+        Recipe::BarChart(d) => engine::change(s, version, "Add a bar chart", |s| d.add(s)),
+        Recipe::EndCard(d) => engine::change(s, version, "Add an end card", |s| d.add(s)),
+        Recipe::Watermark(d) => engine::change(s, version, "Add a watermark", |s| d.add(s)),
+        Recipe::SplitScreen(d) => engine::change(s, version, "Split the screen", |s| d.arrange(s)),
+        Recipe::LoopSound { clip } => engine::change(s, version, "Repeat a sound to the end", |s| loop_sound(s, clip)),
+        Recipe::Lut { clips: ids, path, .. } => {
+            let path = path.ok_or_else(|| AppError::not_found("There is no LUT with that name"))?;
+            engine::change(s, version, "Apply a LUT", |s| {
+                for clip in chosen(s, &ids)? {
+                    s.execute("lumetri.setInputLut", json!({"clip": clip.id, "path": path.to_string_lossy()}))?;
+                }
+                Ok(json!({"clips": ids.len()}))
+            })
+        }
+        Recipe::SmoothGradients => engine::change(s, version, "Protect smooth gradients", design::smooth_gradients),
+        Recipe::Deflicker { clip } => engine::change(s, version, "Remove flicker", |s| design::deflicker(s, clip)),
+        Recipe::RoomTone { from } => {
+            let (item, second) = from.ok_or_else(|| AppError::bad("No part of this recording is quiet enough to use as room tone"))?;
+            engine::change(s, version, "Fill gaps with room tone", |s| design::room_tone(s, item, second))
+        }
         Recipe::Group { clips: ids, name } => engine::change(s, version, "Group clips", |s| {
             if ids.is_empty() {
                 return Err(refuse("Choose the clips to group"));
@@ -306,11 +353,32 @@ fn duck(s: &mut Session) -> Step<Value> {
     s.execute("essentialSound.generateDucking", json!({"clips": music}))
 }
 
+fn loop_sound(s: &mut Session, id: u64) -> Step<Value> {
+    const MOST: usize = 200;
+    let sound = clips(s, "audio")?.into_iter().find(|c| c.id == id).ok_or_else(|| refuse("Choose a clip on a sound track"))?;
+    let end = clips(s, "video")?.iter().map(|c| c.start + c.length).max().unwrap_or(0);
+    let track = format!("A{}", sound.track + 1);
+    let (mut at, mut made) = (sound.start + sound.length, Vec::new());
+    while at < end {
+        if made.len() >= MOST {
+            return Err(refuse("This sound is too short to repeat for the whole video"));
+        }
+        let length = sound.length.min(end - at);
+        let placed = s.execute("timeline.place", json!({"item": sound.item, "track": track, "time": at, "sourceIn": sound.source, "duration": length, "video": false}))?;
+        made.push(placed["clips"][0].clone());
+        at += length;
+    }
+    if made.is_empty() {
+        return Err(refuse("This sound already reaches the end of the video"));
+    }
+    Ok(json!({"clips": made}))
+}
+
 fn key(s: &mut Session, clip: &Clip, param: &str, time: i64, value: f64, ease: &str) -> Step<Value> {
     s.execute("effects.setParam", json!({"clip": clip.id, "effect": "motion", "param": param, "value": value, "time": time, "keyframe": true, "interp": ease}))
 }
 
-fn chosen(s: &mut Session, ids: &[u64]) -> Step<Vec<Clip>> {
+pub fn chosen(s: &mut Session, ids: &[u64]) -> Step<Vec<Clip>> {
     let all = clips(s, "video")?;
     let found: Vec<Clip> = ids.iter().filter_map(|id| all.iter().find(|c| c.id == *id).cloned()).collect();
     if found.is_empty() || found.len() != ids.len() {
@@ -319,7 +387,7 @@ fn chosen(s: &mut Session, ids: &[u64]) -> Step<Vec<Clip>> {
     Ok(found)
 }
 
-fn clips(s: &mut Session, kind: &str) -> Step<Vec<Clip>> {
+pub fn clips(s: &mut Session, kind: &str) -> Step<Vec<Clip>> {
     let sequence = s.execute("sequence.inspect", json!({}))?;
     let tracks = sequence[kind].as_array().cloned().unwrap_or_default();
     Ok(tracks
@@ -336,6 +404,7 @@ fn clip(track: usize, c: &Value) -> Option<Clip> {
         item: c["item"].as_u64()?,
         start: c["start"].as_i64()?,
         length: c["duration"].as_i64()?,
+        source: c["sourceIn"].as_i64().unwrap_or(0),
         scale: motion.and_then(|m| number(m["params"]["scale"]["value"].as_str()?)).unwrap_or(100.0),
         linked: !c["link"].is_null(),
         track,
@@ -347,7 +416,7 @@ fn number(shown: &str) -> Option<f64> {
     shown.strip_prefix("Float(")?.strip_suffix(')')?.parse().ok()
 }
 
-fn refuse(why: &str) -> EngineError {
+pub fn refuse(why: &str) -> EngineError {
     EngineError::Other(why.into())
 }
 

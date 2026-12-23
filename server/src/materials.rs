@@ -174,6 +174,40 @@ impl Engine {
         .await
     }
 
+    /// Go through one material once and keep what was measured with the project, so nobody has to
+    /// search the same footage again.
+    pub async fn study(self: &Arc<Self>, item: u64) -> Result<Value> {
+        let known = self.notes().await?.studied.remove(&item);
+        if let Some(known) = known {
+            return Ok(known);
+        }
+        let info = self
+            .apart(move |engine| {
+                let source = engine.source(item)?;
+                let info = source.info();
+                let video = info.video.as_ref().map(|v| json!({"width": v.width, "height": v.height, "fps": round(TICKS_PER_SECOND / v.frame_rate.tick_of(1).0.max(1) as f64)}));
+                Ok(json!({"seconds": round(info.duration.0 as f64 / TICKS_PER_SECOND), "picture": video, "hasSound": source.audio_info().is_some()}))
+            })
+            .await?;
+        let mut found = info;
+        if !found["picture"].is_null() {
+            found["shots"] = self.shots(item).await?["shots"].take();
+        }
+        if found["hasSound"] == true {
+            let peaks = self.waveform(item).await?;
+            found["loudestParts"] = json!(loudest(&peaks));
+            found["quietStretches"] = json!(quiet(&peaks));
+            if found["picture"].is_null()
+                && let Ok(music) = self.beats(item).await
+            {
+                found["bpm"] = music["bpm"].clone();
+            }
+        }
+        let keep = found.clone();
+        self.change_notes(move |n| Ok(drop(n.studied.insert(item, keep)))).await?;
+        Ok(found)
+    }
+
     /// Frames of one file, whether or not it is on the timeline.
     pub async fn look_at(self: &Arc<Self>, item: u64, seconds: f64) -> Result<Vec<u8>> {
         self.apart(move |engine| {
@@ -184,6 +218,37 @@ impl Engine {
         })
         .await
     }
+}
+
+/// Peaks come 20 a second.
+const PEAKS: f64 = 20.0;
+
+/// The three loudest seconds, in the order they come.
+fn loudest(peaks: &[u8]) -> Vec<f64> {
+    let mut seconds: Vec<(usize, u8)> = peaks.chunks(20).map(|c| c.iter().copied().max().unwrap_or(0)).enumerate().collect();
+    seconds.sort_by_key(|(_, peak)| std::cmp::Reverse(*peak));
+    let mut found: Vec<usize> = seconds.into_iter().take(3).map(|(second, _)| second).collect();
+    found.sort_unstable();
+    found.into_iter().map(|second| second as f64).collect()
+}
+
+/// Up to 40 pauses of half a second or more, as [start, end].
+fn quiet(peaks: &[u8]) -> Vec<[f64; 2]> {
+    let (mut found, mut from) = (Vec::new(), None);
+    for (i, peak) in peaks.iter().copied().chain([255]).enumerate() {
+        match (peak < 12, from) {
+            (true, None) => from = Some(i),
+            (false, Some(start)) => {
+                if i - start >= 10 {
+                    found.push([round(start as f64 / PEAKS), round(i as f64 / PEAKS)]);
+                }
+                from = None;
+            }
+            _ => {}
+        }
+    }
+    found.truncate(40);
+    found
 }
 
 /// How much of the picture falls in each of 16 brightness steps, for red, green and blue.

@@ -14,6 +14,8 @@ pub struct Notes {
     pub brief: Brief,
     pub plan: Option<Plan>,
     pub findings: Vec<Finding>,
+    /// Shots, beats and loudness of each material that was studied, by project item id.
+    pub studied: BTreeMap<u64, serde_json::Value>,
     /// By project item id.
     pub sources: BTreeMap<u64, Source>,
 }

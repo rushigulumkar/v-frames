@@ -3,6 +3,7 @@
 mod agent;
 mod captions;
 mod check;
+mod design;
 mod engine;
 mod error;
 mod hardware;
@@ -12,6 +13,8 @@ mod notes;
 mod policy;
 mod programs;
 mod recipes;
+mod review;
+mod style;
 mod voice;
 
 use std::convert::Infallible;
@@ -36,7 +39,7 @@ use tower::ServiceExt;
 use tower_http::cors::CorsLayer;
 use tower_http::services::ServeFile;
 
-use crate::agent::Agent;
+use crate::agent::{Agent, Tool};
 use crate::engine::{Edit, EditRequest, Engine, ExportRequest, NewProject};
 use crate::error::{AppError, Result};
 use crate::materials::Kind;
@@ -105,8 +108,12 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/notes/brief", post(brief))
         .route("/api/notes/plan", post(plan))
         .route("/api/notes/source", post(source))
+        .route("/api/style", get(my_style).post(set_my_style))
+        .route("/api/scores", get(scores).post(score))
         // materials
-        .route("/api/materials/{kind}", post(upload).layer(DefaultBodyLimit::disable()).layer(from_the_web_app))
+        .route("/api/luts", get(luts).post(add_lut).layer::<_, Infallible>(DefaultBodyLimit::max(64 * 1024 * 1024)))
+        .route("/api/items/{item}/proxy", post(proxy))
+        .route("/api/materials/{kind}", post(upload).layer::<_, Infallible>(DefaultBodyLimit::disable()).layer::<_, Infallible>(from_the_web_app))
         .route("/api/materials/{kind}/from-path", post(from_path))
         .route("/api/items/{item}/thumb", get(thumb))
         .route("/api/items/{item}/waveform", get(waveform))
@@ -124,6 +131,8 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/recipe", post(recipe))
         .route("/api/frame", get(frame))
         .route("/api/audio", get(audio))
+        .route("/api/scopes", get(scopes))
+        .route("/api/review", get(review_edit))
         // finishing
         .route("/api/exports", get(reports).post(export))
         .route("/api/exports/{job}/file", get(exported))
@@ -336,6 +345,62 @@ async fn transcribe(State(app): App, Json(r): Json<Transcribe>) -> Answer {
     Ok(Json(app.engine.with(move |s| Ok(s.execute("transcript.generate", request)?)).await?))
 }
 
+/// Waveform, colour circle and histogram of one moment, for the graphs beside the player.
+async fn scopes(State(app): App, Query(q): Query<At>) -> Answer {
+    let mut request = json!({"scopes": ["parade", "waveform", "vectorscopeYuv", "histogram"], "waveformType": "luma", "columns": 96, "peaks": 48, "scale": 0.25});
+    if let Some(time) = q.t {
+        request["time"] = json!(time);
+    }
+    Ok(Json(app.engine.with(move |s| Ok(s.execute("scopes.read", request)?)).await?))
+}
+
+async fn review_edit(State(app): App) -> Answer {
+    Ok(Json(app.engine.review().await?))
+}
+
+async fn my_style(State(app): App) -> Json<Value> {
+    Json(json!({"text": style::style(&app.engine.folders.data)}))
+}
+
+#[derive(Deserialize)]
+struct Text {
+    text: String,
+}
+
+async fn set_my_style(State(app): App, Json(t): Json<Text>) -> Answer {
+    style::set_style(&app.engine.folders.data, &t.text)?;
+    Ok(Json(json!({"text": t.text.trim()})))
+}
+
+async fn scores(State(app): App) -> Json<Value> {
+    Json(style::summary(&style::scores(&app.engine.folders.data)))
+}
+
+async fn score(State(app): App, Json(s): Json<style::Score>) -> Answer {
+    Ok(Json(style::score(&app.engine.folders.data, s)?))
+}
+
+async fn luts(State(app): App) -> Answer {
+    let mut names: Vec<String> = std::fs::read_dir(&app.engine.folders.luts)?.filter_map(|f| f.ok()?.file_name().into_string().ok()).collect();
+    names.sort_unstable();
+    Ok(Json(json!(names)))
+}
+
+async fn add_lut(State(app): App, Query(q): Query<Name>, body: axum::body::Bytes) -> Answer {
+    let name = crate::engine::clean_name(&q.name).filter(|n| n.to_ascii_lowercase().ends_with(".cube")).ok_or_else(|| AppError::bad("Choose a .cube file"))?;
+    if !String::from_utf8_lossy(&body).contains("LUT_3D_SIZE") && !String::from_utf8_lossy(&body).contains("LUT_1D_SIZE") {
+        return Err(AppError::bad("This is not a .cube LUT"));
+    }
+    std::fs::write(app.engine.folders.luts.join(&name), &body)?;
+    luts(State(app)).await
+}
+
+/// Make a small copy of heavy footage in the background. The player uses it; exports don't.
+async fn proxy(State(app): App, Path(item): Path<u64>) -> Answer {
+    let to = app.engine.folders.proxies.to_string_lossy().to_string();
+    Ok(Json(app.engine.with(move |s| Ok(s.execute("media.createProxies", json!({"items": [item], "destination": to, "wait": false}))?)).await?))
+}
+
 async fn caption(State(app): App, Json(r): Json<captions::Request>) -> Answer {
     Ok(Json(app.engine.with(move |s| captions::create(s, &r)).await?))
 }
@@ -405,10 +470,12 @@ async fn history(State(app): App) -> Answer {
 #[derive(Deserialize)]
 struct Message {
     text: String,
+    /// The AI tool to ask. Without it, the one used last.
+    tool: Option<Tool>,
 }
 
 async fn send(State(app): App, Json(m): Json<Message>) -> Answer {
-    Ok(Json(app.agent.send(m.text).await?))
+    Ok(Json(app.agent.send(m.tool, m.text).await?))
 }
 
 async fn stop(State(app): App) -> Json<Value> {

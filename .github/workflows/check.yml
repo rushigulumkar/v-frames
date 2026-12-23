@@ -39,7 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -48,3 +48,12 @@ jobs:
           key: ${{ matrix.os }}-${{ hashFiles('server/Cargo.lock') }}-${{ github.run_id }}
           restore-keys: ${{ matrix.os }}-${{ hashFiles('server/Cargo.lock') }}-
       - run: cargo test --locked
+      # FilmCraft takes long to compile, so keep it even when a test of ours fails
+      - if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            server/target
+          key: ${{ matrix.os }}-${{ hashFiles('server/Cargo.lock') }}-${{ github.run_id }}

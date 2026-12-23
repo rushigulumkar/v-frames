@@ -21,6 +21,7 @@ use crate::hardware::{self, Device};
 use crate::materials::{self, Kind};
 use crate::notes::Notes;
 use crate::policy;
+use crate::review;
 
 /// Ticks in one second (FilmCraft's exact media time).
 pub const TICKS_PER_SECOND: f64 = 254_016_000_000.0;
@@ -57,6 +58,18 @@ pub struct NewProject {
     pub fps: f64,
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Format {
+    /// MP4 that plays everywhere.
+    #[default]
+    H264,
+    /// Smaller MP4. Needs a graphics card that can write it.
+    H265,
+    /// 10-bit 4:2:2 MOV for more editing or colour work. Very large.
+    ProRes,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct ExportRequest {
     pub name: String,
@@ -69,6 +82,10 @@ pub struct ExportRequest {
     /// Also write the caption track as an SRT file.
     #[serde(default)]
     pub srt: bool,
+    #[serde(default)]
+    pub format: Format,
+    /// Megabits a second. Without it, the quality stays constant and the size varies.
+    pub megabits: Option<f64>,
     /// Where to render. The CPU unless the person chose the GPU.
     #[serde(default)]
     pub device: Device,
@@ -86,6 +103,10 @@ pub struct Folders {
     pub projects: PathBuf,
     pub exports: PathBuf,
     pub agent: PathBuf,
+    pub luts: PathBuf,
+    pub proxies: PathBuf,
+    /// The folder all of these are in.
+    pub data: PathBuf,
 }
 
 pub struct Engine {
@@ -105,8 +126,11 @@ impl Engine {
             projects: data.join("projects"),
             exports: data.join("exports"),
             agent: data.join("agent"),
+            luts: data.join("luts"),
+            proxies: data.join("proxies"),
+            data: data.to_path_buf(),
         };
-        for dir in [&folders.media, &folders.projects, &folders.exports, &folders.agent] {
+        for dir in [&folders.media, &folders.projects, &folders.exports, &folders.agent, &folders.luts, &folders.proxies] {
             std::fs::create_dir_all(dir)?;
         }
         let mut session = Session::default();
@@ -186,6 +210,15 @@ impl Engine {
 
     pub async fn edit(self: &Arc<Self>, request: EditRequest) -> Result<Value> {
         self.with(move |s| edit(s, request)).await
+    }
+
+    /// The whole-edit check, before anything is rendered.
+    pub async fn review(self: &Arc<Self>) -> Result<Value> {
+        self.with(|s| {
+            let notes = Notes::load(&project_path(s)?)?;
+            review::run(s, &notes)
+        })
+        .await
     }
 
     // ---- brief, plan and findings ----
@@ -269,6 +302,11 @@ impl Engine {
 
     /// One frame of the video as JPEG. Rendering works on a snapshot, so edits don't wait for it.
     pub async fn frame(self: &Arc<Self>, time: Option<i64>, width: u32) -> Result<Vec<u8>> {
+        self.frame_of(None, time, width).await
+    }
+
+    /// The same, but of an earlier state of the project if one is given.
+    pub async fn frame_of(self: &Arc<Self>, earlier: Option<Arc<Project>>, time: Option<i64>, width: u32) -> Result<Vec<u8>> {
         let _turn = self.renders.acquire().await.map_err(AppError::internal)?;
         let engine = self.clone();
         tokio::task::spawn_blocking(move || {
@@ -278,7 +316,11 @@ impl Engine {
                 let full = s.active_sequence().ok_or(EngineError::NoSequence)?.settings.width.max(1);
                 let t = s.sequence_rate().snap(time.map_or_else(|| s.playhead(), Tick).max(Tick::ZERO));
                 let scale = (width.clamp(64, 2160) as f32 / full as f32).min(1.0);
-                (s.project.clone(), s.media.provider(s.project.clone(), s.services.clone()), id, t, scale)
+                let project = earlier.unwrap_or_else(|| s.project.clone());
+                if project.sequence(id).is_none() {
+                    return Err(AppError::bad("This video did not exist before the edit"));
+                }
+                (project.clone(), s.media.provider(project, s.services.clone()), id, t, scale)
             };
             let options = RenderOptions { scale, captions: true, ..Default::default() };
             jpeg(&render::render_sequence(&project, id, t, options, &provider))
@@ -404,6 +446,12 @@ impl Engine {
     pub async fn export(self: &Arc<Self>, mut r: ExportRequest) -> Result<Value> {
         let name = clean_name(&r.name).ok_or_else(|| AppError::bad("Give the export a name"))?;
         check_format(r.width, r.height, r.fps)?;
+        if r.megabits.is_some_and(|m| !(1.0..=200.0).contains(&m)) {
+            return Err(AppError::bad("The bitrate must be from 1 to 200 megabits a second"));
+        }
+        if r.format == Format::H265 && !hardware::gpu().await.encodes {
+            return Err(AppError::bad("H.265 needs an NVIDIA card that can write it, and this computer has none ready. Use H.264 or ProRes."));
+        }
         let why = if r.device == Device::Gpu {
             let (device, why) = hardware::choose(r.device, hardware::gpu().await);
             r.device = device;
@@ -411,7 +459,7 @@ impl Engine {
         } else {
             None
         };
-        let path = free_path(&self.folders.exports, &name, "mp4");
+        let path = free_path(&self.folders.exports, &name, if r.format == Format::ProRes { "mov" } else { "mp4" });
         let mut started = self.start_export(r.clone(), path).await?;
         started["device"] = json!(r.device);
         started["note"] = json!(why);
@@ -431,6 +479,22 @@ impl Engine {
                 "width": r.width, "height": r.height, "fps": r.fps, "bitrateMode": "crf", "crf": 18,
                 "hardwareEncoding": encoding, "gpuRendering": drawing, "range": "entire", "wait": false,
             });
+            if let Some(megabits) = r.megabits {
+                settings["bitrateMode"] = json!("vbr1Pass");
+                settings["bitrateKbps"] = json!((megabits * 1000.0) as u32);
+            }
+            match r.format {
+                Format::H264 => {}
+                Format::H265 => {
+                    settings["format"] = json!("hevc");
+                    settings["hardwareEncoding"] = json!("auto");
+                }
+                Format::ProRes => {
+                    for (key, value) in [("format", "prores"), ("proresProfile", "hq"), ("audioCodec", "pcm"), ("hardwareEncoding", "off")] {
+                        settings[key] = json!(value);
+                    }
+                }
+            }
             if r.level_sound {
                 settings["loudnessLufs"] = json!(-14.0);
             }
@@ -455,7 +519,7 @@ impl Engine {
             let Some(done) = self.running.lock().unwrap_or_else(PoisonError::into_inner).remove(&id) else { continue };
             let engine = self.clone();
             if let Some(error) = job["result"]["error"].as_str() {
-                if done.request.device == Device::Gpu && error != "cancelled" {
+                if done.request.device == Device::Gpu && done.request.format != Format::H265 && error != "cancelled" {
                     let error = error.to_string();
                     tokio::spawn(async move {
                         engine.announce(json!({"type": "note", "text": format!("The GPU could not finish this export ({error}). It is starting again on the CPU.")}));
@@ -775,7 +839,8 @@ mod tests {
         let mut s = reel();
         let steps = s.history.undo.len();
         let edits = vec![text(json!({"text": "One", "seconds": 2, "newClip": true})), text(json!({"text": "Two", "seconds": 2, "newClip": true}))];
-        edit(&mut s, EditRequest { version: Some(version(&s)), label: "Add titles".into(), edits }).unwrap();
+        let now = version(&s);
+        edit(&mut s, EditRequest { version: Some(now), label: "Add titles".into(), edits }).unwrap();
         assert_eq!(s.history.undo.len(), steps + 1);
         assert_eq!(s.undo().as_deref(), Some("Add titles"));
     }

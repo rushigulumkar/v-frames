@@ -5,26 +5,31 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use base64::Engine as _;
 use filmcraft_engine::Session;
+use filmcraft_engine::project::Project;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::captions;
+use crate::design;
 use crate::engine::{self, EditRequest, Engine, TICKS_PER_SECOND, round};
 use crate::error::{AppError, Result};
 use crate::materials::{self, Kind};
 use crate::notes::{Approval, Finding, Plan};
 use crate::policy;
+use crate::style;
 use crate::recipes::{self, Recipe};
 
 pub const TOOLS: &[&str] = &[
     "get_project", "get_transcript", "find_commands", "edit", "recipe", "add_captions", "look", "measure_colour", "listen", "find_beats",
-    "find_shots", "propose_plan", "remember", "undo_my_last_edit",
+    "find_shots", "study_material", "compare", "check_edit", "propose_plan", "remember", "learn_style", "undo_my_last_edit",
 ];
 
 pub const GUIDE: &str = "You edit a real video project inside v-frames. Work like a careful editor: \
-call get_project first, look at the footage and read the transcript before you cut, make edits in small steps, \
-then look and listen again to check the result, and fix what is wrong. \
+call get_project first and follow the person's style rules in it, study_material every file you will use, \
+look at the footage and read the transcript before you cut, make edits in small steps, \
+then use compare, look and listen to check each result, and fix what is wrong. \
+Before you say the video is ready, call check_edit and fix every fail; try at most three times, then tell the person what is left. \
 For a new video, call propose_plan and wait: edits are refused until the person approves the plan. \
 Every edit needs the version from your latest reading; if it is refused as outdated, read again. \
 Times in commands are ticks: 254016000000 ticks are one second. \
@@ -37,11 +42,13 @@ pub struct Tools {
     engine: Arc<Engine>,
     /// The version right after the AI tool's last edit, so it can only take back its own work.
     mine: Mutex<Option<String>>,
+    /// The project as it was before the AI tool's last edit.
+    before: Mutex<Option<Arc<Project>>>,
 }
 
 impl Tools {
     pub fn new(engine: Arc<Engine>) -> Self {
-        Self { engine, mine: Mutex::default() }
+        Self { engine, mine: Mutex::default(), before: Mutex::default() }
     }
 
     /// Answer one JSON-RPC message. Notifications get no answer.
@@ -78,6 +85,8 @@ impl Tools {
                 project["brief"] = json!(notes.brief);
                 project["plan"] = json!(notes.plan);
                 project["findings"] = json!(notes.findings);
+                project["studied"] = json!(notes.studied.keys().collect::<Vec<_>>());
+                project["styleRules"] = json!(style::style(&engine.folders.data));
                 project["finishedFileChecks"] = engine.reports();
                 text(&project)
             }
@@ -92,19 +101,22 @@ impl Tools {
                 if request.version.is_none() {
                     return Err(AppError::bad("Send the version from your latest get_project"));
                 }
-                self.done(engine.edit(request).await?)
+                let before = engine.snapshot().0;
+                self.done(before, engine.edit(request).await?)
             }
             "recipe" => {
                 self.approved().await?;
                 let version = version_in(&args)?;
                 let recipe: Recipe = read(args)?;
-                self.done(run_recipe(engine, Some(version), recipe).await?)
+                let before = engine.snapshot().0;
+                self.done(before, run_recipe(engine, Some(version), recipe).await?)
             }
             "add_captions" => {
                 self.approved().await?;
                 version_in(&args)?;
                 let request: captions::Request = read(args)?;
-                self.done(engine.with(move |s| captions::create(s, &request)).await?)
+                let before = engine.snapshot().0;
+                self.done(before, engine.with(move |s| captions::create(s, &request)).await?)
             }
             "look" => {
                 let wanted: Look = read(args)?;
@@ -118,7 +130,7 @@ impl Tools {
                         None => engine.frame(Some((second.max(0.0) * TICKS_PER_SECOND) as i64), 512).await?,
                     };
                     content.push(json!({"type": "text", "text": format!("At {second} seconds:")}));
-                    content.push(json!({"type": "image", "mimeType": "image/jpeg", "data": base64::engine::general_purpose::STANDARD.encode(picture)}));
+                    content.push(jpeg(&picture));
                 }
                 content
             }
@@ -134,6 +146,19 @@ impl Tools {
             }
             "find_beats" => text(&engine.beats(read::<Item>(args)?.item).await?),
             "find_shots" => text(&engine.shots(read::<Item>(args)?.item).await?),
+            "study_material" => text(&engine.study(read::<Item>(args)?.item).await?),
+            "compare" => {
+                let wanted: Moment = read(args)?;
+                let before = self.before.lock().unwrap_or_else(PoisonError::into_inner).clone().ok_or_else(|| AppError::bad("You have made no edit to compare yet"))?;
+                let time = Some((wanted.second.max(0.0) * TICKS_PER_SECOND) as i64);
+                let pictures = [("Before your last edit", engine.frame_of(Some(before), time, 512).await?), ("Now", engine.frame(time, 512).await?)];
+                pictures.into_iter().flat_map(|(when, picture)| [json!({"type": "text", "text": format!("{when}, at {} seconds:", wanted.second)}), jpeg(&picture)]).collect()
+            }
+            "check_edit" => text(&engine.review().await?),
+            "learn_style" => {
+                style::learn(&engine.folders.data, &read::<Rule>(args)?.rule)?;
+                text(&json!("Saved for every video from now on"))
+            }
             "propose_plan" => {
                 let mut plan: Plan = read(args)?;
                 if plan.summary.trim().is_empty() || plan.shots.is_empty() || plan.shots.len() > 200 {
@@ -173,7 +198,8 @@ impl Tools {
     }
 
     /// Remember the edit as the AI tool's own and show it in the chat.
-    fn done(&self, report: Value) -> Vec<Value> {
+    fn done(&self, before: Arc<Project>, report: Value) -> Vec<Value> {
+        *self.before.lock().unwrap_or_else(PoisonError::into_inner) = Some(before);
         *self.mine.lock().unwrap_or_else(PoisonError::into_inner) = report["version"].as_str().map(String::from);
         self.engine.announce(json!({"type": "edited", "edit": {
             "label": report["label"], "added": report["added"], "changed": report["changed"], "removed": report["removed"], "version": report["version"],
@@ -187,6 +213,13 @@ pub async fn run_recipe(engine: &Arc<Engine>, version: Option<String>, mut recip
     if let Recipe::CutToBeat { music, beats, .. } = &mut recipe {
         let found = engine.beats(*music).await?;
         *beats = found["beats"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
+    }
+    if let Recipe::Lut { name, path, .. } = &mut recipe {
+        *path = crate::engine::clean_name(name).map(|n| engine.folders.luts.join(n)).filter(|p| p.is_file());
+    }
+    if let Recipe::RoomTone { from } = &mut recipe {
+        let item = engine.with(|s| Ok(design::main_sound(s)?)).await?;
+        *from = design::quiet_part(&engine.waveform(item).await?).map(|second| (item, second));
     }
     engine.with(move |s| recipes::run(s, version.as_deref(), recipe)).await
 }
@@ -216,6 +249,15 @@ struct Part {
 #[derive(Deserialize)]
 struct Item {
     item: u64,
+}
+
+#[derive(Deserialize)]
+struct Rule {
+    rule: String,
+}
+
+fn jpeg(picture: &[u8]) -> Value {
+    json!({"type": "image", "mimeType": "image/jpeg", "data": base64::engine::general_purpose::STANDARD.encode(picture)})
 }
 
 fn read<T: DeserializeOwned>(args: Value) -> Result<T> {
@@ -320,16 +362,21 @@ fn list() -> Vec<Value> {
             json!({"version": version, "label": {"type": "string", "description": "What this edit does, in a few words for the person"},
                 "edits": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "params": {"type": "object"}}, "required": ["id"]}}}),
             &["version", "label", "edits"], true),
-        tool("recipe", "A finished technique as one undo step. place {item,onto,time in ticks} puts a material on its usual track (V1 footage with its sound on A1, A2 voice, A3 music, A4 effects) at the next free spot; format {width,height,copy}; punch_ins {track (0 is V1),percent}; push_in {clips,percent}; speed_ramp {clip,from,to in percent}; cut_to_beat {items,music,beats_per_cut}; duck_music; smooth_sound_cuts; adjustment_layer adds an empty layer over the whole video for effects; group {clips,name} makes one clip of several; pop_in {clips,stagger_frames}.",
+        tool("recipe", "A finished technique as one undo step. place {item,onto,time in ticks} puts a material on its usual track (V1 footage with its sound on A1, A2 voice, A3 music, A4 effects) at the next free spot; format {width,height,copy}; punch_ins {track (0 is V1),percent}; push_in {clips,percent}; speed_ramp {clip,from,to in percent}; cut_to_beat {items,music,beats_per_cut}; duck_music; smooth_sound_cuts; adjustment_layer adds an empty layer over the whole video for effects; group {clips,name} makes one clip of several; pop_in {clips,stagger_frames}. Graphics use seconds for start and seconds, colours like #ffd400, and areas as {x,y,width,height} from 0 to 1: lower_third {title,subtitle,start,seconds,color}; callout {mark: box|circle|underline|arrow|spotlight,area,start,seconds,color}; glass_card {area,text,start,seconds}; progress_bar {color,top}; counter {from,to,prefix,suffix,start,seconds}; bar_chart {bars:[{label,value}],start,seconds,color}; end_card {title,subtitle,seconds,color} adds time at the end; watermark {text or item,corner: top_left|top_right|bottom_left|bottom_right}; split_screen {clips on different tracks at the same time,layout: stacked|side_by_side|grid|picture_in_picture}. Finishing: lut {clips,name of an uploaded .cube file}; loop_sound {clip} repeats an ambience to the end; smooth_gradients (light grain against banding); deflicker {clip}; room_tone fills the gaps on A1 with the sound of the empty room.",
             json!({"version": version,
-                "recipe": {"type": "string", "enum": ["place", "format", "punch_ins", "push_in", "speed_ramp", "cut_to_beat", "duck_music", "smooth_sound_cuts", "adjustment_layer", "group", "pop_in"]},
+                "recipe": {"type": "string", "enum": ["place", "format", "punch_ins", "push_in", "speed_ramp", "cut_to_beat", "duck_music", "smooth_sound_cuts", "adjustment_layer", "group", "pop_in",
+                    "lower_third", "callout", "glass_card", "progress_bar", "counter", "bar_chart", "end_card", "watermark", "split_screen", "lut", "loop_sound", "smooth_gradients", "deflicker", "room_tone"]},
+                "start": {"type": "number"}, "seconds": {"type": "number"}, "title": {"type": "string"}, "subtitle": {"type": "string"}, "text": {"type": "string"}, "color": {"type": "string"},
+                "mark": {"type": "string"}, "layout": {"type": "string"}, "corner": {"type": "string"}, "top": {"type": "boolean"}, "prefix": {"type": "string"}, "suffix": {"type": "string"},
+                "area": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"}, "height": {"type": "number"}}},
+                "bars": {"type": "array", "items": {"type": "object", "properties": {"label": {"type": "string"}, "value": {"type": "number"}}}},
                 "item": {"type": "integer"}, "onto": {"type": "string"}, "time": {"type": "integer"}, "width": {"type": "integer"}, "height": {"type": "integer"}, "copy": {"type": "boolean"}, "track": {"type": "integer"},
                 "percent": {"type": "number"}, "clips": {"type": "array", "items": {"type": "integer"}}, "clip": {"type": "integer"},
                 "from": {"type": "number"}, "to": {"type": "number"}, "items": {"type": "array", "items": {"type": "integer"}},
                 "music": {"type": "integer"}, "beats_per_cut": {"type": "integer"}, "stagger_frames": {"type": "integer"}, "name": {"type": "string"}}),
             &["version", "recipe"], true),
         tool("add_captions", "Captions from the transcript. `words` shows a few words at a time with the spoken one in colour (short videos); `lines` makes a normal caption track (long videos).",
-            json!({"version": version, "style": {"type": "string", "enum": ["words", "lines"]}, "color": {"type": "string"}, "highlight": {"type": "string"}, "wordsAtATime": {"type": "integer"}}),
+            json!({"version": version, "style": {"type": "string", "enum": ["words", "lines"]}, "color": {"type": "string"}, "highlight": {"type": "string"}, "wordsAtATime": {"type": "integer"}, "pop": {"type": "boolean", "description": "Each new group of words pops in"}}),
             &["version", "style"], true),
         tool("look", "See the video at 1 to 8 moments, or one material if you give its item id.",
             json!({"seconds": {"type": "array", "items": {"type": "number"}}, "item": {"type": "integer"}}), &["seconds"], false),
@@ -338,13 +385,18 @@ fn list() -> Vec<Value> {
         tool("listen", "How loud the finished sound is every half second. Shows silence, clipping and music that covers speech. It can't judge how the sound feels.",
             json!({"start": {"type": "number"}, "seconds": {"type": "number"}}), &["start", "seconds"], false),
         tool("find_beats", "The beat times and tempo of a piece of music.", item.clone(), &["item"], false),
-        tool("find_shots", "Where a video cuts from shot to shot. Use it to copy a reference video's rhythm.", item, &["item"], false),
+        tool("find_shots", "Where a video cuts from shot to shot. Use it to copy a reference video's rhythm.", item.clone(), &["item"], false),
+        tool("study_material", "Measure one material once and keep the result with the project: its size, shots, loudest seconds, quiet stretches and tempo. Then look at its shots and save what each one shows with remember.", item, &["item"], false),
+        tool("compare", "The same moment before and after your last edit, as two pictures. Use it to decide whether the edit made the video better.",
+            json!({"second": {"type": "number"}}), &["second"], false),
+        tool("check_edit", "Check the whole edit before it is exported: black gaps, flashes, missing captions, a weak opening, slow pace, text under the apps' buttons, missing files and licences.", json!({}), &[], false),
         tool("propose_plan", "Show the person your plan shot by shot. Edits are refused until they approve it.",
             json!({"summary": {"type": "string"}, "shots": {"type": "array", "items": {"type": "object", "properties": {
                 "start": {"type": "number"}, "end": {"type": "number"}, "picture": {"type": "string"}, "sound": {"type": "string"}}, "required": ["start", "end", "picture"]}}}),
             &["summary", "shots"], true),
         tool("remember", "Save something you learned about the footage, so you don't have to look again.",
             json!({"text": {"type": "string"}, "item": {"type": "integer"}, "second": {"type": "number"}}), &["text"], true),
+        tool("learn_style", "Save one lasting rule about how this person likes their videos. Use it when they correct you in a way that will matter next time.", json!({"rule": {"type": "string"}}), &["rule"], true),
         tool("undo_my_last_edit", "Take back your own last edit, if nothing changed since.", json!({}), &[], true),
     ]
 }
