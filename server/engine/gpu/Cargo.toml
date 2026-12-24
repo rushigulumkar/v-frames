@@ -1,0 +1,31 @@
+# filmcraft-gpu, changed for v-frames. See ../README.md for what changed and why.
+[package]
+name = "filmcraft-gpu"
+description = "wgpu compositor: YUV/RGB layer sampling, linear-light premultiplied compositing in WGSL"
+version = "0.21.1"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+repository = "https://github.com/storytold/filmcraft"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lib]
+# Upstream's own tests need its test files. v-frames tests these changes in server/src.
+test = false
+doctest = false
+
+[dependencies]
+filmcraft-color = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-frame = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-geom = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-project = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-render = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-time = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+wgpu = { version = "30", default-features = false, features = ["wgsl"] }
+bytemuck = "1"
+log = "0.4"
+pollster = "1"
+rayon = "1"

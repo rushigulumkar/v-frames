@@ -16,7 +16,7 @@ The rules behind it are in [VISION.md](VISION.md).
 - **Captions:** whole lines, or a few words at a time with the spoken word in colour.
 - **Editing:** a timeline, editing by words, cuts on the beat, punch-ins, speed ramps, music that drops under speech, and FilmCraft's effects.
 - **Graphics:** name banners, callouts, glass cards, counters, bar charts, progress bars, split screens, watermarks and end cards.
-- **Export:** H.264, H.265 or ProRes, on the CPU, or on the GPU when the computer has one that works. Every finished file is checked for faults.
+- **Export:** H.264, H.265 or ProRes, on the graphics card when the computer has one that works, or on the CPU. Every finished file is checked for faults.
 - **Chat:** the first screen. Say what you want and drop your files in. Claude, OpenAI, Gemini, OpenRouter, Ollama or another service answers with your own key, or Claude Code, Codex or Antigravity with your own account. It shows you a plan, edits the timeline once you approve, compares its work and fixes faults. Any other tool can connect through MCP.
 - **God, the operator:** you never choose a skill. [One skill](skills/god/SKILL.md) works out from your words what the job needs, picks from [a written skill for each of the 121 factors](skills/README.md), runs the stages and checks the quality. You decide what you want; it manages the work.
 - **Pioneer, the keeper of taste:** v-frames notes what you say, take back, approve and export. [Pioneer](skills/pioneer/SKILL.md) turns that into lessons about what you like, what you don't, and how you think about a video, and God follows them in every project, with every AI. It also counts the settings your videos mostly have. Each lesson shows in the chat, and under **Your taste** you can confirm, add or remove it. It is all in `data/taste.json` on your computer, and the AI you use reads it.
@@ -89,7 +89,7 @@ v-frames runs the official, unmodified Claude Code, Codex and Antigravity, and e
 
 ## Credits
 
-- **[FilmCraft](https://github.com/storytold/filmcraft)** by the ArtCraft team and contributors, MIT or Apache-2.0. v-frames uses its engine unchanged, at commit `323d345`. v-frames is a separate project and is not endorsed by the ArtCraft team. A packaged version of v-frames must include FilmCraft's licence and `NOTICE`, which also cover the fonts it carries.
+- **[FilmCraft](https://github.com/storytold/filmcraft)** by the ArtCraft team and contributors, MIT or Apache-2.0. v-frames uses its engine at commit `323d345`, with changes to its drawing and export code for faster exports, listed in [server/engine](server/engine/README.md). v-frames is a separate project and is not endorsed by the ArtCraft team. A packaged version of v-frames must include FilmCraft's licence and `NOTICE`, which also cover the fonts it carries.
 - **[Kinewright](https://github.com/CanadaApollo6/Kinewright)**, GPL-3.0. Ideas only: the conversation beside the picture, edit cards, transcript editing and safe edits. None of its code is used here.
 - **Research papers:** Cassette-Editor, VIVID, Video Harness and VE-Coder. Links are in [docs/VIDEO-EDITING-FACTORS.md](docs/VIDEO-EDITING-FACTORS.md#sources).
 - **[Pocket TTS](https://github.com/kyutai-labs/pocket-tts)** by Kyutai, a separate program that v-frames runs if it is installed. Check each voice's licence before you use it in an advert.

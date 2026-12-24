@@ -83,6 +83,8 @@ export interface Job {
 export type Device = "cpu" | "gpu";
 
 export interface RenderDevices {
+  /** Used unless the person chooses. */
+  default: "cpu" | "gpu";
   cpu: { threads: number };
   gpu: { name: string | null; draws: boolean; encodes: boolean; encodesH265: boolean };
   gpuUsable: boolean;

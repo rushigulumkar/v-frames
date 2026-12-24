@@ -17,7 +17,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [fps, setFps] = useState(Math.round(TICKS / (state?.frameTicks || 1)));
   const [levelSound, setLevelSound] = useState(true);
   const [srt, setSrt] = useState(false);
-  const [device, setDevice] = useState<Device>("cpu");
+  const [device, setDevice] = useState<Device | null>(null);
   const [format, setFormat] = useState<"h264" | "h265" | "prores">("h264");
   const [megabits, setMegabits] = useState(0);
   const [review, setReview] = useState<CheckReport | null>(null);
@@ -28,6 +28,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     get<CheckReport>("/api/review").then(setReview, fail);
   }, [state?.version, fail]);
+  const chosen = device ?? devices?.default;
   const goTo = (second: number) => {
     seek(second * TICKS);
     onClose();
@@ -100,12 +101,12 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         <fieldset className="device">
           <legend>Render on</legend>
           <label>
-            <input type="radio" name="device" checked={device === "cpu"} onChange={() => setDevice("cpu")} />
+            <input type="radio" name="device" checked={chosen === "cpu"} onChange={() => setDevice("cpu")} />
             <b>CPU</b>
             <small>Same result on every computer</small>
           </label>
           <label data-off={!devices?.gpuUsable || undefined}>
-            <input type="radio" name="device" checked={device === "gpu"} disabled={!devices?.gpuUsable} onChange={() => setDevice("gpu")} />
+            <input type="radio" name="device" checked={chosen === "gpu"} disabled={!devices?.gpuUsable} onChange={() => setDevice("gpu")} />
             <b>GPU</b>
             <small>{gpuText(devices)}</small>
           </label>

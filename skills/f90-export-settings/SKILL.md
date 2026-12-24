@@ -26,7 +26,7 @@ The file plays everywhere, looks clean, and gives the platform enough quality to
 2. H.265: smaller at the same quality, but the export screen only offers it when the graphics card can write it, and it isn't accepted everywhere.
 3. ProRes: for archive or further editing. Very large. Not for upload from a phone.
 4. Data rate: leave it empty for constant quality, or give a number in megabits a second when a platform or client asks for one.
-5. CPU or GPU: the CPU is the default and always works. The GPU is faster. If the GPU fails, the export goes on with the CPU.
+5. CPU or GPU: a graphics card that works is chosen by itself, because it is faster. The CPU always works, and takes over if the card fails.
 6. Estimate the size for the person: megabits × seconds ÷ 8 = megabytes.
 7. After export, read the finished-file check together, and only then deliver.
 
@@ -52,7 +52,7 @@ The finished-file check opens the real file and compares size, frame rate and le
 
 ## Limits today
 
-There is no two-pass encoding, and the check doesn't report the data rate. H.265 is only written by an NVIDIA card. GPU export depends on the computer.
+There is no two-pass encoding, and the check doesn't report the data rate. H.265 is only written by a graphics card: NVIDIA, or AMD and Intel in Windows, or a Mac. In Linux an AMD or Intel card draws the picture and the CPU makes the file.
 
 ## Done when
 

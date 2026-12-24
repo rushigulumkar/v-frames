@@ -1,0 +1,33 @@
+# filmcraft-render, changed for v-frames. See ../README.md for what changed and why.
+[package]
+name = "filmcraft-render"
+description = "Sequence evaluation and CPU reference compositor (linear-light premultiplied f32)"
+version = "0.21.1"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+repository = "https://github.com/storytold/filmcraft"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lib]
+# Upstream's own tests need its test files. v-frames tests these changes in server/src.
+test = true
+doctest = false
+
+[dependencies]
+filmcraft-time = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-geom = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-color = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-frame = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-media = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-project = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-audio-dsp = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-captions = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-text = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+rayon = "1"
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+log = "0.4"

@@ -10,7 +10,7 @@ use filmcraft_engine::media_pool::PoolProvider;
 use filmcraft_engine::project::{ItemId, Project};
 use filmcraft_engine::render::{self, RenderOptions};
 use filmcraft_engine::time::Tick;
-use filmcraft_engine::{EngineError, Session};
+use filmcraft_engine::{EngineError, Session, export};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::{Semaphore, broadcast};
@@ -87,9 +87,9 @@ pub struct ExportRequest {
     pub format: Format,
     /// Megabits a second. Without it, the quality stays constant and the size varies.
     pub megabits: Option<f64>,
-    /// Where to render. The CPU unless the person chose the GPU.
+    /// Where to render. The graphics card if there is one, unless the person chose.
     #[serde(default)]
-    pub device: Device,
+    pub device: Option<Device>,
 }
 
 /// An export that is running, kept to check its file and to start it again if the GPU fails.
@@ -474,30 +474,27 @@ impl Engine {
         if r.format == Format::H265 && !hardware::gpu().await.encodes_h265 {
             return Err(AppError::bad("H.265 needs a graphics card that can write it, and this computer has none ready. Use H.264 or ProRes."));
         }
-        let why = if r.device == Device::Gpu {
-            let (device, why) = hardware::choose(r.device, hardware::gpu().await);
-            r.device = device;
-            why
-        } else {
-            None
-        };
+        let gpu = hardware::gpu().await;
+        let (device, why) = hardware::choose(r.device.unwrap_or_else(|| hardware::best(gpu)), gpu);
+        r.device = Some(device);
         let path = free_path(&self.folders.exports, &name, if r.format == Format::ProRes { "mov" } else { "mp4" });
         let mut started = self.start_export(r.clone(), path).await?;
-        started["device"] = json!(r.device);
+        started["device"] = json!(device);
         started["note"] = json!(why);
         Ok(started)
     }
 
     async fn start_export(self: &Arc<Self>, r: ExportRequest, path: PathBuf) -> Result<Value> {
         let gpu = hardware::gpu().await;
-        let card_writes = r.format == Format::H265 || (r.format == Format::H264 && r.device == Device::Gpu && gpu.encodes);
+        let device = r.device.unwrap_or_else(|| hardware::best(gpu));
+        let card_writes = r.format == Format::H265 || (r.format == Format::H264 && device == Device::Gpu && gpu.encodes);
         let engine = self.clone();
         self.with(move |s| {
             if s.execute("jobs.list", json!({}))?.as_array().into_iter().flatten().any(|j| j["kind"] == "export" && j["finished"] == false) {
                 return Err(AppError::busy("An export is already running"));
             }
             let length = s.active_sequence().ok_or(EngineError::NoSequence)?.duration().0;
-            let (encoding, drawing) = hardware::settings(r.device, gpu);
+            let (encoding, drawing) = hardware::settings(device);
             let mut settings = json!({
                 "path": path.to_string_lossy(), "format": "h264", "audioCodec": "aac", "h264Profile": "high",
                 "width": r.width, "height": r.height, "fps": r.fps, "bitrateMode": "crf", "crf": 18,
@@ -507,9 +504,15 @@ impl Engine {
                 settings["bitrateMode"] = json!("vbr1Pass");
                 settings["bitrateKbps"] = json!((megabits * 1000.0) as u32);
             } else if card_writes {
-                // graphics cards have their own constant quality, and refuse the CPU encoder's
-                settings["bitrateMode"] = json!("cqp");
-                settings["qp"] = json!(19);
+                // graphics cards refuse the CPU encoder's constant quality; NVIDIA's have their own
+                let format = if r.format == Format::H265 { export::Format::Hevc } else { export::Format::H264 };
+                if export::cqp_available(format) {
+                    settings["bitrateMode"] = json!("cqp");
+                    settings["qp"] = json!(19);
+                } else {
+                    settings["bitrateMode"] = json!("vbr1Pass");
+                    settings["bitrateKbps"] = json!(hardware::good_rate(format, r.width, r.height, r.fps));
+                }
             }
             match r.format {
                 Format::H264 => {}
@@ -548,11 +551,11 @@ impl Engine {
             let Some(done) = self.running.lock().unwrap_or_else(PoisonError::into_inner).remove(&id) else { continue };
             let engine = self.clone();
             if let Some(error) = job["result"]["error"].as_str() {
-                if done.request.device == Device::Gpu && done.request.format != Format::H265 && error != "cancelled" {
+                if done.request.device != Some(Device::Cpu) && done.request.format != Format::H265 && error != "cancelled" {
                     let error = error.to_string();
                     tokio::spawn(async move {
                         engine.announce(json!({"type": "note", "text": format!("The GPU could not finish this export ({error}). It is starting again on the CPU.")}));
-                        let again = ExportRequest { device: Device::Cpu, ..done.request };
+                        let again = ExportRequest { device: Some(Device::Cpu), ..done.request };
                         if let Err(e) = engine.start_export(again, done.path).await {
                             engine.announce(json!({"type": "note", "text": format!("The CPU export could not start: {}", e.message)}));
                         }

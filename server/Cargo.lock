@@ -1998,7 +1998,6 @@ dependencies = [
 [[package]]
 name = "filmcraft-export"
 version = "0.21.1"
-source = "git+https://github.com/storytold/filmcraft?rev=323d3456cd12bc3e4134421c413b636dd5064d9b#323d3456cd12bc3e4134421c413b636dd5064d9b"
 dependencies = [
  "craft-audio",
  "craft-dpx",
@@ -2068,7 +2067,6 @@ dependencies = [
 [[package]]
 name = "filmcraft-gpu"
 version = "0.21.1"
-source = "git+https://github.com/storytold/filmcraft?rev=323d3456cd12bc3e4134421c413b636dd5064d9b#323d3456cd12bc3e4134421c413b636dd5064d9b"
 dependencies = [
  "bytemuck",
  "filmcraft-color",
@@ -2198,7 +2196,6 @@ dependencies = [
 [[package]]
 name = "filmcraft-render"
 version = "0.21.1"
-source = "git+https://github.com/storytold/filmcraft?rev=323d3456cd12bc3e4134421c413b636dd5064d9b#323d3456cd12bc3e4134421c413b636dd5064d9b"
 dependencies = [
  "filmcraft-audio-dsp",
  "filmcraft-captions",
@@ -6066,6 +6063,7 @@ dependencies = [
  "filmcraft-gpu",
  "filmcraft-media",
  "filmcraft-platform",
+ "filmcraft-render",
  "futures-util",
  "image",
  "pollster",

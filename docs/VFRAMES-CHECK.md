@@ -65,10 +65,21 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 
 ## CPU and GPU rendering
 
-- **CPU** is always the default.
-- **GPU** can be chosen only when the server finds a graphics card it can use. The card draws the pictures, and an NVIDIA card also makes the H.264 file. FilmCraft uses the CPU for anything the card can't do.
-- If the GPU can't be used, or fails partway, the export runs on the CPU and the reason is shown.
-- FilmCraft's docs report 2.4 to 3.2 times faster exports for videos with many effects, and no gain for a single plain clip. This has not been measured here.
+- **A graphics card that works is used by itself.** Without one, the CPU does everything. The person can always choose in Export.
+- **What the card does** depends on the computer:
+
+| Computer | Draws the pictures | Makes the H.264 or H.265 file |
+| --- | --- | --- |
+| Windows, NVIDIA, AMD or Intel | Card | Card |
+| Mac | Card | Card |
+| Linux, NVIDIA | Card | Card |
+| Linux, AMD or Intel | Card | CPU, H.264 only |
+
+- Only NVIDIA in Linux inside Windows has been tested. The rest is written, but nobody has run it on such a computer yet.
+- NVIDIA cards keep the quality constant. The others get a data rate that suits the size and frame rate.
+- If the card can't be used, or fails partway, the export runs on the CPU and the reason is shown.
+- **Measured** on an RTX 5050 laptop card, in Linux inside Windows, with a 30-second video of moving text and shapes at 2160 × 3840 and 60 frames a second: 32 to 36 seconds in ten exports in a row, down from about 8 minutes. The card was 38 to 49% busy with drawing on average, and its file-making part 62 to 71%. What holds it back now is the CPU work for text and shapes that change in every frame, and Linux inside Windows handing the card one job at a time.
+- The card's pictures were compared with the CPU's on 122 frames of that video: the largest difference was 6 of 255 levels. `server/engine` lists what was changed in FilmCraft for this.
 
 ## Editing factors
 
@@ -220,7 +231,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | --- | --- | --- | --- | --- | --- |
 | F88 | Resolution, Aspect Ratio & Frame Rate | **Yes** | New video: 9:16 for short and 16:9 for long, Full HD or 4K, 24 to 60 frames; change shape, or make a copy and switch between the two | Other shapes, such as 1:1 and 4:5, only through the AI tool | 1 |
 | F89 | VFR → CFR (Constant Frame Rate) Fix | **Yes** | FilmCraft keeps each frame's real time | Nothing known | 1 |
-| F90 | Container, Codec & Bitrate | **Yes** | Export: H.264, H.265 or ProRes; constant quality or a chosen bitrate. H.265 is only offered when the graphics card can write it | H.265 needs an NVIDIA card | 1 |
+| F90 | Container, Codec & Bitrate | **Yes** | Export: H.264, H.265 or ProRes; constant quality or a chosen bitrate. H.265 is only offered when the graphics card can write it | In Linux, H.265 needs an NVIDIA card. Build: write files on AMD and Intel cards there (VA-API) | 1 |
 | F91 | Chroma Subsampling (4:2:0 / 4:2:2 / 4:4:4) & Bit Depth | **Yes** | Export: ProRes keeps 10 bits and 4:2:2; H.264 is 8-bit 4:2:0 | No 4:4:4 | 2 |
 | F92 | Color Tags / Gamma Shift | **Yes** | FilmCraft writes the colour tags | The file check doesn't read them back | 1 |
 | F93 | Keyframe / GOP Interval & Audio Specs | **Yes** | FilmCraft's defaults: a keyframe every 2 seconds, AAC 320 kbps | Nothing known | 1 |
@@ -281,6 +292,6 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | H19 | Style memory | **Yes** | Chat: Your taste, for every video; AI tool `learn_taste`; the skill `pioneer`. Notes what the person says, takes back, approves and exports, and measures the settings of each video | One taste for all videos, not one for each brand. It can't measure pace or feeling | 2 |
 | H20 | Review screen | Partial | Player, timeline, words, chat and plan approval | No comments or version compare | 1 |
 | H21 | Long jobs | Partial | Jobs with progress and cancel; a failed GPU export restarts on the CPU; recovery copies | A stopped export starts from the beginning | 1 |
-| H22 | Same input, same output | Partial | The CPU is the default | GPU files can differ slightly. Not measured | 1 |
+| H22 | Same input, same output | Partial | Choose the CPU in Export: its files are the same on every computer | GPU files differ slightly: see CPU and GPU rendering | 1 |
 | H23 | Safety and privacy | **Yes** | Only this computer can connect; the AI has no file, web or export tools; no logins are stored | An AI tool you open yourself keeps its own tools | 1 |
 | H24 | Test set with human scores | Partial | Export: score each video from 1 to 5 with a reason; the average is kept | You still have to score 10 to 20 real videos | 1 |

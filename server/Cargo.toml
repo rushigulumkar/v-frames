@@ -15,13 +15,16 @@ default = ["speech"]
 speech = ["filmcraft-engine/whisper", "filmcraft-engine/speech-download"]
 
 [dependencies]
-# The editing engine: FilmCraft by the ArtCraft team, MIT OR Apache-2.0, unmodified and pinned.
+# The editing engine: FilmCraft by the ArtCraft team, MIT OR Apache-2.0, pinned.
+# Three of its crates are changed for faster exports: see engine/README.md and the patch below.
 filmcraft-engine = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
 filmcraft-platform = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
 # Drawing exports on the graphics card. FilmCraft leaves the choice of graphics systems to us.
 filmcraft-gpu = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
 pollster = "1"
 wgpu = { version = "30", features = ["wgsl", "metal", "vulkan", "dx12"] }
+# How much memory exports keep for pictures that don't change.
+filmcraft-render = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
 # Reading media files.
 filmcraft-media = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
 # Beat analysis and loudness measuring.
@@ -79,3 +82,9 @@ emath = { git = "https://github.com/storytold/egui.git", rev = "327a96f97134fe6b
 epaint = { git = "https://github.com/storytold/egui.git", rev = "327a96f97134fe6b677b902a02534d4583043c4c" }
 epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "327a96f97134fe6b677b902a02534d4583043c4c" }
 egui = { git = "https://github.com/storytold/egui.git", rev = "327a96f97134fe6b677b902a02534d4583043c4c" }
+
+# FilmCraft's drawing and export code with v-frames' changes for faster exports.
+[patch."https://github.com/storytold/filmcraft"]
+filmcraft-render = { path = "engine/render" }
+filmcraft-gpu = { path = "engine/gpu" }
+filmcraft-export = { path = "engine/export" }
