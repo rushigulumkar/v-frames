@@ -80,6 +80,14 @@ export interface Job {
   result: { path?: string; error?: string; encoder?: string; warnings?: string[] } | null;
 }
 
+/** What is in the exports folder, also from earlier days. */
+export interface ExportedFiles {
+  folder: string;
+  files: { name: string; bytes: number; made: number; report: CheckReport | null }[];
+  /** The export v-frames was writing when it stopped. Its half file is gone. */
+  cutOff: string | null;
+}
+
 export type Device = "cpu" | "gpu";
 
 export interface RenderDevices {

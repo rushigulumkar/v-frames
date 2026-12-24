@@ -20,7 +20,7 @@ use anthropic::types::beta::messages::BetaMessageParam;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::sync::broadcast::{self, error::RecvError};
-use tokio::sync::oneshot;
+use tokio::sync::Notify;
 
 use crate::engine::{Engine, clean_name};
 use crate::error::{AppError, Result};
@@ -167,6 +167,8 @@ struct Saved {
     sessions: BTreeMap<Tool, String>,
     tool: Tool,
     messages: Vec<Value>,
+    /// An answer is being written. Still true when v-frames starts again: it was cut off.
+    working: bool,
     /// The tokens of the whole project, also from chats that were deleted, and of the last message.
     used: Used,
     last: Used,
@@ -185,7 +187,8 @@ struct Chat {
     /// The project this chat belongs to.
     project: String,
     saved: Saved,
-    stop: Option<oneshot::Sender<()>>,
+    /// Set while an answer is being written, and used to stop it.
+    stop: Option<Arc<Notify>>,
 }
 
 /// What a service has read and answered so far. It only grows, and only by whole rounds, so it
@@ -320,8 +323,8 @@ impl Agent {
         let project = self.engine.project_name().await?;
         let mut chat = self.chat();
         if chat.project != project && chat.stop.is_none() {
-            let saved = self.file(&project).and_then(|f| std::fs::read(f).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-            *chat = Chat { project: project.clone(), saved, stop: None };
+            let saved = self.file(&project).and_then(|f| crate::files::read(&f)).unwrap_or_default();
+            *chat = Chat { project: project.clone(), saved: cut_off(saved), stop: None };
         }
         Ok(project)
     }
@@ -354,8 +357,9 @@ impl Agent {
     }
 
     pub fn stop(&self) {
-        if let Some(stop) = self.chat().stop.take() {
-            let _ = stop.send(());
+        // it stays set until the answer has really ended, so a new message can't cross the old one
+        if let Some(stop) = &self.chat().stop {
+            stop.notify_one();
         }
     }
 
@@ -375,14 +379,15 @@ impl Agent {
         } else {
             With::Program(tool.program().ok_or_else(|| AppError::bad(format!("{} isn't installed on this computer", tool.name())))?)
         };
-        let (stop, stopped) = oneshot::channel();
+        let stop = Arc::new(Notify::new());
         let (session, earlier) = {
             let mut chat = self.chat();
             if chat.stop.is_some() {
                 return Err(AppError::busy("The assistant is still working. Stop it, or wait for its answer."));
             }
-            chat.stop = Some(stop);
+            chat.stop = Some(stop.clone());
             chat.saved.tool = tool;
+            chat.saved.working = true;
             chat.saved.last = Used::default();
             (chat.saved.sessions.get(&tool).cloned(), earlier(&chat.saved.messages))
         };
@@ -396,11 +401,11 @@ impl Agent {
         };
         let agent = self.clone();
         tokio::spawn(async move {
-            let job = Job { project, tool, session, text };
+            let job = Job { project: project.clone(), tool, session, text };
             let ended = tokio::select! {
                 ended = agent.run(job.clone(), &with, &earlier) => ended,
                 () = tokio::time::sleep(MAX_TIME) => Err(AppError::internal("This took too long, so it was stopped. Look at what is done so far, then tell the assistant how to go on.")),
-                _ = stopped => {
+                () = stop.notified() => {
                     agent.add(&job.project, json!({"from": "note", "text": "Stopped"}));
                     Ok(())
                 }
@@ -409,7 +414,12 @@ impl Agent {
                 agent.add(&job.project, json!({"from": "problem", "text": tool.explain(&e.message)}));
             }
             let _ = agent.engine.measure_video().await;
-            agent.chat().stop = None;
+            {
+                let mut chat = agent.chat();
+                chat.stop = None;
+                chat.saved.working = false;
+            }
+            agent.save(&project);
             agent.answered.fetch_add(1, Ordering::Relaxed);
             agent.engine.announce(json!({"type": "chat", "working": false}));
         });
@@ -526,11 +536,11 @@ impl Agent {
     }
 
     fn save(&self, project: &str) {
-        let saved = serde_json::to_vec(&self.chat().saved);
-        if let (Some(file), Ok(bytes)) = (self.file(project), saved)
-            && let Err(e) = std::fs::write(file, bytes)
-        {
-            eprintln!("The chat could not be saved: {e}");
+        let Some(file) = self.file(project) else { return };
+        // the chat stays locked, so two of these can't write the same file at once
+        let chat = self.chat();
+        if let Err(e) = crate::files::save(&file, &chat.saved) {
+            eprintln!("The chat could not be saved: {}", e.message);
         }
     }
 }
@@ -632,6 +642,14 @@ impl<'a> Turn<'a> {
     }
 }
 
+/// When v-frames stopped in the middle of an answer, the chat says so instead of looking finished.
+fn cut_off(mut saved: Saved) -> Saved {
+    if std::mem::take(&mut saved.working) {
+        saved.messages.push(json!({"from": "note", "text": "v-frames stopped before this answer was finished. Look at what is done so far, then send a message to go on."}));
+    }
+    saved
+}
+
 /// The last things that were said, for a tool that joins a chat already under way.
 fn earlier(messages: &[Value]) -> String {
     let said: Vec<String> = messages
@@ -681,6 +699,13 @@ mod tests {
         assert!(text.starts_with(mcp::GUIDE));
         assert!(text.contains("Person: Make it shorter\nAssistant: Done"));
         assert!(text.ends_with("The person says:\nAdd music"));
+    }
+
+    #[test]
+    fn a_cut_off_answer_is_named() {
+        let stopped = cut_off(Saved { working: true, ..Saved::default() });
+        assert!(!stopped.working && stopped.messages[0]["from"] == "note");
+        assert!(cut_off(Saved::default()).messages.is_empty());
     }
 
     #[test]

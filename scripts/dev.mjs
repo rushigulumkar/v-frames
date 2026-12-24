@@ -93,8 +93,23 @@ if (await inUse(3013)) {
   if (smartAppControl()) say("Smart App Control is on in Windows. It blocks programs that were built on your own computer, so the server will probably not start. README.md says what you can do.");
   const built = existsSync(join(serverFolder, "target", "release", platform === "win32" ? "vframes-server.exe" : "vframes-server"));
   say(built ? "Starting the server." : "Building the server. This happens once and can take 10 to 30 minutes. You can open http://localhost:3012 now: the editor appears there when it is ready.");
-  server = spawn(rust.cargo, ["run", "--release", "--locked"], { cwd: serverFolder, stdio: "inherit", env: { ...graphics, ...process.env } });
-  server.once("exit", (code) => code && !stopping && say(`The server stopped. The reason is above. ${whyItStopped} Fix it, then run \`npm run dev\` again.`.replace("  ", " ")));
+  startServer(rust.cargo);
+}
+
+/** Builds and runs the server. One that worked and then crashed is started again, and opens the same project. */
+function startServer(cargo, crashes = 0) {
+  let worked = false;
+  const look = setInterval(async () => (worked ||= await inUse(3013)) && clearInterval(look), 2000);
+  server = spawn(cargo, ["run", "--release", "--locked"], { cwd: serverFolder, stdio: "inherit", env: { ...graphics, ...process.env } });
+  server.once("exit", (code, signal) => {
+    clearInterval(look);
+    if (stopping || !(code || signal)) return;
+    if (worked && crashes < 5) {
+      say("The server stopped by surprise. Starting it again: your project opens as it was last saved.");
+      return void setTimeout(() => stopping || startServer(cargo, crashes + 1), 1000);
+    }
+    say(`The server stopped. The reason is above. ${whyItStopped} Fix it, then run \`npm run dev\` again.`.replace("  ", " "));
+  });
 }
 
 const web = spawn(process.execPath, [next, "dev", "-H", "127.0.0.1", "-p", "3012"], { cwd: webFolder, stdio: "inherit" });

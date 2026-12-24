@@ -101,13 +101,8 @@ impl Notes {
         }
     }
 
-    /// Written to a second file first, so a crash can't leave half a file.
     pub fn save(&self, project: &Path) -> Result<()> {
-        let path = Self::path(project);
-        let draft = path.with_extension("json.new");
-        std::fs::write(&draft, serde_json::to_vec_pretty(self).map_err(AppError::internal)?)?;
-        std::fs::rename(&draft, &path)?;
-        Ok(())
+        crate::files::save(&Self::path(project), self)
     }
 
     pub fn waiting_for_approval(&self) -> bool {

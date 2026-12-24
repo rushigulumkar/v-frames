@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { get, post } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
-import type { CheckReport, Device, Finding, Job, RenderDevices, Scores } from "@/lib/types";
+import type { CheckReport, Device, ExportedFiles, Finding, Job, RenderDevices, Scores } from "@/lib/types";
 import { TICKS } from "@/lib/types";
 import { Action, Dialog } from "./ui";
 
@@ -28,6 +28,10 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     get<CheckReport>("/api/review").then(setReview, fail);
   }, [state?.version, fail]);
+  const [files, setFiles] = useState<ExportedFiles | null>(null);
+  useEffect(() => {
+    get<ExportedFiles>("/api/exports/files").then(setFiles, fail);
+  }, [reports, fail]);
   const chosen = device ?? devices?.default;
   const goTo = (second: number) => {
     seek(second * TICKS);
@@ -135,6 +139,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       {jobs.map((job) => (
         <Exported key={job.id} job={job} report={reports[job.id]} onSeek={goTo} onFix={fix} />
       ))}
+      {files?.cutOff && <p className="problem">v-frames stopped while it was writing “{files.cutOff}”, so that file was removed. Export the video again.</p>}
+      {files && <Earlier files={files} shown={jobs.map((j) => j.result?.path ?? "")} />}
     </Dialog>
   );
 }
@@ -199,6 +205,30 @@ function Rating() {
     </div>
   );
 }
+
+/** Finished videos that are not in the list above, such as those from yesterday. */
+function Earlier({ files, shown }: { files: ExportedFiles; shown: string[] }) {
+  const earlier = files.files.filter((f) => !shown.some((path) => path.endsWith(`/${f.name}`) || path.endsWith(`\\${f.name}`)));
+  if (!earlier.length) return null;
+  return (
+    <section className="stack">
+      <h3>Earlier exports</h3>
+      <ul className="findings">
+        {earlier.map((f) => (
+          <li key={f.name} data-level={f.report?.result}>
+            <a href={`/api/exports/files/${encodeURIComponent(f.name)}`} download={f.name}>
+              {f.name}
+            </a>{" "}
+            {megabytes(f.bytes)}, {new Date(f.made * 1000).toLocaleString()}
+          </li>
+        ))}
+      </ul>
+      <p className="hint">They are in {files.folder}</p>
+    </section>
+  );
+}
+
+const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0)} MB`;
 
 function gpuText(devices: RenderDevices | null): string {
   if (!devices) return "Looking for a graphics card…";

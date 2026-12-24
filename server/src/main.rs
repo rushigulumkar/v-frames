@@ -6,6 +6,7 @@ mod check;
 mod design;
 mod engine;
 mod error;
+mod files;
 mod hardware;
 mod materials;
 mod mcp;
@@ -67,6 +68,7 @@ async fn main() -> std::io::Result<()> {
     let data = std::env::var_os("VFRAMES_DATA").map_or_else(|| PathBuf::from("../data"), PathBuf::from);
     std::fs::create_dir_all(&data)?;
     let engine = Engine::open(&std::path::absolute(data)?)?;
+    engine.open_last().await;
     let tools = Arc::new(Tools::new(engine.clone()));
     let shared = Arc::new(Shared {
         engine: engine.clone(),
@@ -138,6 +140,8 @@ fn router(shared: Arc<Shared>) -> Router {
         // finishing
         .route("/api/exports", get(reports).post(export))
         .route("/api/exports/{job}/file", get(exported))
+        .route("/api/exports/files", get(exported_files))
+        .route("/api/exports/files/{name}", get(exported_named))
         .route("/api/render-devices", get(|| async { Json(hardware::describe().await) }))
         // the AI
         .route("/api/agents", get(agents))
@@ -471,8 +475,19 @@ async fn reports(State(app): App) -> Json<Value> {
     Json(app.engine.reports())
 }
 
+async fn exported_files(State(app): App) -> Answer {
+    Ok(Json(app.engine.exported_files()?))
+}
+
 async fn exported(State(app): App, Path(job): Path<u64>, request: Request) -> Result<Response> {
-    let path = app.engine.exported_file(job).await?;
+    serve(app.engine.exported_file(job).await?, request).await
+}
+
+async fn exported_named(State(app): App, Path(name): Path<String>, request: Request) -> Result<Response> {
+    serve(app.engine.exported_file_named(&name)?, request).await
+}
+
+async fn serve(path: PathBuf, request: Request) -> Result<Response> {
     match ServeFile::new(path).oneshot(request).await {
         Ok(response) => Ok(response.into_response()),
         Err(never) => match never {},

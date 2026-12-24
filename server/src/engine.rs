@@ -11,7 +11,7 @@ use filmcraft_engine::project::{ItemId, Project};
 use filmcraft_engine::render::{self, RenderOptions};
 use filmcraft_engine::time::Tick;
 use filmcraft_engine::{EngineError, Session, export};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::sync::{Semaphore, broadcast};
 
@@ -27,6 +27,10 @@ use crate::taste::{self, Memory};
 /// Ticks in one second (the engine's exact media time).
 pub const TICKS_PER_SECOND: f64 = 254_016_000_000.0;
 const MAX_EDITS: usize = 200;
+/// Small notes in the data folder.
+const LAST_PROJECT: &str = "last-project.json";
+const EXPORTING: &str = "exporting.json";
+const REPORTS: &str = "export-checks.json";
 /// How long the project must be quiet before it is saved.
 const SAVE_AFTER: Duration = Duration::from_secs(2);
 
@@ -92,6 +96,15 @@ pub struct ExportRequest {
     pub device: Option<Device>,
 }
 
+/// The export that is being written, noted on disk: after a crash, its file is only half a video.
+#[derive(Deserialize, Serialize)]
+struct Writing {
+    path: PathBuf,
+}
+
+/// What the finished-file check said, by file name.
+type Reports = BTreeMap<String, Value>;
+
 /// An export that is running, kept to check its file and to start it again if the GPU fails.
 struct Running {
     request: ExportRequest,
@@ -121,6 +134,8 @@ pub struct Engine {
     waveforms: Mutex<HashMap<(u64, u64), Arc<Vec<u8>>>>,
     running: Mutex<HashMap<u64, Running>>,
     checked: Mutex<BTreeMap<u64, Value>>,
+    /// The export v-frames was writing when it last stopped.
+    cut_off: Option<String>,
 }
 
 impl Engine {
@@ -137,6 +152,7 @@ impl Engine {
         for dir in [&folders.media, &folders.projects, &folders.exports, &folders.agent, &folders.luts, &folders.proxies] {
             std::fs::create_dir_all(dir)?;
         }
+        let cut_off = clear_half_export(&folders);
         let mut session = Session::default();
         if let Err(e) = session.start_autosave(AutosaveConfig::new(data.join("recovery"))) {
             eprintln!("Recovery copies are off: {e}");
@@ -150,6 +166,7 @@ impl Engine {
             waveforms: Mutex::default(),
             running: Mutex::default(),
             checked: Mutex::default(),
+            cut_off,
         }))
     }
 
@@ -275,6 +292,7 @@ impl Engine {
             return Err(AppError::bad(format!("There is already a project called {name}")));
         }
         check_format(p.width, p.height, p.fps)?;
+        let title = name.clone();
         self.with(move |s| {
             save_if_needed(s)?;
             s.execute("file.newProject", json!({"path": path.to_string_lossy()}))?;
@@ -283,6 +301,24 @@ impl Engine {
             state(s)
         })
         .await
+        .inspect(|_| self.remember_open(&title))
+    }
+
+    /// Open the project that was open when v-frames last ran.
+    pub async fn open_last(self: &Arc<Self>) {
+        let file = self.folders.data.join(LAST_PROJECT);
+        let Some(name) = crate::files::read::<String>(&file) else { return };
+        // forgotten until it is open, so a project that can't be opened can't stop every start
+        let _ = std::fs::remove_file(&file);
+        if let Err(e) = self.open_project(name).await {
+            eprintln!("The last project was not opened: {}", e.message);
+        }
+    }
+
+    fn remember_open(&self, name: &str) {
+        if let Err(e) = crate::files::save(&self.folders.data.join(LAST_PROJECT), &name) {
+            eprintln!("The open project could not be noted: {}", e.message);
+        }
     }
 
     pub async fn open_project(self: &Arc<Self>, name: String) -> Result<Value> {
@@ -297,6 +333,7 @@ impl Engine {
             state(s)
         })
         .await
+        .inspect(|_| self.remember_open(&name))
     }
 
     /// Project names, newest first.
@@ -494,11 +531,14 @@ impl Engine {
                 return Err(AppError::busy("An export is already running"));
             }
             let length = s.active_sequence().ok_or(EngineError::NoSequence)?.duration().0;
+            if length == 0 {
+                return Err(AppError::bad("The timeline is empty. Put something on it first"));
+            }
             let (encoding, drawing) = hardware::settings(device);
             let mut settings = json!({
                 "path": path.to_string_lossy(), "format": "h264", "audioCodec": "aac", "h264Profile": "high",
                 "width": r.width, "height": r.height, "fps": r.fps, "bitrateMode": "crf", "crf": 18,
-                "hardwareEncoding": encoding, "gpuRendering": drawing, "range": "entire", "wait": false,
+                "hardwareEncoding": encoding, "gpuRendering": drawing, "maxThreads": hardware::threads(r.width, r.height), "range": "entire", "wait": false,
             });
             if let Some(megabits) = r.megabits {
                 settings["bitrateMode"] = json!("vbr1Pass");
@@ -533,10 +573,14 @@ impl Engine {
                 settings["captionSidecar"] = json!("srt");
             }
             let project = name_of(&project_path(s)?);
-            let started = s.execute("file.exportMedia", settings)?;
+            let note = engine.folders.data.join(EXPORTING);
+            // held until the job is listed, so that the end of an older export can't take this note away
+            let mut running = engine.running.lock().unwrap_or_else(PoisonError::into_inner);
+            crate::files::save(&note, &Writing { path: path.clone() })?;
+            let started = s.execute("file.exportMedia", settings).inspect_err(|_| drop(std::fs::remove_file(note)))?;
             let expected = check::Expected { width: r.width, height: r.height, fps: r.fps, seconds: length as f64 / TICKS_PER_SECOND };
             if let Some(job) = started["job"].as_u64() {
-                engine.running.lock().unwrap_or_else(PoisonError::into_inner).insert(job, Running { request: r, path, expected, project });
+                running.insert(job, Running { request: r, path, expected, project });
             }
             Ok(started)
         })
@@ -548,9 +592,18 @@ impl Engine {
     fn finish_exports(self: &Arc<Self>, jobs: &Value) {
         for job in jobs.as_array().into_iter().flatten().filter(|j| j["finished"] == true) {
             let Some(id) = job["id"].as_u64() else { continue };
-            let Some(done) = self.running.lock().unwrap_or_else(PoisonError::into_inner).remove(&id) else { continue };
+            let done = {
+                let mut running = self.running.lock().unwrap_or_else(PoisonError::into_inner);
+                let Some(done) = running.remove(&id) else { continue };
+                if running.is_empty() {
+                    let _ = std::fs::remove_file(self.folders.data.join(EXPORTING));
+                }
+                done
+            };
             let engine = self.clone();
             if let Some(error) = job["result"]["error"].as_str() {
+                // a video that was stopped halfway can't be played, and its name was new
+                let _ = std::fs::remove_file(&done.path);
                 if done.request.device != Some(Device::Cpu) && done.request.format != Format::H265 && error != "cancelled" {
                     let error = error.to_string();
                     tokio::spawn(async move {
@@ -565,6 +618,7 @@ impl Engine {
             }
             tokio::spawn(async move {
                 let (project, r) = (done.project, done.request);
+                let file = done.path.file_name().unwrap_or_default().to_string_lossy().to_string();
                 let report = engine
                     .apart(move |_| check::run(&done.path, &done.expected))
                     .await
@@ -573,7 +627,17 @@ impl Engine {
                     engine.taste.exported(&project, format!("{:?}, {} x {}, {} fps", r.format, r.width, r.height, r.fps));
                     engine.taste.person_did(&project, "exported the finished video");
                 }
-                engine.checked.lock().unwrap_or_else(PoisonError::into_inner).insert(id, report.clone());
+                {
+                    let mut checked = engine.checked.lock().unwrap_or_else(PoisonError::into_inner);
+                    checked.insert(id, report.clone());
+                    let mut kept = engine.kept_reports();
+                    kept.insert(file, report.clone());
+                    // one for each file that is still there
+                    kept.retain(|name, _| engine.folders.exports.join(name).is_file());
+                    if let Err(e) = crate::files::save(&engine.folders.data.join(REPORTS), &kept) {
+                        eprintln!("The file check could not be saved: {}", e.message);
+                    }
+                }
                 engine.announce(json!({"type": "checked", "job": id, "report": report}));
             });
         }
@@ -582,6 +646,34 @@ impl Engine {
     /// Results of the finished-file check, by export job.
     pub fn reports(&self) -> Value {
         json!(*self.checked.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    fn kept_reports(&self) -> Reports {
+        crate::files::read(&self.folders.data.join(REPORTS)).unwrap_or_default()
+    }
+
+    /// Every finished video in the exports folder, newest first, also from earlier days.
+    pub fn exported_files(&self) -> Result<Value> {
+        let writing: Vec<PathBuf> = self.running.lock().unwrap_or_else(PoisonError::into_inner).values().map(|r| r.path.clone()).collect();
+        let reports = self.kept_reports();
+        let mut files: Vec<(u64, Value)> = std::fs::read_dir(&self.folders.exports)?
+            .filter_map(|entry| {
+                let path = entry.ok()?.path();
+                let about = path.metadata().ok()?;
+                let video = matches!(path.extension()?.to_str()?, "mp4" | "mov") && !writing.contains(&path);
+                let made = about.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+                let name = path.file_name()?.to_str()?;
+                video.then(|| (made, json!({"name": name, "bytes": about.len(), "made": made, "report": reports.get(name)})))
+            })
+            .collect();
+        files.sort_by_key(|(made, _)| std::cmp::Reverse(*made));
+        Ok(json!({"folder": self.folders.exports, "files": files.into_iter().map(|(_, file)| file).collect::<Vec<_>>(), "cutOff": self.cut_off}))
+    }
+
+    pub fn exported_file_named(&self, name: &str) -> Result<PathBuf> {
+        let path = self.folders.exports.join(name);
+        let here = path.parent() == Some(self.folders.exports.as_path()) && path.file_name().is_some_and(|file| file == name);
+        if here && path.is_file() { Ok(path) } else { Err(AppError::not_found("There is no such export")) }
     }
 
     /// The file a finished export wrote.
@@ -645,6 +737,19 @@ impl Engine {
         }
         s.shutdown();
     }
+}
+
+/// Take away the file an export was still writing when v-frames stopped. It can't be played, and
+/// it looks like a finished video.
+fn clear_half_export(folders: &Folders) -> Option<String> {
+    let note = folders.data.join(EXPORTING);
+    let half = crate::files::read::<Writing>(&note)?.path;
+    let _ = std::fs::remove_file(note);
+    if half.parent() != Some(folders.exports.as_path()) {
+        return None;
+    }
+    let _ = std::fs::remove_file(&half);
+    Some(half.file_name()?.to_string_lossy().into())
 }
 
 /// Identifies one state of one open project. Any edit, undo or redo gives a new one, and so does
@@ -896,6 +1001,61 @@ mod tests {
         edit(&mut s, EditRequest { version: Some(now), label: "Add titles".into(), edits }).unwrap();
         assert_eq!(s.history.undo.len(), steps + 1);
         assert_eq!(s.undo().as_deref(), Some("Add titles"));
+    }
+
+    #[tokio::test]
+    async fn after_a_crash_the_project_is_back_and_half_an_export_is_gone() {
+        let data = std::env::temp_dir().join(format!("vframes-crash-{}", std::process::id()));
+        let (half, whole) = (data.join("exports/Reel.mp4"), data.join("exports/Reel 2.mp4"));
+        {
+            let engine = Engine::open(&data).unwrap();
+            assert_eq!(engine.exported_files().unwrap()["cutOff"], Value::Null);
+            engine.new_project(NewProject { name: "Reel".into(), width: 1080, height: 1920, fps: 30.0 }).await.unwrap();
+            for file in [&half, &whole] {
+                std::fs::write(file, "a video").unwrap();
+            }
+            crate::files::save(&data.join(EXPORTING), &Writing { path: half.clone() }).unwrap();
+        }
+        let engine = Engine::open(&data).unwrap();
+        engine.open_last().await;
+        assert_eq!(engine.project_name().await.unwrap(), "Reel");
+        let found = engine.exported_files().unwrap();
+        assert_eq!((found["cutOff"].as_str(), found["files"].as_array().unwrap().len()), (Some("Reel.mp4"), 1));
+        assert!(!half.exists() && engine.exported_file_named("Reel 2.mp4").is_ok());
+        for outside in ["../projects/Reel.fcproj", "..", "", "/etc/passwd"] {
+            assert!(engine.exported_file_named(outside).is_err(), "{outside}");
+        }
+        // a project that can't be opened must not stop the next start
+        crate::files::save(&data.join(LAST_PROJECT), &"Gone").unwrap();
+        engine.open_last().await;
+        assert!(!data.join(LAST_PROJECT).exists());
+        engine.close();
+        std::fs::remove_dir_all(&data).unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_stopped_export_leaves_nothing_behind() {
+        let data = std::env::temp_dir().join(format!("vframes-stop-{}", std::process::id()));
+        let engine = Engine::open(&data).unwrap();
+        engine.new_project(NewProject { name: "Reel".into(), width: 1080, height: 1920, fps: 60.0 }).await.unwrap();
+        let wanted = || serde_json::from_value::<ExportRequest>(json!({"name": "Reel", "width": 2160, "height": 3840, "fps": 60, "device": "cpu"})).unwrap();
+        assert!(engine.export(wanted()).await.unwrap_err().message.contains("empty"));
+        engine.with(|s| Ok(s.execute("graphics.newText", json!({"text": "Long", "position": [540, 900], "newClip": true, "seconds": 60}))?)).await.unwrap();
+        let job = engine.export(wanted()).await.unwrap()["job"].clone();
+        assert!(data.join(EXPORTING).exists());
+        engine.with(move |s| Ok(s.execute("jobs.cancel", json!({"job": job}))?)).await.unwrap();
+        let jobs = loop {
+            let jobs = engine.with(|s| Ok(s.execute("jobs.list", json!({}))?)).await.unwrap();
+            if jobs[0]["finished"] == true {
+                break jobs;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        };
+        engine.finish_exports(&jobs);
+        assert_eq!(std::fs::read_dir(data.join("exports")).unwrap().count(), 0, "half a video was left");
+        assert!(!data.join(EXPORTING).exists());
+        engine.close();
+        std::fs::remove_dir_all(&data).unwrap();
     }
 
     #[test]

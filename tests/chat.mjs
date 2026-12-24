@@ -93,6 +93,8 @@ async function exportVideo(name, more = {}) {
   writeFileSync(join(results, `${name}.${more.format === "prores" ? "mov" : "mp4"}`), file);
   step(`${name}: ${(file.length / 1e6).toFixed(1)} MB, check says ${report.result}: ${report.findings.map((f) => `${f.level} ${f.about}`).join(", ")}`);
   assert.notEqual(report.result, "fail", JSON.stringify(report.findings));
+  const kept = (await call("/api/exports/files")).files.find((f) => f.bytes === file.length);
+  assert.equal(kept?.report?.result, report.result, "the finished video is not among the earlier exports with its check");
   return file;
 }
 async function picture(name, seconds) {

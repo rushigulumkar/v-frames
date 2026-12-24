@@ -4,7 +4,7 @@ A video editor you talk to. You say what you want; the AI studies the footage, w
 
 It runs on your own computer. The backend is Rust, and the editor is a web app that opens in any browser.
 
-> **Status: early.** The server compiles on Linux and Windows. On Linux, an automatic test takes a video all the way: chat, plan, approval, edits, export and file check, with stand-ins for the AI tools and services. Real footage and real AI chats are **not tested yet**. The graphics card was only tested on one NVIDIA card, in Linux inside Windows.
+> **Status: early, and not finished.** Every change is built, started and played in Chromium, Firefox and WebKit on Linux, macOS and Windows. A test on Linux takes a video all the way: chat, plan, approval, edits, export and file check, with stand-ins for the AI tools. Claude Code and Antigravity have been used for real. **Not tested yet:** Codex and the services with a key, real filmed footage, and exports on any graphics card but one NVIDIA card in Linux inside Windows.
 
 The rules behind it are in [VISION.md](VISION.md).
 
@@ -22,7 +22,7 @@ The rules behind it are in [VISION.md](VISION.md).
 - **Pioneer, the keeper of taste:** v-frames notes what you say, take back, approve and export. [Pioneer](skills/pioneer/SKILL.md) turns that into lessons about what you like, what you don't, and how you think about a video, and God follows them in every project, with every AI. It also counts the settings your videos mostly have. Each lesson shows in the chat, and under **Your taste** you can confirm, add or remove it. It is all in `data/taste.json` on your computer, and the AI you use reads it.
 - **Editor:** one click from the chat, for changing anything by hand. Drag the borders between the sections to change their size; double-click a border for the normal size.
 
-[docs/VFRAMES-CHECK.md](docs/VFRAMES-CHECK.md) lists what is there and what is missing, factor by factor.
+[docs/VFRAMES-CHECK.md](docs/VFRAMES-CHECK.md) lists what is there and what is missing, factor by factor. [docs/PIPELINE.md](docs/PIPELINE.md) explains how a video is made, stage by stage, with every address, what goes in and what comes out.
 
 ## Start it
 
@@ -77,7 +77,7 @@ Your videos, projects and exports stay in `data/`, which Git ignores.
 | `skills/` | One skill for each factor: when, how, starting values, checks and limits |
 | `scripts/` | `npm run dev`, and the check of the skills |
 | `tests/` | Edits and exports real videos through the chat, with stand-ins for the AI tools and services. `start.mjs` does what a new user does, in three browsers |
-| `docs/` | The factor list and the checks against it |
+| `docs/` | The pipeline stage by stage, the factor list and the checks against it |
 | `research/`, `reference/` | Papers and other people's code, kept on the author's computer and left out of Git |
 
 The rules the server keeps:

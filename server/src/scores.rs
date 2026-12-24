@@ -20,7 +20,7 @@ pub struct Score {
 }
 
 pub fn scores(data: &Path) -> Vec<Score> {
-    std::fs::read(data.join("scores.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    crate::files::read(&data.join("scores.json")).unwrap_or_default()
 }
 
 /// Score a finished video. Scoring the same project again replaces its score.
@@ -31,7 +31,7 @@ pub fn score(data: &Path, new: Score) -> Result<Value> {
     let mut all = scores(data);
     all.retain(|s| s.project != new.project);
     all.push(new);
-    std::fs::write(data.join("scores.json"), serde_json::to_vec_pretty(&all).map_err(AppError::internal)?)?;
+    crate::files::save(&data.join("scores.json"), &all)?;
     Ok(summary(&all))
 }
 

@@ -39,7 +39,7 @@ pub struct Services {
 impl Services {
     pub fn open(data: &Path) -> Self {
         let file = data.join("ai-services.json");
-        let saved = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let saved = crate::files::read(&file).unwrap_or_default();
         Self { file, saved: Mutex::new(saved) }
     }
 

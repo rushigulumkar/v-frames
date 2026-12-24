@@ -73,6 +73,20 @@ fn kept_pictures(memory: u64) -> usize {
     (memory / 24).clamp(128 << 20, 768 << 20) as usize
 }
 
+/// How many threads an export may use, so that a big picture fits the memory that is free now. Each
+/// thread draws a frame of its own and needs about 32 bytes for every pixel of it. 0 is all of them.
+pub fn threads(width: u32, height: u32) -> u32 {
+    // only Linux tells the engine what is free; Windows and Mac move memory to the disk when it's short
+    filmcraft_platform::memory::available_physical_memory().map_or(0, |free| threads_for(width, height, free))
+}
+
+fn threads_for(width: u32, height: u32, free: u64) -> u32 {
+    let frame = u64::from(width) * u64::from(height) * 32;
+    // sound, decoded video and the rest of the computer need some too
+    let left = free.saturating_sub(1536 << 20);
+    u32::try_from(left / frame.max(1)).unwrap_or(u32::MAX).max(2)
+}
+
 /// The graphics card in this computer and what it can do here. Asked once.
 pub async fn gpu() -> &'static Gpu {
     static FOUND: OnceCell<Gpu> = OnceCell::const_new();
@@ -169,6 +183,13 @@ mod tests {
 
     use super::*;
     use crate::{design, recipes};
+
+    #[test]
+    fn big_pictures_use_fewer_threads_when_memory_is_short() {
+        assert!(threads_for(1080, 1920, 4 << 30) > 16);
+        assert_eq!(threads_for(2160, 3840, 4 << 30), 10);
+        assert_eq!(threads_for(2160, 3840, 1 << 30), 2);
+    }
 
     #[test]
     fn a_card_is_used_when_there_is_one_and_the_cpu_is_the_fallback() {

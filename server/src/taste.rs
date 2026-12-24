@@ -177,11 +177,8 @@ impl Memory {
         self.taste.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Written to a second file first, so a crash can't leave half a file.
     fn save(&self, taste: &Taste) -> Result<()> {
-        let draft = self.file.with_extension("json.new");
-        std::fs::write(&draft, serde_json::to_vec_pretty(taste).map_err(AppError::internal)?)?;
-        Ok(std::fs::rename(&draft, &self.file)?)
+        crate::files::save(&self.file, taste)
     }
 
     fn keep(&self, taste: &Taste) {

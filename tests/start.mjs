@@ -60,11 +60,11 @@ async function tryIn(engine, address) {
     // a file goes straight from the browser to the server
     await page.getByLabel("Add images").setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
     await page.waitForFunction(async () => JSON.stringify(await (await fetch("/api/state")).json()).includes("dot"), undefined, { timeout: 30_000 });
-    // the sound card's clock moves the playhead, and test computers often have no sound card
     const position = page.getByRole("slider", { name: "Position" });
     await page.getByRole("button", { name: "Play", exact: true }).click();
-    const plays = await page.waitForFunction((slider) => Number(slider.value) > 0, await position.elementHandle(), { timeout: 15_000 }).then(() => true, () => false);
-    step(`${name}: ${plays ? "plays" : "did not play, maybe for want of a sound card"}`);
+    // also without a sound card, which these computers often don't have
+    await page.waitForFunction((slider) => Number(slider.value) > 0, await position.elementHandle(), { timeout: 15_000 });
+    step(`${name}: plays`);
     await page.screenshot({ path: join(results, `${name}-editor.png`) });
 
     await page.getByRole("button", { name: "Export", exact: true }).first().click();
