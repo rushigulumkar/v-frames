@@ -42,7 +42,7 @@ async function tryIn(engine, address) {
     await page.goto(address);
     await page.getByRole("heading", { name: "What video do you want to make?" }).or(page.getByRole("button", { name: "New video" })).first().waitFor({ timeout: 120_000 });
     // the same request the web app sends, then everything else by hand
-    const project = `Test ${name}`;
+    const project = `Test ${name} ${new URL(address).hostname.replaceAll(".", " ")}`;
     const made = await page.evaluate(async (project) => {
       const post = (path, body) => fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(async (r) => (r.ok ? r.json() : Promise.reject(new Error(await r.text()))));
       await post("/api/projects", { name: project, width: 1080, height: 1920, fps: 30 });
@@ -51,14 +51,14 @@ async function tryIn(engine, address) {
     assert.ok(made);
     await page.reload();
     await page.getByRole("heading", { name: project }).waitFor();
-    // a file goes straight from the browser to the server
-    await page.locator('input[type="file"]').first().setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
-    await page.waitForFunction(async () => JSON.stringify(await (await fetch("/api/state")).json()).includes("dot"), undefined, { timeout: 30_000 });
     await page.screenshot({ path: join(results, `${name}-chat.png`) });
 
     await page.getByRole("group", { name: "Screen" }).getByRole("button", { name: "Editor" }).click();
     await page.locator(".studio").waitFor();
     await page.waitForFunction(() => [...document.images].some((i) => i.src.includes("/api/frame") && i.naturalWidth > 0), undefined, { timeout: 30_000 });
+    // a file goes straight from the browser to the server
+    await page.getByLabel("Add images").setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
+    await page.waitForFunction(async () => JSON.stringify(await (await fetch("/api/state")).json()).includes("dot"), undefined, { timeout: 30_000 });
     // the sound card's clock moves the playhead, and test computers often have no sound card
     const position = page.getByRole("slider", { name: "Position" });
     await page.getByRole("button", { name: "Play", exact: true }).click();
