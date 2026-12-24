@@ -1,9 +1,10 @@
 "use client";
 
-import { Fragment, useEffect, useRef, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { post } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
 import type { ChatMessage, EditReport, Tool } from "@/lib/types";
+import { GROUPS, TasteDialog } from "./TasteDialog";
 import { Action } from "./ui";
 
 const TOOL_WORDS: Record<string, string> = {
@@ -23,6 +24,7 @@ const TOOL_WORDS: Record<string, string> = {
   check_edit: "Checked the whole edit",
   propose_plan: "Wrote a plan",
   remember: "Saved a note",
+  learn_taste: "Thought about your taste",
   learn_style: "Learned a style rule",
   undo_my_last_edit: "Took back its last edit",
   find_skills: "Looked for the right skills",
@@ -67,6 +69,7 @@ export function Conversation({ onEdit, before }: { onEdit: (edit: EditReport) =>
   const box = useRef<HTMLDivElement>(null);
   /** Follow the newest message, unless the person scrolled up to read. */
   const follow = useRef(true);
+  const [taste, setTaste] = useState(false);
   const plan = notes?.plan;
   useEffect(() => {
     if (follow.current && box.current) box.current.scrollTop = box.current.scrollHeight;
@@ -89,6 +92,17 @@ export function Conversation({ onEdit, before }: { onEdit: (edit: EditReport) =>
       {all.map((block, i) => {
         if ("steps" in block) return <Steps key={i} steps={block.steps} live={working && i === all.length - 1} onEdit={onEdit} />;
         const { message: m } = block;
+        if (m.from === "learned")
+          return (
+            <button key={i} type="button" className="quiet learned" title="See your taste" onClick={() => setTaste(true)}>
+              <small>Learned about your taste</small>
+              {m.lessons?.map((l) => (
+                <span key={l.id}>
+                  <b>{GROUPS.find((g) => g.kinds.includes(l.kind))?.name}:</b> {l.text}
+                </span>
+              ))}
+            </button>
+          );
         const changed = m.by !== lastBy(all, i);
         return (
           <div key={i} className={`message ${m.from}`}>
@@ -106,6 +120,7 @@ export function Conversation({ onEdit, before }: { onEdit: (edit: EditReport) =>
       <p className="working" role="status">
         {working && !typing && "Working"}
       </p>
+      {taste && <TasteDialog onClose={() => setTaste(false)} />}
     </div>
   );
 }

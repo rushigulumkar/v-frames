@@ -1,6 +1,7 @@
 //! The editing skills in `skills/`: one for each factor in docs/VIDEO-EDITING-FACTORS.md, the basics,
-//! and `god`, the operator that chooses from all of them. They are packed into the server. Every AI
-//! gets `god` and `basics` from the start, and reads the others when `god` calls for them.
+//! `god`, the operator that chooses from all of them, and `pioneer`, which learns the person's taste.
+//! They are packed into the server. Every AI gets `god`, `pioneer` and `basics` from the start, and
+//! reads the others when `god` calls for them.
 
 use serde_json::{Value, json};
 
@@ -53,9 +54,10 @@ pub fn find(job: &str) -> Value {
     json!({"skills": skills, "note": "Read the ones that fit with read_skill."})
 }
 
-/// What every AI knows from the first message: who does what, which skill is for what, and how to edit.
+/// What every AI knows from the first message: who does what, which skill is for what, what this
+/// person likes, and how to edit.
 pub fn operator() -> String {
-    ["god", "basics"].iter().filter_map(|name| named(name)?.text.splitn(3, "---").nth(2)).map(str::trim).collect::<Vec<_>>().join("\n\n")
+    ["god", "pioneer", "basics"].iter().filter_map(|name| named(name)?.text.splitn(3, "---").nth(2)).map(str::trim).collect::<Vec<_>>().join("\n\n")
 }
 
 fn named(name: &str) -> Option<Skill> {
@@ -82,7 +84,7 @@ mod tests {
     use crate::{mcp, policy};
 
     /// Words the skills use for values and results that no list in the engine names.
-    const ALSO: &[&str] = &["basics", "x", "y", "blend", "ducking.fadeS", "start", "target"];
+    const ALSO: &[&str] = &["basics", "god", "pioneer", "taste", "lessons", "mostUsed", "notStudied", "removedByPerson", "sure", "x", "y", "blend", "ducking.fadeS", "start", "target"];
 
     fn words(text: &str) -> impl Iterator<Item = String> + '_ {
         text.split(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '.').map(|w| w.trim_matches('.').to_string())
@@ -101,7 +103,7 @@ mod tests {
                 assert!(text(&format!("{letter}{n:02}")).is_ok(), "{letter}{n:02}");
             }
         }
-        assert_eq!(all().count(), 123);
+        assert_eq!(all().count(), 124);
         assert!(text("basics").unwrap().contains("propose_plan"));
         assert!(text("nonsense").is_err());
         assert!(text("f3").is_err());
@@ -113,11 +115,11 @@ mod tests {
         let map = god.split_once("## The map").and_then(|(_, rest)| rest.split_once("## What people say")).unwrap().0;
         for skill in all().filter(|s| s.name != "god") {
             let known = skill.name.split('-').next().unwrap().to_uppercase();
-            let known = if skill.name == "basics" { "`basics`".into() } else { known };
+            let known = if ["basics", "pioneer"].contains(&skill.name) { format!("`{}`", skill.name) } else { known };
             assert!(map.contains(&known), "the map in god says nothing about {}", skill.name);
         }
         let start = operator();
-        assert!(start.starts_with("# God, the operator") && start.contains("# Working basics"));
+        assert!(start.starts_with("# God, the operator") && start.contains("# Pioneer") && start.contains("# Working basics"));
         assert!(!start.contains("description:"));
     }
 

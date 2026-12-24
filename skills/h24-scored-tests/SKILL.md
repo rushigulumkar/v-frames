@@ -11,7 +11,7 @@ description: "Prove with real jobs and human scores whether a change makes the v
 
 ## When to use it
 
-- After changing skills, recipes, style rules or the AI tool.
+- After changing skills, recipes, lessons about taste or the AI tool.
 - To compare Claude Code, Codex and Antigravity fairly.
 - Not to judge one single video. The person's opinion is enough there.
 

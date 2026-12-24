@@ -26,7 +26,7 @@ Read the existing `interp` of the points. Then decide what the thing is: arrivin
 4. Travelling across the screen: soft at both ends, `easeOut` then `easeIn` with equal influence.
 5. Snap changes, such as switching a label or a stop-motion look: `hold`.
 6. Change an existing point with `effects.setInterpolation`.
-7. Keep one family of curves through the video. Save it with `learn_style` when the person likes it.
+7. Keep one family of curves through the video. Save it with `learn_taste` when the person likes it.
 
 ## Starting values
 

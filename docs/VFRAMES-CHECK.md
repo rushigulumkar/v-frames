@@ -55,7 +55,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | Brief, plan and approval, file sources | `/api/notes` | Chat, Assistant, Materials |
 | Chat with an AI service or an AI tool | `/api/chat` | Chat, Assistant |
 | Which AIs are ready, and keys, models and addresses for the services | `/api/agents`, `/api/agents/{service}`, `/api/agents/{service}/models` | AI settings |
-| Your style for every video | `/api/style` | Assistant: Brief |
+| What v-frames learned about your taste | `/api/taste` | Chat: Your taste |
 | Check of the whole edit | `GET /api/review` | Export |
 | Your score for a finished video | `/api/scores` | Export |
 | Colour graphs | `GET /api/scopes` | Player |
@@ -278,7 +278,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
 | H18 | Approval gates | **Yes** | Edits wait for the plan's approval; only a person can export | A new project has no plan, so small edits can start without one | 1 |
-| H19 | Style memory | **Yes** | Assistant tab: Your style, for every video; AI tool `learn_style` | One style for all videos, not one for each brand | 2 |
+| H19 | Style memory | **Yes** | Chat: Your taste, for every video; AI tool `learn_taste`; the skill `pioneer`. Notes what the person says, takes back, approves and exports, and measures the settings of each video | One taste for all videos, not one for each brand. It can't measure pace or feeling | 2 |
 | H20 | Review screen | Partial | Player, timeline, words, chat and plan approval | No comments or version compare | 1 |
 | H21 | Long jobs | Partial | Jobs with progress and cancel; a failed GPU export restarts on the CPU; recovery copies | A stopped export starts from the beginning | 1 |
 | H22 | Same input, same output | Partial | The CPU is the default | GPU files can differ slightly. Not measured | 1 |

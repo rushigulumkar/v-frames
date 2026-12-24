@@ -144,11 +144,13 @@ export interface CheckReport {
 }
 
 export interface ChatMessage {
-  from: "you" | "assistant" | "tool" | "note" | "problem" | "edit";
+  from: "you" | "assistant" | "tool" | "note" | "problem" | "edit" | "learned";
   text?: string | null;
   tool?: string;
   by?: Tool;
   edit?: EditReport;
+  /** What the AI learned about the person's taste. */
+  lessons?: Pick<Lesson, "id" | "kind" | "text">[];
 }
 
 export interface Used {
@@ -207,6 +209,24 @@ export interface Agents {
   address: string;
   tools: AgentTool[];
   services: Service[];
+}
+
+export interface Lesson {
+  id: number;
+  kind: "rule" | "setting" | "like" | "dislike" | "thinking";
+  topic: string;
+  text: string;
+  videos: "every" | "vertical" | "wide";
+  /** Otherwise it is a guess that the person may correct. */
+  sure: boolean;
+  proof: { said: string; project: string; real: boolean }[];
+}
+
+export interface Taste {
+  lessons: Lesson[];
+  mostUsed: { setting: string; value: string; videos: number; of: number }[];
+  /** How many things the person said or did that nothing was learned from yet. */
+  waiting: number;
 }
 
 export interface Scores {

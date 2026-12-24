@@ -27,7 +27,7 @@ Before the edit, write down what should improve: "The face is easier to see". Wi
 4. Sound: `listen` at the same place, and compare with the numbers you noted before the edit.
 5. Better: keep it and say why in one sentence. Equal: take it back, simpler is better. Worse: `undo_my_last_edit`.
 6. Matters of taste: show the person both, name the difference, recommend one.
-7. Save a clear preference with `learn_style`.
+7. Save a clear preference with `learn_taste`.
 
 ## Starting values
 

@@ -16,7 +16,7 @@ The video has the right shape for its platform, is as sharp as the source allows
 
 ## Look first
 
-1. Read the brief and saved style rules. The person's own delivery size always beats the general values below.
+1. Read the brief and the person's taste. The person's own delivery size always beats the general values below.
 2. `study_material` each source: size and frames per second.
 3. Which source carries the video? It decides the frame rate.
 

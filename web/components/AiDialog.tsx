@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { get, post } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
 import type { Agents, App, Service, ServiceId, Tool } from "@/lib/types";
@@ -83,10 +83,6 @@ export function AiDialog({ onClose }: { onClose: () => void }) {
           <Action onPress={lookForAgents}>Check again</Action>
         </div>
       </section>
-      <section className="stack">
-        <h3>Your style</h3>
-        <Style />
-      </section>
       <section>
         <details>
           <summary>Use another AI tool</summary>
@@ -97,31 +93,6 @@ export function AiDialog({ onClose }: { onClose: () => void }) {
         </details>
       </section>
     </Dialog>
-  );
-}
-
-/** Rules for every video. The assistant reads them first and adds to them when it is corrected. */
-function Style() {
-  const { fail, tell } = useEditor();
-  const [saved, setSaved] = useState<string | null>(null);
-  useEffect(() => {
-    get<{ text: string }>("/api/style").then((r) => setSaved(r.text), fail);
-  }, [fail]);
-  if (saved === null) return null;
-  const save = async (text: string) => {
-    if (text === saved) return;
-    try {
-      setSaved((await post<{ text: string }>("/api/style", { text })).text);
-      tell("Style saved for every video");
-    } catch (e) {
-      fail(e);
-    }
-  };
-  return (
-    <label className="field">
-      <span>The AI follows this in every video</span>
-      <textarea key={saved} rows={3} defaultValue={saved} placeholder={"- Yellow captions\n- No fast zooms"} onBlur={(e) => void save(e.target.value)} />
-    </label>
   );
 }
 

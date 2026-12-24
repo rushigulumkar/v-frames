@@ -21,12 +21,12 @@ use crate::notes::{Approval, Brief, Finding, Plan, Source};
 use crate::policy;
 use crate::recipes::{self, Recipe};
 use crate::skills;
-use crate::style;
+use crate::taste::{self, Learned};
 use crate::voice;
 
 pub const TOOLS: &[&str] = &[
     "get_project", "get_transcript", "find_commands", "edit", "recipe", "add_captions", "look", "measure_colour", "listen", "find_beats",
-    "find_shots", "study_material", "compare", "check_edit", "propose_plan", "remember", "learn_style", "undo_my_last_edit",
+    "find_shots", "study_material", "compare", "check_edit", "propose_plan", "remember", "learn_taste", "undo_my_last_edit",
     "find_skills", "read_skill", "save_brief", "speech_to_text", "make_voiceover",
 ];
 
@@ -34,9 +34,9 @@ pub const TOOLS: &[&str] = &[
 const LISTENING: Duration = Duration::from_secs(12 * 60);
 
 pub const GUIDE: &str = "You are God, the operator of v-frames. The person decides what they want; you run the whole job in a real video project with these tools, and answer for the quality. \
-Two skills tell you how: `god` and `basics`. If they are not written out below, read both with read_skill before anything else. \
+Three skills tell you how: `god`, `pioneer` and `basics`. If they are not written out below, read all three with read_skill before anything else. \
 The person never names skills: work out from their words and the footage which ones are needed, and read those with read_skill, several at once. \
-Call get_project first. Every edit needs the version from your latest reading. An edit answers with the new version, \
+Call get_project first: its `taste` holds what this person likes, dislikes and mostly uses. Follow it, and save what you learn about them with learn_taste. Every edit needs the version from your latest reading. An edit answers with the new version, \
 which the next edit needs. So send one editing call, wait for its answer, then send the next: \
 of several sent together only the first works. Changes that belong together go in one edit list. \
 For a new video, call propose_plan and stop: edits are refused until the person approves the plan with the button under it. \
@@ -92,7 +92,7 @@ impl Tools {
                 project["plan"] = json!(notes.plan);
                 project["findings"] = json!(notes.findings);
                 project["studied"] = json!(notes.studied.keys().collect::<Vec<_>>());
-                project["styleRules"] = json!(style::style(&engine.folders.data));
+                project["taste"] = engine.taste.for_video(project["height"].as_u64() > project["width"].as_u64());
                 project["finishedFileChecks"] = engine.reports();
                 text(&project)
             }
@@ -180,9 +180,12 @@ impl Tools {
                 let wanted: Voiceover = read(args)?;
                 text(&voice_over(engine, &wanted.text, &wanted.voice).await?)
             }
-            "learn_style" => {
-                style::learn(&engine.folders.data, &read::<Rule>(args)?.rule)?;
-                text(&json!("Saved for every video from now on"))
+            "learn_taste" => {
+                let learned = engine.taste.learn(&engine.project_name().await?, read::<Lessons>(args)?.lessons)?;
+                if learned["lessons"].as_array().is_some_and(|l| !l.is_empty()) {
+                    engine.announce(json!({"type": "learned", "lessons": learned["lessons"]}));
+                }
+                text(&learned)
             }
             "propose_plan" => {
                 let mut plan: Plan = read(args)?;
@@ -345,8 +348,8 @@ struct Item {
 }
 
 #[derive(Deserialize)]
-struct Rule {
-    rule: String,
+struct Lessons {
+    lessons: Vec<Learned>,
 }
 
 fn jpeg(picture: &[u8]) -> Value {
@@ -490,7 +493,15 @@ pub fn list() -> Vec<Value> {
             &["summary", "shots"], true),
         tool("remember", "Save something you learned about the footage, so you don't have to look again.",
             json!({"text": {"type": "string"}, "item": {"type": "integer"}, "second": {"type": "number"}}), &["text"], true),
-        tool("learn_style", "Save one lasting rule about how this person likes their videos. Use it when they correct you in a way that will matter next time.", json!({"rule": {"type": "string"}}), &["rule"], true),
+        tool("learn_taste", "Save what this person's words and actions show about their taste, for every video from now on. Use it before you finish, whenever get_project shows something in taste.notStudied. An empty list means it showed no taste. The skill pioneer tells what makes a good lesson.",
+            json!({"lessons": {"type": "array", "maxItems": 12, "items": {"type": "object", "properties": {
+                "id": {"type": "integer", "description": "An existing lesson that this repeats, sharpens or turns around. Leave it out for a new one"},
+                "kind": {"type": "string", "enum": ["rule", "setting", "like", "dislike", "thinking"], "description": "rule: they said always or never. setting: a value they chose as their normal one. thinking: how they judge a video"},
+                "topic": {"type": "string", "enum": taste::TOPICS},
+                "text": {"type": "string", "description": "What to do, in one sentence that can be checked in any video. For a dislike, first what they don't like, then what to do instead: Loud, sudden sound effects. Sounds are soft and fit the picture."},
+                "videos": {"type": "string", "enum": ["every", "vertical", "wide"]},
+                "said": {"type": "array", "items": {"type": "string"}, "description": "The person's own words that prove it, copied exactly from their messages or from notStudied. One quote for each time they said it: said twice makes it sure"},
+                "turned": {"type": "boolean", "description": "They changed their mind about this lesson"}}, "required": ["said"]}}}), &["lessons"], true),
         tool("undo_my_last_edit", "Take back your own last edit, if nothing changed since.", json!({}), &[], true),
         tool("find_skills", "Find the written skills for a job: how a careful editor does it, with steps, starting values, checks and limits. Use plain words such as: captions, jump cuts, music under speech, skin colour.",
             json!({"job": {"type": "string"}}), &["job"], false),

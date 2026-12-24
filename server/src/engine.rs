@@ -22,6 +22,7 @@ use crate::materials::{self, Kind};
 use crate::notes::Notes;
 use crate::policy;
 use crate::review;
+use crate::taste::{self, Memory};
 
 /// Ticks in one second (FilmCraft's exact media time).
 pub const TICKS_PER_SECOND: f64 = 254_016_000_000.0;
@@ -96,6 +97,7 @@ struct Running {
     request: ExportRequest,
     path: PathBuf,
     expected: check::Expected,
+    project: String,
 }
 
 pub struct Folders {
@@ -112,6 +114,8 @@ pub struct Folders {
 pub struct Engine {
     session: Mutex<Session>,
     pub folders: Folders,
+    /// What the person likes, for every project.
+    pub taste: Memory,
     events: broadcast::Sender<Value>,
     renders: Semaphore,
     waveforms: Mutex<HashMap<(u64, u64), Arc<Vec<u8>>>>,
@@ -139,6 +143,7 @@ impl Engine {
         }
         Ok(Arc::new(Self {
             session: Mutex::new(session),
+            taste: Memory::open(data),
             folders,
             events: broadcast::channel(256).0,
             renders: Semaphore::new(2),
@@ -242,6 +247,23 @@ impl Engine {
             .await?;
         self.announce(json!({"type": "notes", "notes": notes}));
         Ok(notes)
+    }
+
+    /// The open project's name.
+    pub async fn project_name(self: &Arc<Self>) -> Result<String> {
+        self.with(|s| Ok(name_of(&project_path(s)?))).await
+    }
+
+    /// Note which settings the open video has now, to know what the person mostly uses.
+    pub async fn measure_video(self: &Arc<Self>) -> Result<()> {
+        let engine = self.clone();
+        self.with(move |s| {
+            let path = project_path(s)?;
+            let settings = taste::measure(s, &Notes::load(&path)?)?;
+            engine.taste.video_has(&name_of(&path), settings);
+            Ok(())
+        })
+        .await
     }
 
     // ---- projects ----
@@ -507,10 +529,11 @@ impl Engine {
             if r.srt {
                 settings["captionSidecar"] = json!("srt");
             }
+            let project = name_of(&project_path(s)?);
             let started = s.execute("file.exportMedia", settings)?;
             let expected = check::Expected { width: r.width, height: r.height, fps: r.fps, seconds: length as f64 / TICKS_PER_SECOND };
             if let Some(job) = started["job"].as_u64() {
-                engine.running.lock().unwrap_or_else(PoisonError::into_inner).insert(job, Running { request: r, path, expected });
+                engine.running.lock().unwrap_or_else(PoisonError::into_inner).insert(job, Running { request: r, path, expected, project });
             }
             Ok(started)
         })
@@ -538,10 +561,15 @@ impl Engine {
                 continue;
             }
             tokio::spawn(async move {
+                let (project, r) = (done.project, done.request);
                 let report = engine
                     .apart(move |_| check::run(&done.path, &done.expected))
                     .await
                     .unwrap_or_else(|e| json!({"result": "fail", "findings": [{"level": "fail", "about": "Check", "text": format!("The finished file could not be checked: {}", e.message)}]}));
+                if report["result"] != "fail" {
+                    engine.taste.exported(&project, format!("{:?}, {} x {}, {} fps", r.format, r.width, r.height, r.fps));
+                    engine.taste.person_did(&project, "exported the finished video");
+                }
                 engine.checked.lock().unwrap_or_else(PoisonError::into_inner).insert(id, report.clone());
                 engine.announce(json!({"type": "checked", "job": id, "report": report}));
             });
@@ -756,6 +784,10 @@ fn check_format(width: u32, height: u32, fps: f64) -> Result<()> {
 
 fn project_path(s: &Session) -> Result<PathBuf> {
     s.path.as_ref().map(PathBuf::from).ok_or_else(|| AppError::bad("Open a project first"))
+}
+
+fn name_of(project: &Path) -> String {
+    project.file_stem().unwrap_or_default().to_string_lossy().to_string()
 }
 
 fn save_if_needed(s: &mut Session) -> Result<()> {

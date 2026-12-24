@@ -1,8 +1,10 @@
 # Skills
 
-One skill for each factor in [VIDEO-EDITING-FACTORS.md](../docs/VIDEO-EDITING-FACTORS.md), one with the shared basics, and one operator that leads them all. Each factor skill says when to use a technique, what to look at first, which steps to take, sensible starting values for long and short videos, what separates good work from poor work, how to check it, and what v-frames can't do yet.
+One skill for each factor in [VIDEO-EDITING-FACTORS.md](../docs/VIDEO-EDITING-FACTORS.md), one with the shared basics, one operator that leads them all, and one that learns the person's taste. Each factor skill says when to use a technique, what to look at first, which steps to take, sensible starting values for long and short videos, what separates good work from poor work, how to check it, and what v-frames can't do yet.
 
-**[God, the operator](god/SKILL.md)** is the one the person talks to. It sorts the request, chooses the skills the job needs, runs the stages and checks the quality. Every AI in the chat starts with it and with the [working basics](basics/SKILL.md), and reads the others when God calls for them.
+**[God, the operator](god/SKILL.md)** is the one the person talks to. It sorts the request, chooses the skills the job needs, runs the stages and checks the quality. Every AI in the chat starts with it, with Pioneer and with the [working basics](basics/SKILL.md), and reads the others when God calls for them.
+
+**[Pioneer, the keeper of taste](pioneer/SKILL.md)** learns from every session what the person likes and dislikes and which settings they mostly use, and gives it to God for the next video. The skill holds the method. What it learned about you is never written here: it stays on your computer, in `data/taste.json`.
 
 The AI tools in the chat find them with `find_skills` and read them with `read_skill`. People can read them here.
 
@@ -134,7 +136,7 @@ This page is written by `node scripts/skills.mjs --write`. Change the skills, no
 | H16 | [Before-and-after review](h16-before-and-after/SKILL.md) | Compare the same moment before and after a change and keep the better version with a reason. Use after changes in picture, layout, colour or timing. |
 | H17 | [Fix loop with limits](h17-fix-loop/SKILL.md) | Check, repair and check again, but stop at a clear limit and report what is left. Use after check_edit, after the finished-file check and for stubborn problems. |
 | H18 | [Approval gates](h18-approvals/SKILL.md) | Get the person's clear yes for the plan and for the final export, and respect a no. Use before the first edit of a new video, before large changes and before delivery. |
-| H19 | [Style memory](h19-style-memory/SKILL.md) | Learn the person's lasting taste and rules, and use them in each new video without being told again. Use when a wish is repeated, when a correction shows a preference, and at the start of each project. |
+| H19 | [Style memory](h19-style-memory/SKILL.md) | Write a lesson about the person's taste so well that it can be checked in any later video. Use with pioneer when a wish is repeated, when a correction shows a preference, or when old lessons are vague or disagree. |
 | H20 | [Reviewing with the person](h20-review-together/SKILL.md) | Show results so the person can judge quickly, and turn their comments into exact edits. Use at each approval stop and whenever feedback arrives. |
 | H21 | [Long jobs](h21-long-jobs/SKILL.md) | Handle exports, speech recognition, tracking and other slow work without losing results or leaving the person in the dark. Use when a step takes longer than about half a minute. |
 | H22 | [Same input, same output](h22-repeatable-results/SKILL.md) | Make sure a video can be exported again later and look the same. Use for series, templates, corrections after delivery and any project that must last. |

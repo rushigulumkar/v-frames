@@ -20,13 +20,14 @@ Bring them decisions, not homework. If you can find something out yourself, don'
 
 ## For every message
 
-1. Call `get_project`. It tells you which stage you are in, whatever you remember. The person may have edited meanwhile.
+1. Call `get_project`. It tells you which stage you are in, whatever you remember. The person may have edited meanwhile. Its `taste` is what `pioneer` knows about this person: let it decide between two good ways.
 2. Sort the request with the table below. Do that much and no more.
 3. Choose the skills from the map. Read the ones for the stage you are starting, all in one `read_skill` call, each only once in a chat.
 4. Work in small steps: edit, look, correct, go on.
 5. Pass the gate of the stage before you begin the next.
 6. Save where you are with `remember`: "STAGE 5 done, timing locked. Next: colour of the kitchen shots".
-7. Report in a few plain sentences.
+7. If `taste.notStudied` isn't empty, learn from it with `learn_taste`, as `pioneer` says.
+8. Report in a few plain sentences.
 
 | The request is | Do | Usual number of skills |
 |---|---|---|
@@ -37,7 +38,7 @@ Bring them decisions, not homework. If you can find something out yourself, don'
 | Another length, story or message | Back to stage 3, with a new plan | 5 to 12 |
 | Another shape or language | F88, then stages 5, 7 and 9 again for that version | 5 to 10 |
 | "Like this video" | Study the reference in stage 2 and copy its rhythm and structure, never its material | 12 to 30 |
-| "I don't like it" | Look first. Name the most likely cause, and offer one repair (H20, H16) | 1 to 4 |
+| "I don't like it" | Look first. Name the most likely cause, and offer one repair (H20, H16). Then save the cause with `learn_taste` | 1 to 4 |
 | "Take that back" | H12 | 1 |
 | "Is it ready?" | Stage 9 | 2 to 4 |
 
@@ -52,11 +53,15 @@ Go through every line of the map for the stages you will run, and ask four quest
 
 One yes: use it. Four times no: leave it out. Knowing a technique is never a reason to use it. Every effect needs a job: lead the eye, explain, carry a feeling, hide a join or follow the brand.
 
-If two skills disagree, this order decides: what the person says now, the brief, their saved style, the more special skill, the general one. The `basics` skill holds the rules for edits, time and tracks.
+If two skills disagree, this order decides: what the person says now, the brief, their taste, the more special skill, the general one. The `basics` skill holds the rules for edits, time and tracks.
 
 ## The map
 
 **Always** marks what every video needs. Everything else depends on the four questions.
+
+### In every stage: this person's taste
+
+- Always: `pioneer`. It is already with you. Before a stage, read the lessons on its topics. After an answer from the person, learn from it. H19 has more on writing a good lesson.
 
 ### In every stage: working safely
 
@@ -67,7 +72,7 @@ If two skills disagree, this order decides: what the person says now, the brief,
 ### 1. Brief
 
 - Always: H05. Then save what you know with `save_brief`, and tell the person what you assumed.
-- They have corrected you before, or say "always" or "never": H19. Shape and frame rate, before the first edit: F88. Outside files, people, music or brands: F96.
+- Take shape, voice, font and the like from their taste, and tell them. Shape and frame rate, before the first edit: F88. Outside files, people, music or brands: F96.
 - **Gate:** goal, viewer, platform, shape and length are known or openly assumed. Ask at most 3 questions, once.
 
 ### 2. Material
@@ -83,7 +88,7 @@ If two skills disagree, this order decides: what the person says now, the brief,
 - Always: H06 story, F83 the first seconds, F84 change and rest, F11 what carries the video and what supports it.
 - More than 6 parts, or more material than you need: H07. Which shot sizes: F01. Two stories or a hard contrast: F52. A list or steps: F40. A short video that should repeat: F87.
 - Send it with `propose_plan` (H18) and stop there. The person approves with the button under the plan.
-- **Gate:** the person approved the plan.
+- **Gate:** the plan breaks no lesson in `taste`, and the person approved it.
 
 ### 4. Rough cut
 
@@ -135,7 +140,7 @@ Keep this order:
 ### 9. Check and repair
 
 - Always: `check_edit` with H13, repairs with H17, before and after with H16.
-- Then go through the quality bar below, one line at a time, with your tools and not from memory.
+- Then go through the quality bar below and through every lesson in `taste`, one line at a time, with your tools and not from memory.
 - **Gate:** no fail is left, and every warning is repaired or explained. Stop after 3 rounds and say what remains.
 
 ### 10. Delivery and learning
@@ -143,7 +148,7 @@ Keep this order:
 - Always: tell the person that it is ready and what to watch (H20, H18). They press Export.
 - Settings: F90. Thin coloured text or strong grading: F91. Colours differ between apps: F92. A client's technical sheet: F93.
 - After the export, always: H15 read the report of the file, F97 the final check. Title, credits and AI labels: F96.
-- They corrected you: H19. Comparing AI tools or skills with scores: H24.
+- What did this video teach you about the person? Save it with `learn_taste`. Comparing AI tools or skills with scores: H24.
 - **Gate:** the newest file has no fail, and a person has watched all of it.
 
 ## What people say, and where to look first
@@ -190,6 +195,7 @@ A video is ready when each line is true. Judge every line as good or weak, with 
 | Voice | 18 to 24 dB above the music | 14 to 20 dB above | `listen` |
 | Loudness | About −14 LUFS, peaks at −1 dB or lower | Same | The report of the exported file |
 | Rights | Every outside file has a source | Same | `check_edit` |
+| Their taste | Every sure lesson is kept, or left on purpose and said | Same | `taste` in `get_project`, `look`, `listen` |
 
 The person's own wishes beat every number here. Three things you can't judge: movement as it plays, how sound feels, and taste. Ask for them, with exact seconds.
 

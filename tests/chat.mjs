@@ -185,9 +185,30 @@ try {
       recipe("lower_third", { title: "Asha Rao", subtitle: "Trail guide", start: 0.5, seconds: 3 }),
       recipe("counter", { from: 0, to: 1250, suffix: " m", start: 1, seconds: 3 }),
       recipe("progress_bar", {}),
-      { tool: "learn_style", args: { rule: "Yellow banners" } },
     ]),
   );
+
+  // Pioneer: what the person says is noted, becomes a lesson, and reaches the next project
+  const taste = async (tool, text = "Look") => JSON.parse((await chat(tool, text, [{ tool: "get_project" }]))[0].text[0]).taste;
+  const noticed = await taste("claude", "The banners are always yellow, please. And I don't like slow moves.");
+  assert.ok(noticed.notStudied.some((h) => h.text.startsWith("The banners are always yellow")), JSON.stringify(noticed));
+  // sent straight to the tools: in this test, a chat message would hold the invented words too
+  const lessons = [
+    { kind: "rule", topic: "graphics", text: "Name banners are yellow", said: ["the banners are always yellow"] },
+    { kind: "dislike", topic: "motion", text: "Moves are quick, never slow", said: ["I don't like slow moves"] },
+    { kind: "rule", topic: "colour", text: "Everything is pink", said: ["words nobody ever said"] },
+  ];
+  const { result: saved } = await call("/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "learn_taste", arguments: { lessons } } });
+  assert.equal(saved.isError, false, JSON.stringify(saved));
+  const learned = JSON.parse(saved.content[0].text);
+  assert.deepEqual(learned.lessons.map((l) => l.sure), [true, false, false], "only an always in the person's own words is sure at once");
+  await until("the lessons in the chat", 5, async () => (await call("/api/chat")).messages.some((m) => m.from === "learned" && m.lessons.length === 3));
+  assert.ok(!(await taste("claude")).notStudied.some((h) => h.text.includes("yellow")), "it is learned from only once");
+  const pink = (await call("/api/taste")).lessons.find((l) => l.text.includes("pink"));
+  await call("/api/taste", { remove: pink.id });
+  const [refused] = await chat("claude", "Again", [{ tool: "learn_taste", args: { lessons: [{ kind: "rule", topic: "colour", text: "everything is pink!", said: [] }] } }]);
+  assert.equal(refused.isError, true, "a removed lesson came back");
+  step("pioneer learned from the person's words, and forgot what they removed");
   const [, compared] = await chat("claude", "Check your work", [{ tool: "check_edit" }, { tool: "compare", args: { second: 2 } }, { tool: "look", args: { seconds: [1, 2] } }, { tool: "listen", args: { start: 0, seconds: 4 } }]);
   assert.equal(compared.pictures, 2);
   await picture("claude-2s", 2);
@@ -215,8 +236,11 @@ try {
   const scopes = await call(`/api/scopes?t=${254016000000}`);
   assert.equal(scopes.histogram.y.length, 256);
   assert.equal(Object.keys(scopes.parade.traces).length, 3);
-  assert.equal((await call("/api/style")).text, "- Yellow banners");
   const short = await exportVideo("short");
+  const mostly = Object.fromEntries((await call("/api/taste")).mostUsed.map((u) => [u.setting, u.value]));
+  assert.equal(mostly.shape, "vertical 1080 x 1920", JSON.stringify(mostly));
+  assert.equal(mostly.music, "with music");
+  assert.match(mostly.export, /^H264, \d+ x \d+/);
 
   // ---- the services that need a key ----
   await call("/api/agents/custom", { address: `${service.address}/v1`, key: "not-a-real-key", model: "pretend-1" });
@@ -237,6 +261,7 @@ try {
     await call("/api/command", { id: "edit.undo", params: {} });
   }
   assert.deepEqual(service.problems, []);
+  assert.ok((await taste("claude")).notStudied.some((h) => h.person === "did" && h.text.startsWith("took back your edit: ")), "an edit the person took back was not noticed");
 
   // ---- delete a material: it leaves the list and every video, and undo brings it back ----
   const spare = await upload("voiceover", "spare.wav", wav(2));
@@ -272,6 +297,8 @@ try {
   // ---- Codex: a second project that uses the first video as footage ----
   await call("/api/projects", { name: "Codex test", width: 1920, height: 1080, fps: 30 });
   assert.equal((await call("/api/chat")).used.project.input, 0, "a new project starts at 0");
+  const remembered = (await taste("codex")).lessons.map((l) => l.text);
+  assert.deepEqual(remembered, ["Name banners are yellow", "Moves are quick, never slow"], "another AI in another project knows the taste");
   const footage = await upload("video", "short.mp4", short);
   const made = works(
     await chat("codex", "Make a landscape video", [

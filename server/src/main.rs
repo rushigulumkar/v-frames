@@ -14,8 +14,9 @@ mod policy;
 mod programs;
 mod recipes;
 mod review;
+mod scores;
 mod skills;
-mod style;
+mod taste;
 mod voice;
 
 use std::convert::Infallible;
@@ -108,7 +109,7 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/notes/brief", post(brief))
         .route("/api/notes/plan", post(plan))
         .route("/api/notes/source", post(source))
-        .route("/api/style", get(my_style).post(set_my_style))
+        .route("/api/taste", get(my_taste).post(change_taste))
         .route("/api/scores", get(scores).post(score))
         // materials
         .route("/api/luts", get(luts).post(add_lut).layer::<_, Infallible>(DefaultBodyLimit::max(64 * 1024 * 1024)))
@@ -221,6 +222,7 @@ struct Decision {
 
 /// Approve the AI tool's plan, or take it away.
 async fn plan(State(app): App, Json(d): Json<Decision>) -> Answer {
+    let summary = app.engine.notes().await?.plan.map(|p| p.summary).unwrap_or_default();
     let changed = app.engine.change_notes(move |n| {
         let plan = n.plan.as_mut().ok_or_else(|| AppError::bad("There is no plan to decide on"))?;
         if d.approved {
@@ -230,7 +232,10 @@ async fn plan(State(app): App, Json(d): Json<Decision>) -> Answer {
         }
         Ok(())
     });
-    Ok(Json(json!(changed.await?)))
+    let changed = changed.await?;
+    let decision = if d.approved { "approved your plan" } else { "turned down your plan" };
+    app.engine.taste.person_did(&app.engine.project_name().await?, &format!("{decision}: {summary}"));
+    Ok(Json(json!(changed)))
 }
 
 #[derive(Deserialize)]
@@ -358,26 +363,26 @@ async fn review_edit(State(app): App) -> Answer {
     Ok(Json(app.engine.review().await?))
 }
 
-async fn my_style(State(app): App) -> Json<Value> {
-    Json(json!({"text": style::style(&app.engine.folders.data)}))
+async fn my_taste(State(app): App) -> Json<Value> {
+    // without an open project there is simply nothing new to measure
+    let _ = app.engine.measure_video().await;
+    Json(app.engine.taste.all())
 }
 
-#[derive(Deserialize)]
-struct Text {
-    text: String,
-}
-
-async fn set_my_style(State(app): App, Json(t): Json<Text>) -> Answer {
-    style::set_style(&app.engine.folders.data, &t.text)?;
-    Ok(Json(json!({"text": t.text.trim()})))
+async fn change_taste(State(app): App, Json(c): Json<taste::Change>) -> Answer {
+    app.engine.taste.change(c)?;
+    Ok(Json(app.engine.taste.all()))
 }
 
 async fn scores(State(app): App) -> Json<Value> {
-    Json(style::summary(&style::scores(&app.engine.folders.data)))
+    Json(scores::summary(&scores::scores(&app.engine.folders.data)))
 }
 
-async fn score(State(app): App, Json(s): Json<style::Score>) -> Answer {
-    Ok(Json(style::score(&app.engine.folders.data, s)?))
+async fn score(State(app): App, Json(s): Json<scores::Score>) -> Answer {
+    let (project, stars, why) = (s.project.clone(), s.stars, s.why.trim().to_string());
+    let summary = scores::score(&app.engine.folders.data, s)?;
+    app.engine.taste.person_did(&project, format!("gave the finished video {stars} of 5 stars. {why}").trim());
+    Ok(Json(summary))
 }
 
 async fn luts(State(app): App) -> Answer {
@@ -415,7 +420,12 @@ async fn commands() -> Json<Value> {
 }
 
 async fn command(State(app): App, Json(c): Json<Edit>) -> Answer {
-    Ok(Json(app.engine.command(c).await?))
+    let undo = if c.id == "edit.undo" { app.engine.state().await?["undo"].as_str().map(String::from) } else { None };
+    let done = app.engine.command(c).await?;
+    if let Some(label) = undo.filter(|label| app.agent.made(label)) {
+        app.engine.taste.person_did(&app.engine.project_name().await?, &format!("took back your edit: {label}"));
+    }
+    Ok(Json(done))
 }
 
 async fn edit(State(app): App, Json(r): Json<EditRequest>) -> Answer {

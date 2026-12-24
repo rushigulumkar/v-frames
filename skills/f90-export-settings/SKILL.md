@@ -16,7 +16,7 @@ The file plays everywhere, looks clean, and gives the platform enough quality to
 
 ## Look first
 
-1. Brief and saved style rules: is there a fixed delivery preset? It beats these values.
+1. Brief and the person's taste: is there a fixed delivery preset? It beats these values.
 2. What kind of picture is it? Grain, water, confetti and fast cuts need more data than a calm speaker.
 3. Where does it go: upload, archive, or another editor?
 

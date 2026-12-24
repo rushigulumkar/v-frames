@@ -28,7 +28,7 @@ The colours the person approved are the colours the viewer sees.
 4. All players differ from the editor in the same way: the project or export is wrong. Check the conversion and the tags.
 5. Only one player differs: that player reads the brightness curve differently. This is known from QuickTime on a Mac. Don't change the grade for it.
 6. Never correct a player's fault inside the grade. It would be wrong everywhere else.
-7. Save the finding with `remember`, or the final choice with `learn_style`.
+7. Save the finding with `remember`, or the final choice with `learn_taste`.
 
 ## Starting values
 

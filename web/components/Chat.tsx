@@ -8,6 +8,7 @@ import { Composer, useFiles } from "./Composer";
 import { Conversation } from "./Conversation";
 import { Divider } from "./Divider";
 import { Materials } from "./Materials";
+import { TasteDialog } from "./TasteDialog";
 import { Tokens } from "./Tokens";
 import { Tabs } from "./ui";
 import { Viewer } from "./Viewer";
@@ -32,6 +33,7 @@ export function Chat({ onView, onExport }: { onView: (view: View) => void; onExp
   /** Only matters on a narrow screen, where the list lies over the chat. */
   const [list, setList] = useState(false);
   const [over, setOver] = useState(false);
+  const [taste, setTaste] = useState(false);
 
   const project = state?.sequence ? state.project.name : null;
   const starting = asked || !project;
@@ -101,8 +103,12 @@ export function Chat({ onView, onExport }: { onView: (view: View) => void; onExp
             </li>
           ))}
         </ul>
+        <button type="button" className="quiet" onClick={() => setTaste(true)}>
+          Your taste
+        </button>
         <Divider name="videos" label="Width of the list of videos" edge="right" rest=".talk" normal={230} keep={360} />
       </nav>
+      {taste && <TasteDialog onClose={() => setTaste(false)} />}
       {list && <button type="button" className="shade" aria-label="Close the list" onClick={() => setList(false)} />}
 
       <main

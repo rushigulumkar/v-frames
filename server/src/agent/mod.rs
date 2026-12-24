@@ -317,8 +317,7 @@ impl Agent {
 
     /// Switch to the open project's chat.
     async fn follow_project(&self) -> Result<String> {
-        let path = self.engine.with(|s| Ok(s.path.clone())).await?.ok_or_else(|| AppError::bad("Open a project first"))?;
-        let project = PathBuf::from(path).file_stem().unwrap_or_default().to_string_lossy().to_string();
+        let project = self.engine.project_name().await?;
         let mut chat = self.chat();
         if chat.project != project && chat.stop.is_none() {
             let saved = self.file(&project).and_then(|f| std::fs::read(f).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
@@ -347,6 +346,11 @@ impl Agent {
         *self.memory.lock().await = Memory::default();
         self.save(&project);
         self.history().await
+    }
+
+    /// Whether an AI made the edit with this label in the open project.
+    pub fn made(&self, label: &str) -> bool {
+        self.chat().saved.messages.iter().any(|m| m["from"] == "edit" && m["edit"]["label"] == label)
     }
 
     pub fn stop(&self) {
@@ -382,6 +386,7 @@ impl Agent {
             chat.saved.last = Used::default();
             (chat.saved.sessions.get(&tool).cloned(), earlier(&chat.saved.messages))
         };
+        self.engine.taste.person_said(&project, &text);
         self.add(&project, json!({"from": "you", "text": text}));
         self.show_used();
         let text = match (&with, &session) {
@@ -403,6 +408,7 @@ impl Agent {
             if let Err(e) = ended {
                 agent.add(&job.project, json!({"from": "problem", "text": tool.explain(&e.message)}));
             }
+            let _ = agent.engine.measure_video().await;
             agent.chat().stop = None;
             agent.answered.fetch_add(1, Ordering::Relaxed);
             agent.engine.announce(json!({"type": "chat", "working": false}));
@@ -529,7 +535,7 @@ impl Agent {
     }
 }
 
-/// Every edit an AI makes becomes a line in the chat, also when the AI is connected from outside.
+/// Every edit an AI makes, and every lesson it learned about the person, becomes a line in the chat, also when the AI is connected from outside.
 async fn keep_edits(mut events: broadcast::Receiver<Value>, agent: Weak<Agent>) {
     loop {
         let event = match events.recv().await {
@@ -538,10 +544,13 @@ async fn keep_edits(mut events: broadcast::Receiver<Value>, agent: Weak<Agent>) 
             Err(RecvError::Closed) => return,
         };
         let Some(agent) = agent.upgrade() else { return };
-        if event["type"] == "edited"
-            && let Ok(project) = agent.follow_project().await
-        {
-            agent.add(&project, json!({"from": "edit", "edit": event["edit"]}));
+        let line = match event["type"].as_str() {
+            Some("edited") => json!({"from": "edit", "edit": event["edit"]}),
+            Some("learned") => json!({"from": "learned", "lessons": event["lessons"]}),
+            _ => continue,
+        };
+        if let Ok(project) = agent.follow_project().await {
+            agent.add(&project, line);
         }
     }
 }
