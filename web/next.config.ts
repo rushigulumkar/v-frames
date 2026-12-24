@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   turbopack: { root: import.meta.dirname },
   cacheComponents: true,
   partialPrefetching: true,
+  // Thumbnails already have the right size, so Next.js needs no picture library.
+  images: { unoptimized: true },
   // Live events must arrive one by one, not in compressed blocks.
   compress: false,
   // Making a voiceover or studying a long video can take minutes.

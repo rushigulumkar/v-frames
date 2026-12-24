@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState, type DragEvent } from "react";
+import { useState, type DragEvent, type FormEvent } from "react";
 import { get, post, upload } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
 import { TICKS, type Kind, type Material } from "@/lib/types";
@@ -36,7 +36,10 @@ export function Materials() {
     if (path && (await editor.act(`/api/materials/${kind}/from-path`, { path }))) tell("Added");
   };
 
-  return KINDS.map(({ kind, name, one, accept }) => {
+  return (
+    <>
+      {items.size > 0 && <FindFootage onOpen={setOpen} />}
+      {KINDS.map(({ kind, name, one, accept }) => {
     const mine = [...items.values()].filter((m) => m.kind === kind);
     const busy = Object.entries(uploads).filter(([k]) => k.startsWith(`${kind} `));
     const drop = (e: DragEvent) => {
@@ -90,7 +93,65 @@ export function Materials() {
         ))}
       </section>
     );
-  });
+  })}
+    </>
+  );
+}
+
+interface Moment {
+  item: number;
+  kind: Kind;
+  name: string;
+  second: number | null;
+  text: string | null;
+}
+
+/** Looks through the assistant's notes about each shot, the spoken words and the file names. */
+function FindFootage({ onOpen }: { onOpen: (item: number) => void }) {
+  const { fail } = useEditor();
+  const [words, setWords] = useState("");
+  const [found, setFound] = useState<{ moments: Moment[]; notLookedAtYet: string[] } | null>(null);
+  const look = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      setFound(await get(`/api/footage?name=${encodeURIComponent(words)}`));
+    } catch (e) {
+      fail(e);
+    }
+  };
+  return (
+    <form className="find-footage" role="search" onSubmit={(e) => void look(e)}>
+      <div className="row">
+        <input
+          type="search"
+          aria-label="Search your footage"
+          placeholder="Search your footage"
+          value={words}
+          onChange={(e) => {
+            setWords(e.target.value);
+            if (!e.target.value) setFound(null);
+          }}
+        />
+        <button disabled={!words.trim()}>Search</button>
+      </div>
+      {found && !found.moments.length && <p>Nothing found.</p>}
+      {found?.moments.map((m, i) => (
+        <button key={i} type="button" className="material-row" onClick={() => onOpen(m.item)}>
+          {m.kind === "video" || m.kind === "image" || m.kind === "reference" ? (
+            <Image src={`/api/items/${m.item}/thumb?t=${Math.round((m.second ?? 0) * TICKS)}`} alt="" width={44} height={32} />
+          ) : (
+            <i className="swatch wide" data-kind={m.kind} />
+          )}
+          <span>
+            {m.text ?? m.name}
+            {m.text && <small>{m.name}</small>}
+          </span>
+          {m.second !== null && <small>{m.second.toFixed(1)} s</small>}
+        </button>
+      ))}
+      {found && found.notLookedAtYet.length > 0 && <p className="hint">The assistant has not looked at {found.notLookedAtYet.length === 1 ? "one file" : `${found.notLookedAtYet.length} files`} yet. Ask it to look at your footage to find more.</p>}
+    </form>
+  );
 }
 
 function Item({ material: m, open, onToggle }: { material: Material; open: boolean; onToggle: () => void }) {
@@ -126,7 +187,7 @@ function Item({ material: m, open, onToggle }: { material: Material; open: boole
         draggable={m.kind !== "reference"}
         onDragStart={(e) => e.dataTransfer.setData("application/x-vframes-item", String(m.item))}
       >
-        {picture ? <Image unoptimized src={`/api/items/${m.item}/thumb?t=${Math.min(TICKS, Math.floor(m.duration / 2))}`} alt="" width={44} height={32} /> : <i className="swatch wide" data-kind={m.kind} />}
+        {picture ? <Image src={`/api/items/${m.item}/thumb?t=${Math.min(TICKS, Math.floor(m.duration / 2))}`} alt="" width={44} height={32} /> : <i className="swatch wide" data-kind={m.kind} />}
         <span>{m.name}</span>
         {m.kind !== "image" && <small>{length(m.duration)}</small>}
       </button>

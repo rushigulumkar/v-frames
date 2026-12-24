@@ -24,7 +24,7 @@ No effort is spent on something that is cut out later, and all cameras run in st
 1. Assembly: all good parts in story order. Length doesn't matter yet.
 2. Rough cut: structure and length are right. Show it before polishing.
 3. Fine cut: exact cuts, J- and L-cuts, supporting shots.
-4. Picture lock: the person says in the chat that timing is final. Set a marker "Picture locked" with the date.
+4. Picture lock: the person says in the chat that timing is final. Set a marker "Picture locked" with the date, and ask the person to keep a version: **Manage videos**, then "Keep how it is now".
 5. Only then: colour, graphics, sound mix, captions check, export.
 6. A later timing change means: tell the person which steps must be repeated (captions, ducking, progress bar, fades).
 7. Sync: place the cameras on V1, V2 and so on, and run `clip.synchronize` with `method` "audio", the `clips` and a `reference`. Use "timecode" only if the devices were linked.
@@ -52,7 +52,7 @@ At each stage, compare the length with the brief. For sync, `look` at the same c
 
 ## Limits today
 
-v-frames doesn't enforce a lock. It is an agreement you must keep. There is no live switching between camera angles, so cameras are cut on their tracks.
+v-frames doesn't enforce a lock. It is an agreement you must keep. The person can keep a named version and go back to it, but you can't. There is no live switching between camera angles, so cameras are cut on their tracks.
 
 ## Done when
 

@@ -7,7 +7,8 @@ Thank you for helping. Fixes, new features, better skills, tests, translations a
 You don't need to ask. The [MIT licence](LICENSE) lets you use, change, share and sell v-frames. Two things to keep:
 
 - the text of `LICENSE`, and
-- the licence files and `NOTICE` in `server/engine`, which belong to the editing engine.
+- the licence files and `NOTICE` in `server/engine`, which belong to the editing engine, and
+- `THIRD-PARTY-NOTICES.txt`, if you give others a finished program.
 
 Please give your own version its own name, so people know who made it.
 
@@ -46,6 +47,7 @@ Please give your own version its own name, so people know who made it.
 | `server/` | In `server/`: `cargo test --locked` and `cargo clippy --locked --all-targets` |
 | Chat, plans, edits or export | On Linux or macOS, in `server/`: `cargo build --locked`, then `node ../tests/chat.mjs target/debug/vframes-server ../results` |
 | `skills/` | `node scripts/skills.mjs` |
+| Libraries, in `Cargo.toml` or `package.json` | `node scripts/licences.mjs --write`, after `npm install`. It refuses a licence that doesn't fit |
 
 A new feature needs a test. A fixed fault needs a test that would have found it, where that is possible.
 

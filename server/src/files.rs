@@ -1,6 +1,7 @@
 //! Small files that must survive a crash: written beside the old one first, and never thrown away
 //! because they can't be read.
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -11,9 +12,15 @@ use crate::error::{AppError, Result};
 /// Replace the file in one step, so a crash leaves the old one or the new one, never half of one.
 pub fn save(path: &Path, value: &impl Serialize) -> Result<()> {
     let bytes = serde_json::to_vec_pretty(value).map_err(AppError::internal)?;
+    replace(path, &bytes)
+}
+
+/// [`save`] for bytes. They have to be on the disk before the old file goes, or a power cut could
+/// leave an empty one.
+pub fn replace(path: &Path, bytes: &[u8]) -> Result<()> {
     let draft = beside(path, "new");
-    std::fs::write(&draft, bytes)?;
-    Ok(std::fs::rename(&draft, path)?)
+    let written = std::fs::File::create(&draft).and_then(|mut file| file.write_all(bytes).and_then(|()| file.sync_all())).and_then(|()| std::fs::rename(&draft, path));
+    Ok(written.inspect_err(|_| drop(std::fs::remove_file(&draft)))?)
 }
 
 /// What the file holds, or nothing when there is none yet. A damaged file is kept under another

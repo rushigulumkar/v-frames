@@ -25,8 +25,8 @@ The video may be published, people are credited, viewers aren't misled, and it c
 3. Music in apps: a business account often may not use the app's popular songs. Tell the person to check their account type.
 4. People: ask whether recognisable persons, and parents of children, agreed. Cover private data (F26).
 5. AI: generated voices, faces or scenes that look real need the platform's AI label. Never imitate a real person's voice without their clear permission.
-6. Credits: write them ready to paste, in the form the licence asks for.
-7. Details: 3 titles up to about 60 letters, a description whose first line says the benefit, chapters starting at 0:00, 3 to 5 honest search words.
+6. Credits: write them ready to paste, in the form the licence asks for. `check_edit` gives the line for each voice from `make_voiceover` that needs one.
+7. Details: 3 titles up to about 60 letters, a description whose first line says the benefit, chapters as named markers, starting at 0:00, 3 to 5 honest search words.
 8. Cover: choose a clear frame with a face or result, few words and high contrast. Suggest 3 moments with `look`.
 
 ## Starting values
@@ -47,11 +47,11 @@ The video may be published, people are credited, viewers aren't misled, and it c
 
 ## Check
 
-`check_edit` lists files without a source and files made with AI. Go through the list with the person and get an answer for each. Read titles against the content of the video.
+`check_edit` lists files without a source, files made with AI, and credits to give. Go through the list with the person and get an answer for each. Read titles against the content of the video.
 
 ## Limits today
 
-A missing licence is a warning; it doesn't stop the export. There are no fields for titles, chapters or covers. You deliver those as text in the chat.
+A missing licence is a warning; it doesn't stop the export. The Export window saves the picture at the playhead as a cover, and copies chapters from named markers and the credits of built-in voices. Titles, descriptions and search words you deliver as text in the chat.
 
 ## Done when
 

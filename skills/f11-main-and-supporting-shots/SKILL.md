@@ -23,7 +23,7 @@ The voice carries the story without gaps, and each supporting shot shows what th
 ## Steps
 
 1. Finish the speech first: right order, tight pauses (F85). Don't place supporting shots on a story that may still change.
-2. Go through the transcript and mark words you can show: objects, actions, places, numbers, screens. Match each to a real shot. List words without a shot, and tell the person what is missing.
+2. Go through the transcript and mark words you can show: objects, actions, places, numbers, screens. Match each to a real shot. Search with `find_footage`, using the thing in the picture and other words for it. List words without a shot, and tell the person what is missing.
 3. Put supporting shots on V2 with recipe `place` and `onto` "V2". They come without their own sound, so the voice stays. Use `sourceIn` with `timeline.place` to start on the best moment.
 4. Start the shot a few frames before the word it shows. Leave after the idea ends, not in the middle of a word.
 5. Cover every jump cut that punch-ins don't solve (F46).
@@ -52,7 +52,7 @@ The voice carries the story without gaps, and each supporting shot shows what th
 
 ## Limits today
 
-Matching words to shots is your work. There is no automatic search of what a picture shows beyond your own saved notes.
+`find_footage` searches your notes, the spoken words and the file names. It can't see: footage nobody looked at yet is listed as such, not found.
 
 ## Done when
 

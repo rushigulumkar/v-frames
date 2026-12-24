@@ -20,6 +20,8 @@ pub struct Service {
     pub model: String,
     /// Only for a service the person adds themselves.
     pub address: String,
+    /// One message may use this many tokens, or as many as it needs if this is 0.
+    pub limit: u64,
 }
 
 /// A change from the settings. What is left out stays as it is.
@@ -29,6 +31,7 @@ pub struct Change {
     key: Option<String>,
     model: Option<String>,
     address: Option<String>,
+    limit: Option<u64>,
 }
 
 pub struct Services {
@@ -74,6 +77,9 @@ impl Services {
         }
         if let Some(model) = change.model {
             service.model = model.trim().chars().take(200).collect();
+        }
+        if let Some(limit) = change.limit {
+            service.limit = limit;
         }
         self.write(&next)?;
         *saved = next;
@@ -145,7 +151,7 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("vframes-services-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let services = Services::open(&folder);
-        let change = |key: Option<&str>, address: &str| Change { key: key.map(String::from), model: None, address: Some(address.into()) };
+        let change = |key: Option<&str>, address: &str| Change { key: key.map(String::from), model: None, address: Some(address.into()), limit: None };
         services.change(Tool::Custom, change(Some("abc"), "https://one.example/v1")).unwrap();
         assert_eq!(Services::open(&folder).get(Tool::Custom).key, "abc");
         #[cfg(unix)]

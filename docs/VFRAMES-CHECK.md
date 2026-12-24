@@ -11,11 +11,11 @@ Checked 2026-12-24. Factor IDs match [VIDEO-EDITING-FACTORS.md](VIDEO-EDITING-FA
 
 | Group | Yes | Partial | No | AI’s job | Total |
 | --- | --- | --- | --- | --- | --- |
-| Editing factors | 59 | 29 | 5 | 4 | 97 |
-| Harness factors | 15 | 9 | 0 | 0 | 24 |
-| **All** | 74 | 38 | 5 | 4 | 121 |
-| First version only: editing | 40 | 8 | 0 | 2 | 50 |
-| First version only: harness | 14 | 8 | 0 | 0 | 22 |
+| Editing factors | 63 | 25 | 5 | 4 | 97 |
+| Harness factors | 18 | 6 | 0 | 0 | 24 |
+| **All** | 81 | 31 | 5 | 4 | 121 |
+| First version only: editing | 44 | 4 | 0 | 2 | 50 |
+| First version only: harness | 17 | 5 | 0 | 0 | 22 |
 
 | Word | Meaning |
 | --- | --- |
@@ -30,8 +30,8 @@ Checked 2026-12-24. Factor IDs match [VIDEO-EDITING-FACTORS.md](VIDEO-EDITING-FA
 
 - **Not there yet, editing:** none
 - **Not there yet, harness:** none
-- **To finish, editing:** F01 Shot Scale & Framing; F06 Rule of Thirds, Headroom & Lead Room; F11 A-Roll & B-Roll; F17 Stock Assets, Music Stems & SFX Packs; F74 Micro Sound Effects; F79 De-Esser, De-Reverb & Voice Isolation; F95 Progressive Cut Stages & Multi-Cam Sync; F96 Licensing, Credits, AI Labels & Metadata
-- **To finish, harness:** H01 Footage index; H02 Look and listen on demand; H14 Useful error messages; H17 Fix loop with limits; H20 Review screen; H21 Long jobs; H22 Same input, same output; H24 Test set with human scores
+- **To finish, editing:** F06 Rule of Thirds, Headroom & Lead Room; F17 Stock Assets, Music Stems & SFX Packs; F79 De-Esser, De-Reverb & Voice Isolation; F95 Progressive Cut Stages & Multi-Cam Sync
+- **To finish, harness:** H02 Look and listen on demand; H20 Review screen; H21 Long jobs; H22 Same input, same output; H24 Test set with human scores
 
 ## The connections between the web app and the server
 
@@ -48,6 +48,8 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | Captions | `POST /api/captions` | Captions |
 | Switch between the videos of a project, or open a group | `POST /api/video` | Top of the window |
 | Edits, all-or-nothing | `POST /api/edit`, `/api/recipe` | Timeline, Clip, Graphics, Effects, All commands |
+| Rename, delete and bring back projects; versions to go back to | `/api/projects/…` | Manage videos |
+| Find a moment in the footage | `GET /api/footage?name=` | Materials: Find |
 | New videos and shapes (9:16 and 16:9) | `POST /api/projects`; recipe `format` | Projects; shape menu |
 | Picture and sound of the video | `GET /api/frame`, `/api/audio` | Player |
 | Render on CPU or GPU | `GET /api/render-devices`, `POST /api/exports` | Export |
@@ -88,7 +90,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
-| F01 | Shot Scale & Framing | Partial | Clip panel: size, position, turn, fill frame. The AI can look at frames | No shot-size label. Build: ask the AI tool to label each shot while indexing and save it with `remember` | 1 |
+| F01 | Shot Scale & Framing | **Yes** | Clip panel: size, position, turn, fill frame. The AI looks at the shots and saves the size of each with `remember` | The AI judges the size; nothing measures it | 1 |
 | F02 | Focal Length & Lens Compression | **No** | Not there yet | Decided while filming. Build: read the lens from the file's metadata and show it under Materials | 3 |
 | F03 | Depth of Field (DoF) & Bokeh | Partial | Effects tab: camera, bokeh and focus blur; masks through All commands | Needs the person cutout (F27) for a real blurred background | 3 |
 | F04 | Rack Focus | Partial | Blur settings can be animated through the AI tool or All commands | No focus detection. Build: a sharpness reading for each frame | 3 |
@@ -96,20 +98,20 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | F06 | Rule of Thirds, Headroom & Lead Room | Partial | Effects tab: Auto Reframe; safe area lines in the player | No face detection. Build: a face model in Rust that gives Auto Reframe its target | 1 |
 | F07 | Micro-Zoom / Ken Burns / Virtual Push-In | **Yes** | Effects tab: Slow push-in (`push_in`); Animate box in the Clip panel | Nothing known | 1 |
 | F08 | Handheld Micro-Jitter / Camera Shake | **Yes** | Effects tab: Camera Shake, Wiggle | Nothing known | 2 |
-| F09 | Stabilization & Optical Flow | **Yes** | Effects tab: Warp Stabilizer | 2D only | 2 |
+| F09 | Stabilization & Optical Flow | **Yes** | Effects tab: Stabilizer | 2D only | 2 |
 | F10 | Lens Distortion, Chromatic Aberration & Rolling Shutter Fix | Partial | Effects tab: Lens Distortion | No fringe removal or rolling-shutter repair. Build: two new picture effects | 3 |
 
 ### Materials & Assets
 
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
-| F11 | A-Roll & B-Roll | Partial | Videos kept apart from voiceovers; free tracks for B-roll; the AI reads the words and looks at the footage | No automatic matching of B-roll to words. Build: the footage index (H01) | 1 |
+| F11 | A-Roll & B-Roll | **Yes** | Videos kept apart from voiceovers; free tracks for B-roll; `find_footage` and the search in Materials find a shot for a word | Finds only what was looked at and noted, was spoken, or is in the file name | 1 |
 | F12 | Room Tone | **Yes** | Effects tab: Fill gaps in speech with the sound of the room (`room_tone`) | Uses the quietest second it finds, so a recording that is never quiet has none | 1 |
 | F13 | Adjustment Layers | **Yes** | Effects tab: Adjustment layer (`adjustment_layer`) | Nothing known | 2 |
 | F14 | Compound Clips / Pre-Comps / Nested Sequences | **Yes** | Effects tab: Group (`group`); open it from the list of videos at the top | Nothing known | 2 |
 | F15 | Overlays | Partial | Effects tab: Noise, Light Leaks; your own files with a blend mode | No real film grain | 2 |
 | F16 | Alpha-Channel & Matte Assets | **Yes** | Materials: PNG and video with transparency; Track Matte effect | Nothing known | 1 |
-| F17 | Stock Assets, Music Stems & SFX Packs | Partial | Materials: music and sound effects; Voice tab | No stem splitting or sound library. Build: a stem model as a separate program, like the voice tool | 1 |
+| F17 | Stock Assets, Music Stems & SFX Packs | Partial | Materials: music and sound effects; six built-in effects; Voice tab | No stem splitting and no music library. Build: a stem model as a separate program, like the voice tool | 1 |
 | F18 | LUTs (Look-Up Tables) & Presets/MOGRTs | Partial | Effects tab: add a .cube file and apply it to clips (`lut`) | No saved presets or templates. Build: keep a clip's effects under a name | 2 |
 | F19 | Proxies & Render Cache | **Yes** | Materials: Make playback lighter, for each video | You press it yourself; it doesn't start by itself for 4K | 1 |
 
@@ -171,9 +173,9 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
 | F53 | 3-Point Lighting Balance | Partial | Effects tab: Lighting Effects | Decided while filming | 3 |
-| F54 | Exposure, Lift / Gamma / Gain & Contrast Pivot | **Yes** | Effects tab: Lumetri Color | No contrast pivot | 1 |
+| F54 | Exposure, Lift / Gamma / Gain & Contrast Pivot | **Yes** | Effects tab: Color Grading | No contrast pivot | 1 |
 | F55 | Power Windows / Tracked Relighting Masks | Partial | All commands: masks on colour effects, with tracking | No face detection, and no mask drawing in the player | 2 |
-| F56 | Vignette | **Yes** | Effects tab: Lumetri Color, Vignette | Nothing known | 2 |
+| F56 | Vignette | **Yes** | Effects tab: Color Grading, Vignette | Nothing known | 2 |
 | F57 | Halation, Bloom & Mist Diffusion Simulation | Partial | Effects tab: glows | No halation | 2 |
 | F58 | Volumetric Fog / Depth-Map Haze | **No** | Not there yet | Build: a depth model, then a haze effect that uses it | 3 |
 | F59 | Deflicker / Flicker Removal | Partial | Effects tab: Remove flicker (`deflicker`), which evens out the brightness of whole frames | Doesn't remove moving bands inside a frame | 3 |
@@ -182,12 +184,12 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
-| F60 | Color Management & CST | **Yes** | Lumetri Color, with the engine's camera log conversions | No choice of camera on upload | 1 |
-| F61 | White Balance | **Yes** | Effects tab: Lumetri Color, temperature and tint | No automatic white balance | 1 |
+| F60 | Color Management & CST | **Yes** | Color Grading, with the engine's camera log conversions | No choice of camera on upload | 1 |
+| F61 | White Balance | **Yes** | Effects tab: Color Grading, temperature and tint | No automatic white balance | 1 |
 | F62 | Shot Matching | **Yes** | All commands and the AI tool: Apply Match; the AI can measure colours | No button yet | 2 |
-| F63 | Color Density (Subtractive) vs. Saturation | Partial | Lumetri curves | No film-density control | 3 |
-| F64 | Skin Tone Alignment & Qualifiers | **Yes** | Lumetri Color, HSL settings | No colour picker in the player | 2 |
-| F65 | Color Harmony & Split Toning | **Yes** | Lumetri Color, colour wheels | Shown as numbers, not wheels | 2 |
+| F63 | Color Density (Subtractive) vs. Saturation | Partial | Color Grading curves | No film-density control | 3 |
+| F64 | Skin Tone Alignment & Qualifiers | **Yes** | Color Grading, HSL settings | No colour picker in the player | 2 |
+| F65 | Color Harmony & Split Toning | **Yes** | Color Grading, colour wheels | Shown as numbers, not wheels | 2 |
 | F66 | Video Scopes | **Yes** | Player: Colour graphs, with the red, green and blue levels and a histogram; the AI tool `measure_colour` | The colour circle is measured but not drawn | 1 |
 | F67 | Debanding / Dithering | **Yes** | Effects tab: Light grain (`smooth_gradients`) | Nothing known | 2 |
 
@@ -206,7 +208,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
-| F74 | Micro Sound Effects | Partial | Materials: Sound effects, added at the playhead | No library or automatic placement | 1 |
+| F74 | Micro Sound Effects | **Yes** | Six sounds made by v-frames, in Effects and as recipe `sound_effect`, which puts the peak on the moment; your own files in Materials | Plain sounds. More variety needs your own files | 1 |
 | F75 | Ambience Beds & Foley | **Yes** | Clip panel: Repeat until the video ends (`loop_sound`); room tone | You bring the sounds; there is no library | 2 |
 | F76 | Audio Ducking / Sidechain Compression | **Yes** | Effects tab: Lower the music under speech (`duck_music`) | Nothing known | 1 |
 | F77 | EQ | **Yes** | Effects tab: equalisers | Nothing known | 1 |
@@ -242,8 +244,8 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
 | F94 | Track Hygiene, Markers & Naming Conventions | **Yes** | One track for each kind of sound; markers; a colour for each kind of clip | Nothing known | 1 |
-| F95 | Progressive Cut Stages & Multi-Cam Sync | Partial | All commands: synchronise clips by sound, marker or timecode | No locked stages | 1 |
-| F96 | Licensing, Credits, AI Labels & Metadata | Partial | Materials: source, licence and made-with-AI note; the check before export names files without one | No thumbnail, chapter or search-word tools | 1 |
+| F95 | Progressive Cut Stages & Multi-Cam Sync | Partial | All commands: synchronise clips by sound, marker or timecode. Versions with names, to go back to | Nothing stops a change after picture lock | 1 |
+| F96 | Licensing, Credits, AI Labels & Metadata | **Yes** | Materials: source, licence and made-with-AI note; the check before export names files without one. Export: cover picture, chapters from markers, credits for built-in voices | Titles and search words come from the AI in the chat | 1 |
 | F97 | Final End-to-End QC Pass | **Yes** | Every export is checked: size, frame rate, length, black, frozen, silence, loudness | A person must still watch it. Doesn't compare captions with speech | 1 |
 
 ## Harness factors
@@ -252,7 +254,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
-| H01 | Footage index | Partial | `study_material`: size, shots, tempo, loud and quiet parts of each file, kept with the project | What each shot shows must still be looked at and saved by the AI. No search | 1 |
+| H01 | Footage index | **Yes** | `study_material`: size, shots, tempo, loud and quiet parts of each file, kept with the project; `find_footage` and the search in Materials | What a shot shows is known only after the AI has looked at it and saved a note | 1 |
 | H02 | Look and listen on demand | Partial | AI tools `look`, `measure_colour` and `listen` | `listen` gives loudness numbers. The AI can't hear the sound | 1 |
 | H03 | Evidence memory | **Yes** | `remember`, saved beside the project | Nothing known | 1 |
 | H04 | Source-to-timeline mapping | **Yes** | The engine keeps words linked to the source | Nothing known | 1 |
@@ -280,10 +282,10 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
 | H13 | Rule checker | **Yes** | `check_edit`, also shown before export: black gaps, flashes, no captions, weak opening, slow pace, text under app buttons, missing files and licences | Rules of thumb, not taste | 1 |
-| H14 | Useful error messages | Partial | Errors name the failing edit and say nothing changed; the skill for H14 tells the AI how to repair each kind | Few messages suggest a fix themselves | 1 |
+| H14 | Useful error messages | **Yes** | Errors name the failing edit, say nothing changed, and give the next step or the inputs the command takes; the skill for H14 covers each kind | Some texts from the engine are technical | 1 |
 | H15 | Finished-file check | **Yes** | Runs by itself after each export | The AI only sees it when it next reads the project | 1 |
 | H16 | Before-and-after review | **Yes** | AI tool `compare`: the same moment before and after its last edit | Pictures only, not movement or sound | 1 |
-| H17 | Fix loop with limits | Partial | The AI is told to check and fix at most three times; each request stops after 150 tool uses or 45 minutes; you can stop it | No limit on cost | 1 |
+| H17 | Fix loop with limits | **Yes** | The AI is told to check and fix at most three times; each request stops after 150 tool uses, 45 minutes, or the number of tokens you set; you can stop it | The token limit works for services with a key, not for Claude Code, Codex and Antigravity | 1 |
 
 ### Running and trusting it
 
@@ -291,8 +293,8 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | --- | --- | --- | --- | --- | --- |
 | H18 | Approval gates | **Yes** | Edits wait for the plan's approval; only a person can export | A new project has no plan, so small edits can start without one | 1 |
 | H19 | Style memory | **Yes** | Chat: Your taste, for every video; AI tool `learn_taste`; the skill `pioneer`. Notes what the person says, takes back, approves and exports, and measures the settings of each video | One taste for all videos, not one for each brand. It can't measure pace or feeling | 2 |
-| H20 | Review screen | Partial | Player, timeline, words, chat and plan approval | No comments or version compare | 1 |
-| H21 | Long jobs | Partial | Jobs with progress and cancel; a failed GPU export restarts on the CPU; recovery copies | A stopped export starts from the beginning | 1 |
+| H20 | Review screen | Partial | Player, timeline, words, chat and plan approval; "Comment here" at the playhead; versions to go back to | No two versions side by side | 1 |
+| H21 | Long jobs | Partial | Jobs with progress and cancel; a failed GPU export restarts on the CPU; unsaved changes come back after a crash; exports stop before the disk is full | A stopped export starts from the beginning | 1 |
 | H22 | Same input, same output | Partial | Choose the CPU in Export: its files are the same on every computer | GPU files differ slightly: see CPU and GPU rendering | 1 |
 | H23 | Safety and privacy | **Yes** | Only this computer can connect; the AI has no file, web or export tools; no logins are stored | An AI tool you open yourself keeps its own tools | 1 |
 | H24 | Test set with human scores | Partial | Export: score each video from 1 to 5 with a reason; the average is kept | You still have to score 10 to 20 real videos | 1 |

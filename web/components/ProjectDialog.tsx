@@ -1,22 +1,17 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { get } from "@/lib/api";
+import { useState, type FormEvent } from "react";
 import { useEditor } from "@/lib/editor";
 import { FORMATS } from "@/lib/values";
+import { Projects } from "./Projects";
 import { Dialog } from "./ui";
 
 export function ProjectDialog({ onClose }: { onClose?: () => void }) {
-  const { switchProject, fail } = useEditor();
-  const [projects, setProjects] = useState<string[]>([]);
+  const { switchProject } = useEditor();
   const [name, setName] = useState("");
   const [format, setFormat] = useState<string>("short");
   const [fps, setFps] = useState(30);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    get<string[]>("/api/projects").then(setProjects, fail);
-  }, [fail]);
 
   const go = async (path: string, body: object) => {
     setBusy(true);
@@ -62,20 +57,7 @@ export function ProjectDialog({ onClose }: { onClose?: () => void }) {
           {busy ? "Creating…" : "Create video"}
         </button>
       </form>
-      {projects.length > 0 && (
-        <section className="stack">
-          <h3>Open a project</h3>
-          <ul className="project-list">
-            {projects.map((p) => (
-              <li key={p}>
-                <button type="button" disabled={busy} onClick={() => void go("/api/projects/open", { name: p })}>
-                  {p}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <Projects onOpened={onClose} />
     </Dialog>
   );
 }

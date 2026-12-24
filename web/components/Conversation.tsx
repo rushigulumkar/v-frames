@@ -19,6 +19,7 @@ const TOOL_WORDS: Record<string, string> = {
   listen: "Checked the sound",
   find_beats: "Found the beats",
   find_shots: "Studied the shots",
+  find_footage: "Searched the footage",
   study_material: "Studied a material",
   compare: "Compared before and after",
   check_edit: "Checked the whole edit",

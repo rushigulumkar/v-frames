@@ -341,8 +341,25 @@ summary { cursor: pointer; }
 .device label { display: grid; align-content: start; }
 .device label[data-off] { cursor: default; }
 .device label[data-off] b { color: var(--quiet); }
-.project-list { max-height: 200px; overflow-y: auto; }
-.project-list button { width: 100%; text-align: left; background: none; }
+.projects { max-height: 46vh; overflow-y: auto; }
+.project { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.project .name { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; white-space: normal; text-align: left; color: var(--bright); }
+.project .name small { margin-left: 8px; color: var(--quiet); }
+.project button:not(.name) { font-size: 13px; color: var(--quiet); }
+.project button[aria-expanded="true"] { background: var(--raised); color: var(--bright); }
+.more { padding: 8px 8px 14px; }
+.more.row { align-items: center; }
+.more > p { flex: 1 1 100%; }
+.more > input { flex: 1; }
+.find-footage { display: grid; gap: 4px; padding-bottom: 12px; }
+.find-footage .row { flex-wrap: nowrap; }
+.find-footage input { flex: 1; min-width: 0; }
+.find-footage .material-row span { white-space: normal; }
+.find-footage .material-row span small { display: block; color: var(--quiet); }
+.versions { display: grid; gap: 8px; margin-top: 8px; font-size: 13px; }
+.versions li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.versions span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.versions span small { display: block; color: var(--quiet); }
 .export video { width: 100%; max-height: 45vh; background: #000; }
 .findings { display: grid; gap: 6px; font-size: 13px; }
 .findings [data-level="fail"] b { color: var(--bad); }

@@ -35,6 +35,17 @@ pub fn score(data: &Path, new: Score) -> Result<Value> {
     Ok(summary(&all))
 }
 
+/// Keep the score when its project gets another name.
+pub fn renamed(data: &Path, old: &str, new: &str) -> Result<()> {
+    let mut all = scores(data);
+    let mut found = false;
+    for score in all.iter_mut().filter(|s| s.project == old) {
+        score.project = new.into();
+        found = true;
+    }
+    if found { crate::files::save(&data.join("scores.json"), &all) } else { Ok(()) }
+}
+
 pub fn summary(all: &[Score]) -> Value {
     let average = if all.is_empty() { None } else { Some(crate::engine::round(all.iter().map(|s| f64::from(s.stars)).sum::<f64>() / all.len() as f64)) };
     json!({"scores": all, "average": average, "enoughToJudge": all.len() >= 10})

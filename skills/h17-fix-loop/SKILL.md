@@ -53,7 +53,7 @@ Compare the first list with the last: each line is solved, explained or reported
 
 ## Limits today
 
-The app limits tool uses and time, not money. Long requests can be expensive, so tell the person before starting a very large repair.
+The app limits tool uses and time. For AI services with a key, the person can also set how many tokens one message may use; it stops there with a message. There is no limit in money, so tell the person before starting a very large repair.
 
 ## Done when
 

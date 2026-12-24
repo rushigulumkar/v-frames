@@ -49,7 +49,7 @@ The result exists, is complete and newer than the last edit. After a restart of 
 
 ## Limits today
 
-Jobs show progress and can be cancelled. An interrupted export starts again from the beginning. The project has recovery copies. A chat request ends after 45 minutes.
+Jobs show progress and can be cancelled. An interrupted export starts again from the beginning. An export doesn't start when the disk has too little room, and stops before it is full. Unsaved changes come back after a crash. A chat request ends after 45 minutes.
 
 ## Done when
 

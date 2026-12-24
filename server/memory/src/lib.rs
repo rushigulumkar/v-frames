@@ -6,6 +6,8 @@
 //! did. [`Keeping`] is the system's allocator, except that it keeps such blocks for a moment, and
 //! asks Linux to hand out new ones in pages of 2 MB instead of 4 KB.
 
+pub mod disk;
+
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 

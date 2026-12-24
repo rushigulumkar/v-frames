@@ -136,13 +136,55 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           Export video
         </button>
       </form>
+      <ForThePost credits={review?.credits ?? []} />
       {jobs.map((job) => (
         <Exported key={job.id} job={job} report={reports[job.id]} onSeek={goTo} onFix={fix} />
       ))}
       {files?.cutOff && <p className="problem">v-frames stopped while it was writing “{files.cutOff}”, so that file was removed. Export the video again.</p>}
-      {files && <Earlier files={files} shown={jobs.map((j) => j.result?.path ?? "")} />}
+      {files && <Earlier files={files} setFiles={setFiles} shown={jobs.map((j) => j.result?.path ?? "")} />}
     </Dialog>
   );
+}
+
+/** What an upload page asks for beside the video. */
+function ForThePost({ credits }: { credits: string[] }) {
+  const { state, playhead, tell, fail } = useEditor();
+  const video = state?.sequence;
+  if (!video?.duration) return null;
+  const chapters = [...video.markers].filter((m) => m.name.trim()).sort((a, b) => a.start - b.start);
+  const copy = () => {
+    const lines = chapters.map((m) => `${chapterTime(m.start / TICKS)} ${m.name.trim()}`);
+    // the sites only read a list that begins at zero
+    if (chapters[0].start >= TICKS) lines.unshift("0:00 Start");
+    navigator.clipboard.writeText(lines.join("\n")).then(() => tell("Chapters copied. Paste them into the description."), fail);
+  };
+  return (
+    <section className="stack">
+      <h3>For the post</h3>
+      <div className="row">
+        <a className="button" href={`/api/frame?t=${playhead}&w=4096`} download={`${state?.project.name ?? "Video"} cover.jpg`}>
+          Save the picture at the playhead
+        </a>
+        {chapters.length > 0 && (
+          <button type="button" onClick={copy}>
+            Copy {chapters.length === 1 ? "1 chapter" : `${chapters.length} chapters`}
+          </button>
+        )}
+        {credits.length > 0 && (
+          <button type="button" onClick={() => void navigator.clipboard.writeText(credits.join("\n")).then(() => tell("Credits copied. Paste them into the description."), fail)}>
+            Copy the credits
+          </button>
+        )}
+      </div>
+      {!chapters.length && <p className="hint">Named markers on the timeline become chapters here.</p>}
+    </section>
+  );
+}
+
+function chapterTime(seconds: number) {
+  const whole = Math.floor(seconds);
+  const [hours, minutes, rest] = [Math.floor(whole / 3600), Math.floor(whole / 60) % 60, String(whole % 60).padStart(2, "0")];
+  return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
 }
 
 const FORMATS = { h264: "MP4 with AAC sound, plays everywhere", h265: "MP4 with AAC sound, made on the graphics card", prores: "10-bit MOV with uncompressed sound. Very large." };
@@ -207,7 +249,16 @@ function Rating() {
 }
 
 /** Finished videos that are not in the list above, such as those from yesterday. */
-function Earlier({ files, shown }: { files: ExportedFiles; shown: string[] }) {
+function Earlier({ files, setFiles, shown }: { files: ExportedFiles; setFiles: (files: ExportedFiles) => void; shown: string[] }) {
+  const { fail } = useEditor();
+  const [sure, setSure] = useState<string | null>(null);
+  const remove = async (name: string) => {
+    try {
+      setFiles(await post<ExportedFiles>(`/api/exports/files/${encodeURIComponent(name)}/delete`));
+    } catch (e) {
+      fail(e);
+    }
+  };
   const earlier = files.files.filter((f) => !shown.some((path) => path.endsWith(`/${f.name}`) || path.endsWith(`\\${f.name}`)));
   if (!earlier.length) return null;
   return (
@@ -220,14 +271,27 @@ function Earlier({ files, shown }: { files: ExportedFiles; shown: string[] }) {
               {f.name}
             </a>{" "}
             {megabytes(f.bytes)}, {new Date(f.made * 1000).toLocaleString()}
+            {!f.opens && <span className="problem"> This file is damaged and can’t be played.</span>}
+            {sure === f.name ? (
+              <Action className="quiet danger" onPress={() => remove(f.name)}>
+                Yes, delete this file for good
+              </Action>
+            ) : (
+              <button type="button" className="quiet" onClick={() => setSure(f.name)}>
+                Delete<span className="hidden">: {f.name}</span>
+              </button>
+            )}
           </li>
         ))}
       </ul>
-      <p className="hint">They are in {files.folder}</p>
+      <p className="hint">
+        They are in {files.folder}.{files.free !== null && ` ${gigabytes(files.free)} free on this disk.`}
+      </p>
     </section>
   );
 }
 
+const gigabytes = (bytes: number) => `${(bytes / 1e9).toFixed(bytes < 1e10 ? 1 : 0)} GB`;
 const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0)} MB`;
 
 function gpuText(devices: RenderDevices | null): string {

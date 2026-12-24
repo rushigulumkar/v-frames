@@ -74,7 +74,32 @@ pub struct Shot {
 pub struct Finding {
     pub item: Option<u64>,
     pub second: Option<f64>,
+    /// How large the subject is in the picture.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub size: Option<Size>,
     pub text: String,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Size {
+    Wide,
+    Medium,
+    MediumCloseUp,
+    CloseUp,
+    Insert,
+}
+
+impl Size {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Wide => "Wide shot",
+            Self::Medium => "Medium shot",
+            Self::MediumCloseUp => "Medium close-up",
+            Self::CloseUp => "Close-up",
+            Self::Insert => "Insert",
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -132,7 +157,7 @@ mod tests {
         let project = dir.join("Reel.fcproj");
         assert!(Notes::load(&project).unwrap().plan.is_none());
         let mut notes = Notes { plan: Some(Plan { summary: "Three shots".into(), ..Default::default() }), ..Default::default() };
-        notes.remember(Finding { item: Some(4), second: Some(2.5), text: "Best smile".into() }).unwrap();
+        notes.remember(Finding { item: Some(4), second: Some(2.5), size: Some(Size::CloseUp), text: "Best smile".into() }).unwrap();
         assert!(notes.waiting_for_approval());
         notes.save(&project).unwrap();
         let back = Notes::load(&project).unwrap();

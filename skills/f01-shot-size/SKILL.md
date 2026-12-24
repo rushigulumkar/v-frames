@@ -54,7 +54,7 @@ Each shot is the size its job needs, and the size changes often enough that the 
 
 ## Limits today
 
-v-frames doesn't label shot sizes or find faces by itself. You look, decide and save the label.
+v-frames doesn't find faces or judge sizes by itself. You look, decide, and save the label with `remember` and its `size`.
 
 ## Done when
 

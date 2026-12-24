@@ -1,6 +1,7 @@
 [package]
 name = "vframes-server"
 version = "0.1.0"
+license = "MIT"
 edition = "2024"
 rust-version = "1.95"
 description = "The v-frames editing server: a web API and AI tool server on a Rust editing engine"

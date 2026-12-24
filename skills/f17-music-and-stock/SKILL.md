@@ -52,7 +52,7 @@ Every outside file fits the story, is allowed to be used, and sounds or looks li
 
 ## Limits today
 
-There is no built-in library, no search for sounds, and no splitting of one song into parts. The person supplies files.
+There are six simple effects made by v-frames (recipe `sound_effect`), but no music library and no splitting of one song into parts. The person supplies music.
 
 ## Done when
 
