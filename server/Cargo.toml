@@ -3,7 +3,7 @@ name = "vframes-server"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
-description = "The v-frames editing server: a web API and AI tool server on FilmCraft's engine"
+description = "The v-frames editing server: a web API and AI tool server on a Rust editing engine"
 publish = false
 
 [lints.rust]
@@ -15,11 +15,11 @@ default = ["speech"]
 speech = ["filmcraft-engine/whisper", "filmcraft-engine/speech-download"]
 
 [dependencies]
-# The editing engine: FilmCraft by the ArtCraft team, MIT OR Apache-2.0, pinned.
+# The editing engine, pinned. Credits: the end of README.md.
 # Three of its crates are changed for faster exports: see engine/README.md and the patch below.
 filmcraft-engine = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
 filmcraft-platform = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
-# Drawing exports on the graphics card. FilmCraft leaves the choice of graphics systems to us.
+# Drawing exports on the graphics card. The engine leaves the choice of graphics systems to us.
 filmcraft-gpu = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
 pollster = "1"
 wgpu = { version = "30", features = ["wgsl", "metal", "vulkan", "dx12"] }
@@ -64,7 +64,7 @@ debug = false
 [profile.release]
 lto = "thin"
 
-# FilmCraft builds against its own versions of these libraries. Cargo doesn't inherit a
+# The engine builds against its own versions of these libraries. Cargo doesn't inherit a
 # dependency's patches, so they are repeated here from its Cargo.toml.
 [patch.crates-io]
 krilla = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
@@ -83,7 +83,7 @@ epaint = { git = "https://github.com/storytold/egui.git", rev = "327a96f97134fe6
 epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "327a96f97134fe6b677b902a02534d4583043c4c" }
 egui = { git = "https://github.com/storytold/egui.git", rev = "327a96f97134fe6b677b902a02534d4583043c4c" }
 
-# FilmCraft's drawing and export code with v-frames' changes for faster exports.
+# The engine's drawing and export code with v-frames' changes for faster exports.
 [patch."https://github.com/storytold/filmcraft"]
 filmcraft-render = { path = "engine/render" }
 filmcraft-gpu = { path = "engine/gpu" }

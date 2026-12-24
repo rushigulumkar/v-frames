@@ -1,6 +1,6 @@
 # v-frames checked against all 121 factors
 
-Checked 2026-12-24. Factor IDs match [VIDEO-EDITING-FACTORS.md](VIDEO-EDITING-FACTORS.md). What the engine itself offers is in [FILMCRAFT-CHECK.md](FILMCRAFT-CHECK.md).
+Checked 2026-12-24. Factor IDs match [VIDEO-EDITING-FACTORS.md](VIDEO-EDITING-FACTORS.md).
 
 **How far to trust this:** a "Yes" means the feature is written and connected from the screen to the engine.
 
@@ -24,7 +24,7 @@ Checked 2026-12-24. Factor IDs match [VIDEO-EDITING-FACTORS.md](VIDEO-EDITING-FA
 | **No** | Not there. How to build it is given |
 | AI’s job | A creative choice. v-frames gives the AI the information to make it |
 
-"All commands" is the window at the top right of the editor. It lists every FilmCraft editing command that undo can take back. The AI tool can use the same ones.
+"All commands" is the window at the top right of the editor. It lists every editing command that undo can take back. The AI tool can use the same ones.
 
 ## Left for the first version
 
@@ -79,7 +79,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 - NVIDIA cards keep the quality constant. The others get a data rate that suits the size and frame rate.
 - If the card can't be used, or fails partway, the export runs on the CPU and the reason is shown.
 - **Measured** on an RTX 5050 laptop card, in Linux inside Windows, with a 30-second video of moving text and shapes at 2160 × 3840 and 60 frames a second: 32 to 36 seconds in ten exports in a row, down from about 8 minutes. The card was 38 to 49% busy with drawing on average, and its file-making part 62 to 71%. What holds it back now is the CPU work for text and shapes that change in every frame, and Linux inside Windows handing the card one job at a time.
-- The card's pictures were compared with the CPU's on 122 frames of that video: the largest difference was 6 of 255 levels. `server/engine` lists what was changed in FilmCraft for this.
+- The card's pictures were compared with the CPU's on 122 frames of that video: the largest difference was 6 of 255 levels. `server/engine` lists what was changed in the engine for this.
 
 ## Editing factors
 
@@ -181,7 +181,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
-| F60 | Color Management & CST | **Yes** | Lumetri Color, with FilmCraft's camera log conversions | No choice of camera on upload | 1 |
+| F60 | Color Management & CST | **Yes** | Lumetri Color, with the engine's camera log conversions | No choice of camera on upload | 1 |
 | F61 | White Balance | **Yes** | Effects tab: Lumetri Color, temperature and tint | No automatic white balance | 1 |
 | F62 | Shot Matching | **Yes** | All commands and the AI tool: Apply Match; the AI can measure colours | No button yet | 2 |
 | F63 | Color Density (Subtractive) vs. Saturation | Partial | Lumetri curves | No film-density control | 3 |
@@ -230,11 +230,11 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
 | F88 | Resolution, Aspect Ratio & Frame Rate | **Yes** | New video: 9:16 for short and 16:9 for long, Full HD or 4K, 24 to 60 frames; change shape, or make a copy and switch between the two | Other shapes, such as 1:1 and 4:5, only through the AI tool | 1 |
-| F89 | VFR → CFR (Constant Frame Rate) Fix | **Yes** | FilmCraft keeps each frame's real time | Nothing known | 1 |
+| F89 | VFR → CFR (Constant Frame Rate) Fix | **Yes** | The engine keeps each frame's real time | Nothing known | 1 |
 | F90 | Container, Codec & Bitrate | **Yes** | Export: H.264, H.265 or ProRes; constant quality or a chosen bitrate. H.265 is only offered when the graphics card can write it | In Linux, H.265 needs an NVIDIA card. Build: write files on AMD and Intel cards there (VA-API) | 1 |
 | F91 | Chroma Subsampling (4:2:0 / 4:2:2 / 4:4:4) & Bit Depth | **Yes** | Export: ProRes keeps 10 bits and 4:2:2; H.264 is 8-bit 4:2:0 | No 4:4:4 | 2 |
-| F92 | Color Tags / Gamma Shift | **Yes** | FilmCraft writes the colour tags | The file check doesn't read them back | 1 |
-| F93 | Keyframe / GOP Interval & Audio Specs | **Yes** | FilmCraft's defaults: a keyframe every 2 seconds, AAC 320 kbps | Nothing known | 1 |
+| F92 | Color Tags / Gamma Shift | **Yes** | The engine writes the colour tags | The file check doesn't read them back | 1 |
+| F93 | Keyframe / GOP Interval & Audio Specs | **Yes** | The engine's defaults: a keyframe every 2 seconds, AAC 320 kbps | Nothing known | 1 |
 
 ### Workflow & Compliance
 
@@ -254,7 +254,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | H01 | Footage index | Partial | `study_material`: size, shots, tempo, loud and quiet parts of each file, kept with the project | What each shot shows must still be looked at and saved by the AI. No search | 1 |
 | H02 | Look and listen on demand | Partial | AI tools `look`, `measure_colour` and `listen` | `listen` gives loudness numbers. The AI can't hear the sound | 1 |
 | H03 | Evidence memory | **Yes** | `remember`, saved beside the project | Nothing known | 1 |
-| H04 | Source-to-timeline mapping | **Yes** | FilmCraft keeps words linked to the source | Nothing known | 1 |
+| H04 | Source-to-timeline mapping | **Yes** | The engine keeps words linked to the source | Nothing known | 1 |
 
 ### Planning
 

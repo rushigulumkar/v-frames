@@ -1,6 +1,6 @@
 //! Where a video is rendered: on the processor (CPU) or the graphics card (GPU).
 //!
-//! FilmCraft can draw the pictures and make the file on the GPU, and uses its CPU code for whatever
+//! The engine can draw the pictures and make the file on the GPU, and uses its CPU code for whatever
 //! the GPU can't do. A graphics card is used whenever there is one that works, of any make; the CPU
 //! is the fallback, and gives the same file on every computer.
 
@@ -27,7 +27,7 @@ pub struct Gpu {
     pub draws: bool,
     /// It can make the H.264 file: NVIDIA in Windows and Linux, AMD and Intel in Windows, Apple.
     pub encodes: bool,
-    /// It can make an H.265 file. FilmCraft has no H.265 encoder for the CPU.
+    /// It can make an H.265 file. The engine has no H.265 encoder for the CPU.
     pub encodes_h265: bool,
 }
 
@@ -59,7 +59,7 @@ pub fn register() {
     if let Some(memory) = filmcraft_platform::memory::total_physical_memory() {
         filmcraft_render::still::set_keep_bytes(kept_pictures(memory));
     }
-    // FilmCraft announces NVIDIA's constant quality only on Windows, though its Linux encoder has it too
+    // The engine announces NVIDIA's constant quality only on Windows, though its Linux encoder has it too
     #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
     {
         export::register_cqp_probe(export::Format::H264, filmcraft_platform::nvenc::available);
@@ -85,7 +85,7 @@ pub async fn gpu() -> &'static Gpu {
 }
 
 fn look_for_gpu() -> Gpu {
-    // the same graphics systems as FilmCraft's renderer, which skips OpenGL on Windows
+    // the same graphics systems as the engine's renderer, which skips OpenGL on Windows
     let backends = if cfg!(windows) { wgpu::Backends::PRIMARY } else { wgpu::Backends::PRIMARY | wgpu::Backends::GL };
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor { backends, ..wgpu::InstanceDescriptor::new_without_display_handle() });
     let adapters = pollster::block_on(instance.enumerate_adapters(backends));

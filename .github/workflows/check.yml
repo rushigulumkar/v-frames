@@ -55,7 +55,7 @@ jobs:
       - if: always() && matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v4
         with: { name: videos, path: results, if-no-files-found: ignore, retention-days: 7 }
-      # FilmCraft takes long to compile, so keep it even when a test of ours fails
+      # The engine takes long to compile, so keep it even when a test of ours fails
       - if: always()
         uses: actions/cache/save@v4
         with:

@@ -25,7 +25,6 @@ Written 2026-12-23. The numbers for cuts, bitrates and loudness are typical star
   - [Workflow & Compliance (F94 to F97)](#workflow--compliance-f94-to-f97)
 - [Build list by phase](#build-list-by-phase)
 - [Definition of done for one factor](#definition-of-done-for-one-factor)
-- [Sources](#sources)
 
 ## How to use this file
 
@@ -53,7 +52,7 @@ Each editing category has two tables:
 | 2 | Next: adds polish and range |
 | 3 | Later: difficult, rare or specialist |
 
-The factor names, descriptions and targets in the first tables are your original wording. The needs, checks, types and phases are recommendations and have not been tested yet.
+The factor names, descriptions and targets in the first tables come from the original 97-factor table. The needs, checks, types and phases are recommendations and have not been tested yet.
 
 ## Rules for every factor
 
@@ -67,64 +66,68 @@ The factor names, descriptions and targets in the first tables are your original
 
 ## Part 1: Harness factors
 
-These turn an editor into an agentic platform. **Basis** shows where each one comes from; the codes are explained in [Sources](#sources).
+These turn an editor into an agentic platform.
 
 ### Understanding the footage
 
-| ID | Factor | What the platform needs | Done when | Phase | Basis |
-| --- | --- | --- | --- | --- | --- |
-| H01 | Footage index | Shots, words, speakers, faces, sounds and beats, each with exact source times | The agent can find any moment by searching | 1 | VIVID, Kinewright |
-| H02 | Look and listen on demand | Tools to open any frame, short range or sound from the source or the edit | The agent checks the real footage before it cuts | 1 | VIVID |
-| H03 | Evidence memory | Saved findings tied to a file and a time range | It does not study the same clip again from zero | 1 | VIVID |
-| H04 | Source-to-timeline mapping | Convert source time to edit time after every trim, move or speed change | Words, captions and markers still line up after edits | 1 | Cassette |
+| ID | Factor | What the platform needs | Done when | Phase |
+| --- | --- | --- | --- | --- |
+| H01 | Footage index | Shots, words, speakers, faces, sounds and beats, each with exact source times | The agent can find any moment by searching | 1 |
+| H02 | Look and listen on demand | Tools to open any frame, short range or sound from the source or the edit | The agent checks the real footage before it cuts | 1 |
+| H03 | Evidence memory | Saved findings tied to a file and a time range | It does not study the same clip again from zero | 1 |
+| H04 | Source-to-timeline mapping | Convert source time to edit time after every trim, move or speed change | Words, captions and markers still line up after edits | 1 |
 
 ### Planning
 
-| ID | Factor | What the platform needs | Done when | Phase | Basis |
-| --- | --- | --- | --- | --- | --- |
-| H05 | Brief | Goal, audience, platform, length, brand rules and must-keep moments | Missing key facts are asked for once, not guessed | 1 | Recommendation |
-| H06 | Story and shot plan | Script or selects first, then a shot for each part, with the reason | Every shot has a job in the story | 1 | Video Harness |
-| H07 | Whole-video shot assignment | Choose shots for all parts together, and report the gaps | No repeats or missing shots caused by early choices | 2 | Video Harness |
+| ID | Factor | What the platform needs | Done when | Phase |
+| --- | --- | --- | --- | --- |
+| H05 | Brief | Goal, audience, platform, length, brand rules and must-keep moments | Missing key facts are asked for once, not guessed | 1 |
+| H06 | Story and shot plan | Script or selects first, then a shot for each part, with the reason | Every shot has a job in the story | 1 |
+| H07 | Whole-video shot assignment | Choose shots for all parts together, and report the gaps | No repeats or missing shots caused by early choices | 2 |
 
 ### Editing safely
 
-| ID | Factor | What the platform needs | Done when | Phase | Basis |
-| --- | --- | --- | --- | --- | --- |
-| H08 | Structured project | One typed timeline document used by the agent, the screen and the renderer | All three always show the same edit | 1 | Cassette, Kinewright |
-| H09 | Rich edit commands | Commands that cover the 97 factors, found by search so the tool list stays small | The agent is not blocked by a missing command | 1 | Cassette, Kinewright |
-| H10 | All-or-nothing edits | Check a group of edits on a copy, then apply all of them or none | A failed step never leaves a half-made edit | 1 | Cassette, Kinewright |
-| H11 | Outdated edits refused | Every edit names the project version it was planned on | The agent cannot overwrite your newer change | 1 | Cassette, Kinewright |
-| H12 | Shared undo and history | One history for the person and the agent, showing who did what | Any agent change can be undone in one step | 1 | Cassette, Kinewright |
+| ID | Factor | What the platform needs | Done when | Phase |
+| --- | --- | --- | --- | --- |
+| H08 | Structured project | One typed timeline document used by the agent, the screen and the renderer | All three always show the same edit | 1 |
+| H09 | Rich edit commands | Commands that cover the 97 factors, found by search so the tool list stays small | The agent is not blocked by a missing command | 1 |
+| H10 | All-or-nothing edits | Check a group of edits on a copy, then apply all of them or none | A failed step never leaves a half-made edit | 1 |
+| H11 | Outdated edits refused | Every edit names the project version it was planned on | The agent cannot overwrite your newer change | 1 |
+| H12 | Shared undo and history | One history for the person and the agent, showing who did what | Any agent change can be undone in one step | 1 |
 
 ### Checking and fixing
 
-| ID | Factor | What the platform needs | Done when | Phase | Basis |
-| --- | --- | --- | --- | --- | --- |
-| H13 | Rule checker | Rules for overlaps, gaps, missing files, safe areas and brand limits | Bad edits are stopped before rendering | 1 | Cassette |
-| H14 | Useful error messages | The exact place, the reason and possible fixes | The agent can repair it without guessing | 1 | Cassette |
-| H15 | Finished-file check | Scan the export for black, frozen or flash frames, clicks, missing words and bad sync | The delivered file itself has passed | 1 | VIVID, Kinewright |
-| H16 | Before-and-after review | Compare two versions of the same moment, with sound | The agent keeps the better one and says why | 1 | Kinewright |
-| H17 | Fix loop with limits | Retry limits, a budget and a clear stop point | It never loops forever; it reports what is unsolved | 1 | Recommendation |
+| ID | Factor | What the platform needs | Done when | Phase |
+| --- | --- | --- | --- | --- |
+| H13 | Rule checker | Rules for overlaps, gaps, missing files, safe areas and brand limits | Bad edits are stopped before rendering | 1 |
+| H14 | Useful error messages | The exact place, the reason and possible fixes | The agent can repair it without guessing | 1 |
+| H15 | Finished-file check | Scan the export for black, frozen or flash frames, clicks, missing words and bad sync | The delivered file itself has passed | 1 |
+| H16 | Before-and-after review | Compare two versions of the same moment, with sound | The agent keeps the better one and says why | 1 |
+| H17 | Fix loop with limits | Retry limits, a budget and a clear stop point | It never loops forever; it reports what is unsolved | 1 |
 
 ### Running and trusting it
 
-| ID | Factor | What the platform needs | Done when | Phase | Basis |
-| --- | --- | --- | --- | --- | --- |
-| H18 | Approval gates | Your approval for the storyboard and for the final export | Nothing is delivered without a yes | 1 | Your pipeline |
-| H19 | Style memory | Saved likes, dislikes, brand rules and past corrections | The same correction is not needed twice | 2 | Recommendation |
-| H20 | Review screen | Chat, player, timeline, versions, comments and approve button | You can review and correct without touching code | 1 | Recommendation |
-| H21 | Long jobs | Queue, progress, cancel, and resume after a crash | Closing the app does not lose work | 1 | Recommendation |
-| H22 | Same input, same output | Fixed seeds, pinned versions and saved settings | Rendering again gives the same video | 1 | Your vframes rules |
-| H23 | Safety and privacy | Folder limits, protected keys, original files never changed, clear rules on what leaves the PC | Text inside a video or file is never treated as an order | 1 | Recommendation |
-| H24 | Test set with human scores | 10 to 20 real jobs, scored by a person after every major change | You can prove a new version is better | 1 | Kinewright |
+| ID | Factor | What the platform needs | Done when | Phase |
+| --- | --- | --- | --- | --- |
+| H18 | Approval gates | Your approval for the storyboard and for the final export | Nothing is delivered without a yes | 1 |
+| H19 | Style memory | Saved likes, dislikes, brand rules and past corrections | The same correction is not needed twice | 2 |
+| H20 | Review screen | Chat, player, timeline, versions, comments and approve button | You can review and correct without touching code | 1 |
+| H21 | Long jobs | Queue, progress, cancel, and resume after a crash | Closing the app does not lose work | 1 |
+| H22 | Same input, same output | Fixed seeds, pinned versions and saved settings | Rendering again gives the same video | 1 |
+| H23 | Safety and privacy | Folder limits, protected keys, original files never changed, clear rules on what leaves the PC | Text inside a video or file is never treated as an order | 1 |
+| H24 | Test set with human scores | 10 to 20 real jobs, scored by a person after every major change | You can prove a new version is better | 1 |
 
 ### Why these matter
 
-- **Looking, remembering and reviewing:** VIVID scored 58.6 with everything on. It lost 16.0 points without on-demand looking, 10.8 without memory and 14.6 without output review.
-- **The harness as a whole:** Cassette-Editor passed 89% of trials, against 47% with basic tools and the same model. That test used 31 requests, and no single part was proven on its own.
-- **Whole-video shot planning:** Video Harness completed 100% of its prompts, against 57.5% when shots were picked one at a time.
-- **Human scoring:** one Kinewright video passed all 32 machine checks, but a person scored it 2.25 out of 5.
-- **Limit:** human experts scored 88.5 on the test where VIVID scored 58.6. Keep a person in charge of the final result.
+These numbers come from published studies and tests. The [README](../README.md#credits) names them.
+
+- **Looking, remembering and reviewing:** one system scored 58.6 with everything on. It lost 16.0 points without on-demand looking, 10.8 without memory and 14.6 without output review.
+- **The harness as a whole:** another passed 89% of trials, against 47% with basic tools and the same model. That test used 31 requests, and no single part was proven on its own.
+- **Whole-video shot planning:** a third completed 100% of its prompts, against 57.5% when shots were picked one at a time.
+- **Human scoring:** one video passed all 32 machine checks, but a person scored it 2.25 out of 5.
+- **Limit:** human experts scored 88.5 on the test where the first system scored 58.6. Keep a person in charge of the final result.
+
+The studies are recent preprints, and their authors tested their own systems. Treat their numbers as good evidence, not as proof.
 
 ## Part 2: Editing factors
 
@@ -482,7 +485,7 @@ These turn an editor into an agentic platform. **Basis** shows where each one co
 
 ## Build list by phase
 
-Harness factors come first in each phase, because the editing tools depend on them. See [FILMCRAFT-CHECK.md](FILMCRAFT-CHECK.md) for what FilmCraft already covers.
+Harness factors come first in each phase, because the editing tools depend on them.
 
 ### Phase 1: Core
 
@@ -512,17 +515,3 @@ A factor counts as supported only when every point that applies to it is true:
 - [ ] It works in 9:16 and 16:9.
 - [ ] A person has judged it on at least one real video.
 - [ ] Any code, model or asset it uses has a recorded licence.
-
-## Sources
-
-| Code | Source | Used for |
-| --- | --- | --- |
-| Your table | The 97-factor master reference you supplied | All of Part 2's descriptions and targets |
-| Cassette | *Cassette-Editor: An Agent Harness for Editing Video the Way You Do*, [arXiv:2610.37690](https://arxiv.org/abs/2610.37690) | Safe edits, rule checks, error messages, shared history |
-| VIVID | *VIVID: A Visual Harness for Agentic Video Editing*, [arXiv:2611.20688](https://arxiv.org/abs/2611.20688) | Looking on demand, memory, output review |
-| Video Harness | *Video Harness: Evidence-Constrained Video Editing with Agentic Search*, [arXiv:2611.39366](https://arxiv.org/abs/2611.39366) | Story-first planning, whole-video shot choice |
-| VE-Coder | *VE-Coder: Harnessing Coding Agents for Video Editing*, [arXiv:2612.36125](https://arxiv.org/abs/2612.36125) | Background reading; no factor relies on it alone |
-| Kinewright | [Kinewright source code and docs](https://github.com/CanadaApollo6/Kinewright), GPL-3.0 | Editing methods, export checks, human scoring. Ideas only; copying its code brings in the GPL |
-| Your pipeline, your vframes rules | `pipeline/README.md` and `CLAUDE.md` in the separate VW-Frames project | Approval gates, repeatable renders, reel export default |
-
-The four papers are recent preprints, and their authors tested their own systems. Treat their numbers as good evidence, not as proof.

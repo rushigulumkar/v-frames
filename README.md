@@ -2,7 +2,7 @@
 
 A video editor you talk to. You say what you want; the AI studies the footage, writes a plan, edits a real timeline and checks its own work. You approve the plan, can change anything, and export the video.
 
-It runs on your own computer. The backend is Rust, built on [FilmCraft](https://github.com/storytold/filmcraft)'s engine. The editor is a Next.js web app that opens in any browser.
+It runs on your own computer. The backend is Rust, and the editor is a web app that opens in any browser.
 
 > **Status: early.** The server compiles on Linux and Windows. On Linux, an automatic test takes a video all the way: chat, plan, approval, edits, export and file check, with stand-ins for the AI tools and services. Real footage and real AI chats are **not tested yet**. The graphics card was only tested on one NVIDIA card, in Linux inside Windows.
 
@@ -12,9 +12,9 @@ The rules behind it are in [VISION.md](VISION.md).
 
 - **Materials:** raw videos, images, reference videos, voiceovers, music and sound effects, each kept apart.
 - **Shapes:** 9:16 for short videos and 16:9 for long ones, in Full HD or 4K.
-- **Voice:** text to speech with Pocket TTS, and speech to text for captions.
+- **Voice:** text to speech, and speech to text for captions.
 - **Captions:** whole lines, or a few words at a time with the spoken word in colour.
-- **Editing:** a timeline, editing by words, cuts on the beat, punch-ins, speed ramps, music that drops under speech, and FilmCraft's effects.
+- **Editing:** a timeline, editing by words, cuts on the beat, punch-ins, speed ramps, music that drops under speech, and effects.
 - **Graphics:** name banners, callouts, glass cards, counters, bar charts, progress bars, split screens, watermarks and end cards.
 - **Export:** H.264, H.265 or ProRes, on the graphics card when the computer has one that works, or on the CPU. Every finished file is checked for faults.
 - **Chat:** the first screen. Say what you want and drop your files in. Claude, OpenAI, Gemini, OpenRouter, Ollama or another service answers with your own key, or Claude Code, Codex or Antigravity with your own account. It shows you a plan, edits the timeline once you approve, compares its work and fixes faults. Any other tool can connect through MCP.
@@ -44,7 +44,7 @@ npm run dev
 
 Then open <http://localhost:3012>. `npm run dev` starts the Rust server and the web app together, and Ctrl+C stops both. If something is missing on your computer, it says what, and how to get it.
 
-**The first start takes 10 to 30 minutes**, because it downloads and builds FilmCraft's engine. Until it is ready, the page says so, then opens the editor by itself. After that it starts in seconds.
+**The first start takes 10 to 30 minutes**, because it downloads and builds the editing engine. Until it is ready, the page says so, then opens the editor by itself. After that it starts in seconds.
 
 Optional, for the voices: `pip install pocket-tts "tokenizers<1"`. If your system doesn't let pip install programs, as on macOS with Homebrew and on newer Linux, use [uv](https://docs.astral.sh/uv/): `uv tool install pocket-tts --with "tokenizers<1"`.
 
@@ -96,10 +96,42 @@ v-frames runs the official, unmodified Claude Code, Codex and Antigravity, and e
 
 **Before selling or hosting v-frames:** OpenAI does not allow the normal Codex login in commercial or hosted products, so Codex would need its "Sign in with ChatGPT" service or an API key. Anthropic requires its Commercial Terms if Claude Code is supplied with a product. H.264 and H.265 may need patent licences.
 
+## Use it, change it, contribute
+
+v-frames is open source under the [MIT licence](LICENSE). You may use it, also for paid work, change it, and build your own product with it, as long as you keep the licence text and the notices of the work it is built on.
+
+Want to improve v-frames itself? Copy it to your account (fork), make your change on a branch, and open a pull request. Nobody pushes to `main` directly: every change is tested automatically on Windows, macOS and Linux, and then waits for the owner's yes. [CONTRIBUTING.md](CONTRIBUTING.md) explains each step.
+
 ## Credits
 
-- **[FilmCraft](https://github.com/storytold/filmcraft)** by the ArtCraft team and contributors, MIT or Apache-2.0. v-frames uses its engine at commit `323d345`, with changes to its drawing and export code for faster exports, listed in [server/engine](server/engine/README.md). v-frames is a separate project and is not endorsed by the ArtCraft team. A packaged version of v-frames must include FilmCraft's licence and `NOTICE`, which also cover the fonts it carries.
-- **[Kinewright](https://github.com/CanadaApollo6/Kinewright)**, GPL-3.0. Ideas only: the conversation beside the picture, edit cards, transcript editing and safe edits. None of its code is used here.
-- **Research papers:** Cassette-Editor, VIVID, Video Harness and VE-Coder. Links are in [docs/VIDEO-EDITING-FACTORS.md](docs/VIDEO-EDITING-FACTORS.md#sources).
-- **[Pocket TTS](https://github.com/kyutai-labs/pocket-tts)** by Kyutai, a separate program that v-frames runs if it is installed. Check each voice's licence before you use it in an advert.
-- **[Next.js](https://nextjs.org)** and **[React](https://react.dev)**, MIT.
+v-frames stands on other people's work. Thank you to all of them.
+
+**Code that v-frames uses**
+
+| Project | What for | Licence |
+| --- | --- | --- |
+| [FilmCraft](https://github.com/storytold/filmcraft) and its [craft-libs](https://github.com/storytold/craft-libs), by the ArtCraft team and contributors | The editing engine: timeline, effects, drawing, sound, reading and exporting video. Used at commit `323d3456cd12bc3e4134421c413b636dd5064d9b`. Its drawing and export code is changed here for faster exports; [server/engine](server/engine/README.md) lists the changes | MIT or Apache-2.0 |
+| [Tokio](https://tokio.rs), [axum](https://github.com/tokio-rs/axum), [tower-http](https://github.com/tower-rs/tower-http) | The server | MIT |
+| [Rust](https://www.rust-lang.org), [Serde](https://serde.rs), [reqwest](https://github.com/seanmonstar/reqwest), [image](https://github.com/image-rs/image) | The server | MIT or Apache-2.0 |
+| [wgpu](https://wgpu.rs) | Drawing on the graphics card | MIT or Apache-2.0 |
+| [Anthropic's library for Rust](https://crates.io/crates/anthropic) | Talking to Claude | Apache-2.0 |
+| [Next.js](https://nextjs.org), [React](https://react.dev) | The web app | MIT |
+| [TypeScript](https://www.typescriptlang.org) | The web app's language | Apache-2.0 |
+
+These bring smaller libraries of their own. [server/Cargo.lock](server/Cargo.lock) and [web/package-lock.json](web/package-lock.json) list every one with its version.
+
+**Separate programs and models it can work with**
+
+- [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) by Kyutai, for voices. Check each voice's licence before you use it in an advert.
+- [Whisper](https://github.com/openai/whisper) by OpenAI, for speech to text.
+- Claude Code by Anthropic, Codex by OpenAI and Antigravity by Google, for the chat.
+
+**Ideas, without any of their code**
+
+- [Kinewright](https://github.com/CanadaApollo6/Kinewright), GPL-3.0: the conversation beside the picture, edit cards, transcript editing, safe edits, export checks and scoring by people.
+- *Cassette-Editor: An Agent Harness for Editing Video the Way You Do*, [arXiv:2610.37690](https://arxiv.org/abs/2610.37690): safe edits, rule checks, error messages and shared history.
+- *VIVID: A Visual Harness for Agentic Video Editing*, [arXiv:2611.20688](https://arxiv.org/abs/2611.20688): looking on demand, memory and output review.
+- *Video Harness: Evidence-Constrained Video Editing with Agentic Search*, [arXiv:2611.39366](https://arxiv.org/abs/2611.39366): story first, and choosing shots for the whole video.
+- *VE-Coder: Harnessing Coding Agents for Video Editing*, [arXiv:2612.36125](https://arxiv.org/abs/2612.36125): background reading.
+
+v-frames is a separate project. None of the people or companies above endorse it. If you give v-frames to others as a finished program, include FilmCraft's licences and [NOTICE](server/engine/NOTICE), which also cover the fonts it carries.

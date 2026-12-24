@@ -112,7 +112,7 @@ fn groups(words: &[Word], size: usize) -> Vec<&[Word]> {
 }
 
 /// One text clip per spoken word: the whole group is shown and the word being said is coloured.
-/// FilmCraft can't colour words over time inside one caption (its issue 4982).
+/// The engine can't colour words over time inside one caption (its issue 4982).
 fn highlighted(words: &[Word], w: u32, h: u32, tracks: usize, r: &Request) -> Vec<Edit> {
     let (wide, high) = (f64::from(w), f64::from(h));
     let mut edits = vec![Edit::new("sequence.addTracks", json!({"video": 1, "audio": 0}))];

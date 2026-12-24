@@ -24,7 +24,7 @@ use crate::policy;
 use crate::review;
 use crate::taste::{self, Memory};
 
-/// Ticks in one second (FilmCraft's exact media time).
+/// Ticks in one second (the engine's exact media time).
 pub const TICKS_PER_SECOND: f64 = 254_016_000_000.0;
 const MAX_EDITS: usize = 200;
 /// How long the project must be quiet before it is saved.
@@ -463,7 +463,7 @@ impl Engine {
 
     // ---- export ----
 
-    /// Start an export on the CPU or the GPU. Only one runs at a time: FilmCraft has an open crash
+    /// Start an export on the CPU or the GPU. Only one runs at a time: the engine has an open crash
     /// report on Windows for exports started back to back.
     pub async fn export(self: &Arc<Self>, mut r: ExportRequest) -> Result<Value> {
         let name = clean_name(&r.name).ok_or_else(|| AppError::bad("Give the export a name"))?;

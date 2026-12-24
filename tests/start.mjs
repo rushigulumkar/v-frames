@@ -41,12 +41,13 @@ async function tryIn(engine, address) {
   try {
     await page.goto(address);
     await page.getByRole("heading", { name: "What video do you want to make?" }).or(page.getByRole("button", { name: "New video" })).first().waitFor({ timeout: 120_000 });
-    // the same request the web app sends, then everything else by hand
+    // the same requests the web app sends, then everything else by hand
     const project = `Test ${name} ${new URL(address).hostname.replaceAll(".", " ")}`;
     const made = await page.evaluate(async (project) => {
       const post = (path, body) => fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(async (r) => (r.ok ? r.json() : Promise.reject(new Error(await r.text()))));
       await post("/api/projects", { name: project, width: 1080, height: 1920, fps: 30 });
-      return (await post("/api/command", { id: "graphics.newText", params: { text: "Hello", newClip: true, frame: 0, seconds: 2 } })) !== undefined;
+      const { version } = await (await fetch("/api/state")).json();
+      return (await post("/api/recipe", { version, recipe: "lower_third", title: "Hello", start: 0, seconds: 2 })).added.length;
     }, project);
     assert.ok(made);
     await page.reload();

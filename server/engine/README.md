@@ -1,12 +1,12 @@
-# FilmCraft's drawing and export code, changed for faster exports
+# The engine's drawing and export code, changed for faster exports
 
-These three folders come from [FilmCraft](https://github.com/storytold/filmcraft) by the ArtCraft team and its contributors, MIT or Apache-2.0, commit `323d3456cd12bc3e4134421c413b636dd5064d9b`:
+These three folders come from the editing engine that is credited at the end of the [main README](../../README.md#credits). [NOTICE](NOTICE) and the licence files in each folder must stay with them.
 
 - `render/` is `crates/render`: it decides how each frame is drawn, and draws it on the CPU.
 - `gpu/` is `crates/gpu`: it draws frames on the graphics card.
 - `export/` is `crates/export`: it takes the frames through drawing, encoding and the finished file.
 
-Everything else in v-frames still uses FilmCraft unchanged. `../Cargo.toml` swaps in these three with a `[patch]`. FilmCraft's licences and notice are kept here, and the changes are offered under the same licences.
+Everything else in v-frames still uses the engine unchanged. `../Cargo.toml` swaps in these three with a `[patch]`. The changes are offered under the engine's own licences, MIT or Apache-2.0.
 
 ## What v-frames changed, and why
 
@@ -25,8 +25,8 @@ Exports of videos made of text and shapes hardly used the graphics card: it wait
 
 OpenGL is what Linux inside Windows (WSL) offers. On Vulkan, Metal and Direct3D all of these apply except the 16-bit pictures, the packing and the sharing.
 
-FilmCraft's own tests are not run for these copies, because they need its test files. `server/src/hardware.rs` checks that the card's pictures match the CPU's.
+The engine's own tests are not run for these copies, because they need its test files. `server/src/hardware.rs` checks that the card's pictures match the CPU's.
 
-## Taking a newer FilmCraft
+## Taking a newer engine
 
-Copy the three folders again from the new commit, repeat the changes above, and update the commit here, in `../Cargo.toml` and in all three `Cargo.toml` files. A change that FilmCraft has made itself by then can be dropped.
+Copy the three folders again from the new commit, repeat the changes above, and update the commit in the main README, in `../Cargo.toml` and in all three `Cargo.toml` files. A change that the engine has made itself by then can be dropped.
