@@ -13,6 +13,19 @@ const nextConfig: NextConfig = {
   compress: false,
   // Making a voiceover or studying a long video can take minutes.
   experimental: { proxyTimeout: 15 * 60 * 1000 },
+  // No other website may show v-frames inside its own page and catch the clicks.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${server}/api/:path*` }];
   },

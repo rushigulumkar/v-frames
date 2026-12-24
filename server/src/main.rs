@@ -56,6 +56,8 @@ use crate::notes::{Approval, Brief, Source};
 use crate::recipes::Recipe;
 
 const PORT: u16 = 3013;
+/// The largest LUT file that may be added or used.
+pub const MOST_LUT_BYTES: usize = 64 * 1024 * 1024;
 const WEB_PORT: u16 = 3012;
 
 /// Pictures are big: their memory is kept for the next one.
@@ -137,7 +139,7 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/taste", get(my_taste).post(change_taste))
         .route("/api/scores", get(scores).post(score))
         // materials
-        .route("/api/luts", get(luts).post(add_lut).layer::<_, Infallible>(DefaultBodyLimit::max(64 * 1024 * 1024)))
+        .route("/api/luts", get(luts).post(add_lut).layer::<_, Infallible>(DefaultBodyLimit::max(MOST_LUT_BYTES)))
         .route("/api/items/{item}/proxy", post(proxy))
         .route("/api/materials/{kind}", post(upload).layer::<_, Infallible>(DefaultBodyLimit::disable()).layer::<_, Infallible>(from_the_web_app.clone()))
         .route("/api/materials/{kind}/from-path", post(from_path))
@@ -194,7 +196,9 @@ fn allowed(headers: &HeaderMap) -> bool {
     };
     let ok = |name: &str, test: &dyn Fn(&str) -> bool| headers.get_all(name).iter().all(|v| v.to_str().is_ok_and(test));
     let web = [format!("http://localhost:{WEB_PORT}"), format!("http://127.0.0.1:{WEB_PORT}")];
-    headers.contains_key(header::HOST) && ok("host", &local) && ok("x-forwarded-host", &local) && ok("origin", &|o| web.iter().any(|w| w == o))
+    // A browser says when another page loads an address as a picture or video. That sends no origin.
+    let ours = headers.contains_key(header::ORIGIN) || ok("sec-fetch-site", &|site| site == "same-origin" || site == "none");
+    ours && headers.contains_key(header::HOST) && ok("host", &local) && ok("x-forwarded-host", &local) && ok("origin", &|o| web.iter().any(|w| w == o))
 }
 
 async fn state(State(app): App) -> Answer {
@@ -659,5 +663,14 @@ mod tests {
         assert!(!allowed(&headers(&[("host", "evil.example:3013")])));
         assert!(!allowed(&headers(&[("host", "localhost:3013"), ("x-forwarded-host", "evil.example")])));
         assert!(!allowed(&headers(&[])));
+    }
+
+    #[test]
+    fn another_website_cannot_load_our_pictures() {
+        let from = |site: &str| headers(&[("host", "127.0.0.1:3013"), ("sec-fetch-site", site)]);
+        assert!(allowed(&from("same-origin")) && allowed(&from("none")));
+        assert!(!allowed(&from("cross-site")) && !allowed(&from("same-site")));
+        // the web app sends large files straight to the server, from its own address
+        assert!(allowed(&headers(&[("host", "127.0.0.1:3013"), ("origin", "http://localhost:3012"), ("sec-fetch-site", "cross-site")])));
     }
 }

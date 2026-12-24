@@ -4,7 +4,7 @@
 // Linux and macOS: node tests/chat.mjs <server program> <folder for the results>
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
@@ -245,6 +245,19 @@ try {
   assert.ok(old.isError && half.isError);
   assert.equal((await call("/api/state")).sequence.video[0].items.length, 1, "half an edit stayed");
   step(`safe edits hold (version ${before})`);
+
+  // an edit can't write or read a file of its own choice, and another website can't load our pictures
+  const mine = join(home, "mine.png");
+  writeFileSync(mine, "mine");
+  const tries = await chat("claude", "Save it there", [
+    { tool: "edit", args: { version: "now", label: "Write", edits: [{ id: "graphics.template.thumbnail", params: { template: "builtin:lower-third-slab", path: mine } }] } },
+    { tool: "edit", args: { version: "now", label: "Read", edits: [{ id: "lumetri.setLook", params: { clip: shot.clip, path: mine } }] } },
+  ]);
+  assert.ok(tries.every((t) => t.isError), JSON.stringify(tries));
+  assert.equal(readFileSync(mine, "utf8"), "mine");
+  const elsewhere = await fetch(`${SERVER}/api/frame`, { headers: { "sec-fetch-site": "cross-site" } });
+  assert.equal(elsewhere.status, 403);
+  step("files outside the project and other websites are kept out");
 
   const scopes = await call(`/api/scopes?t=${254016000000}`);
   assert.equal(scopes.histogram.y.length, 256);

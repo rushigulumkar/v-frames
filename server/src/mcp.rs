@@ -255,6 +255,11 @@ fn with_help(message: String) -> String {
     help.map_or_else(|| message.clone(), |help| format!("{message}. {help}"))
 }
 
+/// A normal file, no larger than an upload may be: the engine reads all of it into memory.
+fn is_lut(path: &std::path::Path) -> bool {
+    path.metadata().is_ok_and(|about| about.is_file() && about.len() <= crate::MOST_LUT_BYTES as u64)
+}
+
 /// Run a recipe, looking up the music's beats first when it needs them.
 pub async fn run_recipe(engine: &Arc<Engine>, version: Option<String>, mut recipe: Recipe) -> Result<Value> {
     if let Recipe::CutToBeat { music, beats, .. } = &mut recipe {
@@ -262,7 +267,7 @@ pub async fn run_recipe(engine: &Arc<Engine>, version: Option<String>, mut recip
         *beats = found["beats"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
     }
     if let Recipe::Lut { name, path, .. } = &mut recipe {
-        *path = crate::engine::clean_name(name).map(|n| engine.folders.luts.join(n)).filter(|p| p.is_file());
+        *path = crate::engine::clean_name(name).map(|n| engine.folders.luts.join(n)).filter(|p| is_lut(p));
     }
     if let Recipe::SoundEffect(effects) = &mut recipe {
         effects.file = Some(engine.sound_file(effects.sound)?);

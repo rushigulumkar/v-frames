@@ -876,15 +876,25 @@ pub fn edit(s: &mut Session, request: EditRequest) -> Result<Value> {
     if let Some(e) = request.edits.iter().find(|e| !policy::is_edit(&e.id)) {
         return Err(AppError::bad(format!("`{}` is not an edit, so nothing was changed", e.id)));
     }
-    apply(s, request)
+    run_edits(s, request, |params| {
+        if policy::names_a_file(params) {
+            return Err("an edit can't name a file or folder. Add files in Materials, and use the `lut` recipe for a LUT".into());
+        }
+        Ok(())
+    })
 }
 
 /// [`edit`] for lists this server wrote itself, which may be longer.
 pub fn apply(s: &mut Session, request: EditRequest) -> Result<Value> {
+    run_edits(s, request, |_| Ok(()))
+}
+
+fn run_edits(s: &mut Session, request: EditRequest, check: impl Fn(&Value) -> std::result::Result<(), String>) -> Result<Value> {
     change(s, request.version.as_deref(), &request.label, |s| {
         let mut results = Vec::with_capacity(request.edits.len());
         for (i, edit) in request.edits.iter().enumerate() {
             let result = with_results(&edit.params, &results)
+                .and_then(|params| check(&params).map(|()| params))
                 .and_then(|params| s.execute(&edit.id, object(params)).map_err(|e| e.to_string()))
                 .map_err(|e| EngineError::Other(format!("Edit {} ({}) failed, so nothing was changed: {e}", i + 1, edit.id)))?;
             results.push(result);
@@ -1083,6 +1093,45 @@ mod tests {
         edit(&mut s, EditRequest { version: Some(now), label: "Add titles".into(), edits }).unwrap();
         assert_eq!(s.history.undo.len(), steps + 1);
         assert_eq!(s.undo().as_deref(), Some("Add titles"));
+    }
+
+    #[test]
+    fn an_edit_cannot_name_a_file() {
+        let folder = std::env::temp_dir().join(format!("vframes-edits-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let (kept, new, lut) = (folder.join("kept.png"), folder.join("new.png"), folder.join("a.cube"));
+        std::fs::write(&kept, "mine").unwrap();
+        std::fs::write(&lut, format!("LUT_3D_SIZE 2\n{}", "0 0 0\n".repeat(8))).unwrap();
+        let mut s = reel();
+        let made = edit(&mut s, EditRequest { version: None, label: "Title".into(), edits: vec![text(json!({"text": "$HOME/a.png"}))] }).unwrap();
+        let clip = made["added"][0].clone();
+        let slab = "builtin:lower-third-slab";
+        let one = |id: &str, params: Value| Edit { id: id.into(), params };
+        let tries = [
+            vec![one("graphics.template.thumbnail", json!({"template": slab, "path": kept}))],
+            vec![one("graphics.template.thumbnail", json!({"template": slab, "path": new}))],
+            // the path comes out of an earlier edit of the list
+            vec![one("markers.add", json!({"name": new})), one("graphics.template.thumbnail", json!({"template": slab, "path": "$1/path"}))],
+            vec![one("clip.extractAudio", json!({"dir": folder}))],
+            vec![one("lumetri.setInputLut", json!({"clip": clip, "path": lut}))],
+            vec![one("lumetri.setLook", json!({"clip": clip, "path": lut}))],
+            vec![one("graphics.template.apply", json!({"template": lut}))],
+            vec![one("graphics.template.apply", json!({"template": "here.FCGT"}))],
+        ];
+        for edits in tries {
+            let what = format!("{} {}", edits.last().unwrap().id, edits.last().unwrap().params);
+            let error = edit(&mut s, EditRequest { version: None, label: "Try".into(), edits }).expect_err(&what);
+            assert!(error.message.contains("file") || what.contains("$1"), "{what}: {}", error.message);
+        }
+        assert_eq!(std::fs::read_to_string(&kept).unwrap(), "mine");
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2, "a file was written");
+        // what edits need still works: templates by name, and the path of a mask or a shape
+        let fine = vec![
+            one("graphics.template.apply", json!({"template": slab})),
+            one("masks.add", json!({"clip": clip, "effect": "opacity", "shape": "bezier", "path": [[0.1, 0.1], [0.9, 0.1], [0.5, 0.9]]})),
+        ];
+        edit(&mut s, EditRequest { version: None, label: "Fine".into(), edits: fine }).unwrap();
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[tokio::test]
