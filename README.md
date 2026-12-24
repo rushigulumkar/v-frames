@@ -26,18 +26,27 @@ The rules behind it are in [VISION.md](VISION.md).
 
 ## Start it
 
-You need [Rust](https://rustup.rs) 1.95 or newer, [Node.js](https://nodejs.org) 20.9 or newer and, on Windows, the Visual Studio Build Tools with C++.
+v-frames runs on Windows, macOS and Linux, and you use it in any current browser: Chrome, Edge, Firefox or Safari. Install these once:
+
+| System | What you need |
+| --- | --- |
+| All | [Node.js](https://nodejs.org) 20.11 or newer, and [Rust](https://rustup.rs) 1.95 or newer |
+| Windows | Also the [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with "Desktop development with C++" |
+| macOS | Also Apple's command line tools: `xcode-select --install` |
+| Ubuntu, Debian | Also `sudo apt install build-essential` |
+| Fedora | Also `sudo dnf install gcc gcc-c++ make` |
 
 ```
 git clone https://github.com/rushigulumkar/v-frames.git
 cd v-frames
-npm install
 npm run dev
 ```
 
-Then open <http://localhost:3012>. `npm run dev` starts the Rust server and the web app together, and Ctrl+C stops both. The first start downloads and builds FilmCraft's engine, which takes a while. Until it is ready, the page says that the server isn't running, then opens the editor by itself.
+Then open <http://localhost:3012>. `npm run dev` starts the Rust server and the web app together, and Ctrl+C stops both. If something is missing on your computer, it says what, and how to get it.
 
-Optional: `pip install pocket-tts "tokenizers<1"` for the voices.
+**The first start takes 10 to 30 minutes**, because it downloads and builds FilmCraft's engine. Until it is ready, the page says so, then opens the editor by itself. After that it starts in seconds.
+
+Optional, for the voices: `pip install pocket-tts "tokenizers<1"`. If your system doesn't let pip install programs, as on macOS with Homebrew and on newer Linux, use [uv](https://docs.astral.sh/uv/): `uv tool install pocket-tts --with "tokenizers<1"`.
 
 ### Connect an AI
 
@@ -67,7 +76,7 @@ Your videos, projects and exports stay in `data/`, which Git ignores.
 | `web/` | The Next.js and TypeScript editor on port 3012 |
 | `skills/` | One skill for each factor: when, how, starting values, checks and limits |
 | `scripts/` | `npm run dev`, and the check of the skills |
-| `tests/` | Edits and exports real videos through the chat, with stand-ins for the AI tools and services |
+| `tests/` | Edits and exports real videos through the chat, with stand-ins for the AI tools and services. `start.mjs` does what a new user does, in three browsers |
 | `docs/` | The factor list and the checks against it |
 | `research/`, `reference/` | Papers and other people's code, kept on the author's computer and left out of Git |
 

@@ -349,7 +349,6 @@ summary { cursor: pointer; }
 .commands li button { display: grid; width: 100%; text-align: left; background: none; white-space: normal; }
 .commands li button[aria-pressed="true"] { background: var(--raised); }
 .offline { max-width: 640px; margin: 0 auto; padding: 12vh 20px 40px; display: grid; gap: 14px; }
-.offline ol { display: grid; gap: 16px; list-style: decimal; padding-left: 20px; }
 .offline code { margin-top: 6px; background: var(--raised); }
 .notices { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 10; display: grid; gap: 6px; width: max-content; max-width: min(560px, calc(100vw - 24px)); background: none !important; pointer-events: none; }
 .notices p { padding: 9px 14px; border-radius: 5px; background: var(--bright); color: #111; }

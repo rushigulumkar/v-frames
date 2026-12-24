@@ -4,7 +4,7 @@
   "private": true,
   "description": "A local video editor that an AI agent and a person use together",
   "license": "MIT",
-  "engines": { "node": ">=20.9.0" },
+  "engines": { "node": ">=20.11.0" },
   "scripts": {
     "postinstall": "npm --prefix web install",
     "dev": "node scripts/dev.mjs"
