@@ -1,11 +1,12 @@
 # v-frames checked against all 121 factors
 
-Checked 2026-12-23. Factor IDs match [VIDEO-EDITING-FACTORS.md](VIDEO-EDITING-FACTORS.md). What the engine itself offers is in [FILMCRAFT-CHECK.md](FILMCRAFT-CHECK.md).
+Checked 2026-12-24. Factor IDs match [VIDEO-EDITING-FACTORS.md](VIDEO-EDITING-FACTORS.md).
 
 **How far to trust this:** a "Yes" means the feature is written and connected from the screen to the engine.
 
-- **Tested by machine:** the server compiles on Linux and Windows and passes its own tests there. On Linux a test also runs the whole way through the real server: chat, plan, approval, edits, refused edits, and three finished exports with their checks. It uses a drawn picture and made-up music, and stand-ins for the three AI tools.
-- **Not tested:** real filmed footage, a real Claude Code, Codex or Antigravity chat, a graphics card, speech, and most single effects. A person has not scored a finished video yet.
+- **Tested by machine:** the server compiles and passes its own tests on Linux, Windows and macOS. On each of them a test also starts v-frames as a new user would, makes a project, adds a title and plays it in Chromium, Firefox and WebKit. On Linux a test also runs the whole way through the real server: chat, plan, approval, edits, refused edits, and three finished exports with their checks. It uses a drawn picture and made-up music, and stand-ins for the three AI tools and for two kinds of AI service: Claude's own format, and the one most other services share.
+- **Tested by hand:** exports on one NVIDIA card, in Linux inside Windows; real chats with Claude Code and Antigravity; a made-up voice, turned into text and then into captions; the same voice through a pretend microphone into the chat box, in Chrome; a server that crashed during an export, and started again.
+- **Not tested:** real filmed footage, a real chat with Codex or with any service that needs a key, speech to text on a recorded voice, OpenAI's Responses format, a graphics card in Windows, and most single effects. A person has not scored a finished video yet.
 - The screens were checked in a browser against a small stand-in for the server.
 
 | Group | Yes | Partial | No | AI’s job | Total |
@@ -23,7 +24,7 @@ Checked 2026-12-23. Factor IDs match [VIDEO-EDITING-FACTORS.md](VIDEO-EDITING-FA
 | **No** | Not there. How to build it is given |
 | AI’s job | A creative choice. v-frames gives the AI the information to make it |
 
-"All commands" is the window at the top right of the editor. It lists every FilmCraft editing command that undo can take back. The AI tool can use the same ones.
+"All commands" is the window at the top right of the editor. It lists every editing command that undo can take back. The AI tool can use the same ones.
 
 ## Left for the first version
 
@@ -40,6 +41,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | --- | --- | --- |
 | Raw videos, images, reference videos, voiceovers, music, sound effects | `POST /api/materials/{video, image, reference, voiceover, music, sound}` | Materials |
 | Use a file already on this PC | `POST /api/materials/{kind}/from-path` | Materials: Path |
+| Delete a material, also from every video that uses it. Undo brings it back | `POST /api/items/{id}/delete` | Materials, Files |
 | Picture, sound shape, beats and shots of a file | `GET /api/items/{id}/thumb`, `waveform`, `beats`, `shots` | Materials |
 | Text to speech | `GET /api/voices`, `POST /api/voices/speak` | Voice |
 | Speech to text | `GET` and `POST /api/transcript` | Captions, Words |
@@ -49,10 +51,12 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | New videos and shapes (9:16 and 16:9) | `POST /api/projects`; recipe `format` | Projects; shape menu |
 | Picture and sound of the video | `GET /api/frame`, `/api/audio` | Player |
 | Render on CPU or GPU | `GET /api/render-devices`, `POST /api/exports` | Export |
-| The finished file and its check | `GET /api/exports`, `/api/exports/{job}/file` | Export |
-| Brief, plan and approval, file sources | `/api/notes` | Assistant, Materials |
-| Chat with Claude Code, Codex or Antigravity | `/api/chat`, `/api/agents` | Assistant |
-| Your style for every video | `/api/style` | Assistant: Brief |
+| The finished file and its check | `GET /api/exports`, `/api/exports/{job}/file`, `/api/exports/files`, `/api/exports/files/{name}` | Export |
+| Brief, plan and approval, file sources | `/api/notes` | Chat, Assistant, Materials |
+| Chat with an AI service or an AI tool | `/api/chat` | Chat, Assistant |
+| Speak instead of type | `GET` and `POST /api/dictate` | Chat: the microphone button |
+| Which AIs are ready, and keys, models and addresses for the services | `/api/agents`, `/api/agents/{service}`, `/api/agents/{service}/models` | AI settings |
+| What v-frames learned about your taste | `/api/taste` | Chat: Your taste |
 | Check of the whole edit | `GET /api/review` | Export |
 | Your score for a finished video | `/api/scores` | Export |
 | Colour graphs | `GET /api/scopes` | Player |
@@ -62,10 +66,21 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 
 ## CPU and GPU rendering
 
-- **CPU** is always the default.
-- **GPU** can be chosen only when the server finds a graphics card it can use. The card draws the pictures, and an NVIDIA card also makes the H.264 file. FilmCraft uses the CPU for anything the card can't do.
-- If the GPU can't be used, or fails partway, the export runs on the CPU and the reason is shown.
-- FilmCraft's docs report 2.4 to 3.2 times faster exports for videos with many effects, and no gain for a single plain clip. This has not been measured here.
+- **A graphics card that works is used by itself.** Without one, the CPU does everything. The person can always choose in Export.
+- **What the card does** depends on the computer:
+
+| Computer | Draws the pictures | Makes the H.264 or H.265 file |
+| --- | --- | --- |
+| Windows, NVIDIA, AMD or Intel | Card | Card |
+| Mac | Card | Card |
+| Linux, NVIDIA | Card | Card |
+| Linux, AMD or Intel | Card | CPU, H.264 only |
+
+- Only NVIDIA in Linux inside Windows has been tested. The rest is written, but nobody has run it on such a computer yet.
+- NVIDIA cards keep the quality constant. The others get a data rate that suits the size and frame rate.
+- If the card can't be used, or fails partway, the export runs on the CPU and the reason is shown.
+- **Measured** on an RTX 5050 laptop card, in Linux inside Windows, with a 30-second video of moving text and shapes at 2160 × 3840 and 60 frames a second: 32 to 36 seconds in ten exports in a row, down from about 8 minutes. The card was 38 to 49% busy with drawing on average, and its file-making part 62 to 71%. What holds it back now is the CPU work for text and shapes that change in every frame, and Linux inside Windows handing the card one job at a time.
+- The card's pictures were compared with the CPU's on 122 frames of that video: the largest difference was 6 of 255 levels. `server/engine` lists what was changed in the engine for this.
 
 ## Editing factors
 
@@ -128,7 +143,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
-| F36 | Dynamic Captions & Subtitles | **Yes** | Captions tab: from speech, whole lines or word by word, burned in; SRT with the export | Word captions are many small clips, so changing a word later means making them again | 1 |
+| F36 | Dynamic Captions & Subtitles | **Yes** | Captions tab, or the AI with `speech_to_text` and `add_captions`: from speech, whole lines or word by word, burned in; SRT with the export | Word captions are many small clips, so changing a word later means making them again | 1 |
 | F37 | Lower Thirds | **Yes** | Graphics tab: Name banner (`lower_third`), kept above the app buttons on vertical videos | One design; colour can be chosen | 1 |
 | F38 | Callouts, Bounding Boxes & Pointer Arrows | **Yes** | Graphics tab: box, circle, underline, arrow or darkened surroundings (`callout`) | Stays in place; it doesn't follow a moving object | 2 |
 | F39 | Glassmorphism / Backing Pills / Drop Shadows | **Yes** | Graphics tab: Glass card (`glass_card`); captions have a dark box | Nothing known | 1 |
@@ -167,7 +182,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
-| F60 | Color Management & CST | **Yes** | Lumetri Color, with FilmCraft's camera log conversions | No choice of camera on upload | 1 |
+| F60 | Color Management & CST | **Yes** | Lumetri Color, with the engine's camera log conversions | No choice of camera on upload | 1 |
 | F61 | White Balance | **Yes** | Effects tab: Lumetri Color, temperature and tint | No automatic white balance | 1 |
 | F62 | Shot Matching | **Yes** | All commands and the AI tool: Apply Match; the AI can measure colours | No button yet | 2 |
 | F63 | Color Density (Subtractive) vs. Saturation | Partial | Lumetri curves | No film-density control | 3 |
@@ -216,11 +231,11 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
 | F88 | Resolution, Aspect Ratio & Frame Rate | **Yes** | New video: 9:16 for short and 16:9 for long, Full HD or 4K, 24 to 60 frames; change shape, or make a copy and switch between the two | Other shapes, such as 1:1 and 4:5, only through the AI tool | 1 |
-| F89 | VFR → CFR (Constant Frame Rate) Fix | **Yes** | FilmCraft keeps each frame's real time | Nothing known | 1 |
-| F90 | Container, Codec & Bitrate | **Yes** | Export: H.264, H.265 or ProRes; constant quality or a chosen bitrate | H.265 needs an NVIDIA card that can write it | 1 |
+| F89 | VFR → CFR (Constant Frame Rate) Fix | **Yes** | The engine keeps each frame's real time | Nothing known | 1 |
+| F90 | Container, Codec & Bitrate | **Yes** | Export: H.264, H.265 or ProRes; constant quality or a chosen bitrate. H.265 is only offered when the graphics card can write it | In Linux, H.265 needs an NVIDIA card. Build: write files on AMD and Intel cards there (VA-API) | 1 |
 | F91 | Chroma Subsampling (4:2:0 / 4:2:2 / 4:4:4) & Bit Depth | **Yes** | Export: ProRes keeps 10 bits and 4:2:2; H.264 is 8-bit 4:2:0 | No 4:4:4 | 2 |
-| F92 | Color Tags / Gamma Shift | **Yes** | FilmCraft writes the colour tags | The file check doesn't read them back | 1 |
-| F93 | Keyframe / GOP Interval & Audio Specs | **Yes** | FilmCraft's defaults: a keyframe every 2 seconds, AAC 320 kbps | Nothing known | 1 |
+| F92 | Color Tags / Gamma Shift | **Yes** | The engine writes the colour tags | The file check doesn't read them back | 1 |
+| F93 | Keyframe / GOP Interval & Audio Specs | **Yes** | The engine's defaults: a keyframe every 2 seconds, AAC 320 kbps | Nothing known | 1 |
 
 ### Workflow & Compliance
 
@@ -240,13 +255,13 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | H01 | Footage index | Partial | `study_material`: size, shots, tempo, loud and quiet parts of each file, kept with the project | What each shot shows must still be looked at and saved by the AI. No search | 1 |
 | H02 | Look and listen on demand | Partial | AI tools `look`, `measure_colour` and `listen` | `listen` gives loudness numbers. The AI can't hear the sound | 1 |
 | H03 | Evidence memory | **Yes** | `remember`, saved beside the project | Nothing known | 1 |
-| H04 | Source-to-timeline mapping | **Yes** | FilmCraft keeps words linked to the source | Nothing known | 1 |
+| H04 | Source-to-timeline mapping | **Yes** | The engine keeps words linked to the source | Nothing known | 1 |
 
 ### Planning
 
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
-| H05 | Brief | **Yes** | Assistant tab: Brief; `/api/notes/brief` | Nothing known | 1 |
+| H05 | Brief | **Yes** | Brief beside the chat; the AI fills it in with `save_brief` from what the person says | Nothing known | 1 |
 | H06 | Story and shot plan | **Yes** | AI tool `propose_plan`, shown shot by shot | Nothing known | 1 |
 | H07 | Whole-video shot assignment | Partial | The plan covers the whole video | Shots aren't linked to exact clips yet | 2 |
 
@@ -255,7 +270,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
 | H08 | Structured project | **Yes** | One project; people and AI tools use the same edit path | Nothing known | 1 |
-| H09 | Rich edit commands | **Yes** | `/api/edit`, `/api/recipe`, All commands; a written skill for each factor, which the AI finds with `find_skills` | Nothing known | 1 |
+| H09 | Rich edit commands | **Yes** | `/api/edit`, `/api/recipe`, All commands; a written skill for each factor, and `god`, the operator that every AI starts with and that chooses the skills | Nothing known | 1 |
 | H10 | All-or-nothing edits | **Yes** | An edit list is one undo step; if one part fails, nothing changes | Nothing known | 1 |
 | H11 | Outdated edits refused | **Yes** | Each edit needs the current version; old ones are refused | Nothing known | 1 |
 | H12 | Shared undo and history | **Yes** | Shared undo; AI edits are shown in the chat and marked on the timeline | Nothing known | 1 |
@@ -275,9 +290,9 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
 | H18 | Approval gates | **Yes** | Edits wait for the plan's approval; only a person can export | A new project has no plan, so small edits can start without one | 1 |
-| H19 | Style memory | **Yes** | Assistant tab: Your style, for every video; AI tool `learn_style` | One style for all videos, not one for each brand | 2 |
+| H19 | Style memory | **Yes** | Chat: Your taste, for every video; AI tool `learn_taste`; the skill `pioneer`. Notes what the person says, takes back, approves and exports, and measures the settings of each video | One taste for all videos, not one for each brand. It can't measure pace or feeling | 2 |
 | H20 | Review screen | Partial | Player, timeline, words, chat and plan approval | No comments or version compare | 1 |
 | H21 | Long jobs | Partial | Jobs with progress and cancel; a failed GPU export restarts on the CPU; recovery copies | A stopped export starts from the beginning | 1 |
-| H22 | Same input, same output | Partial | The CPU is the default | GPU files can differ slightly. Not measured | 1 |
+| H22 | Same input, same output | Partial | Choose the CPU in Export: its files are the same on every computer | GPU files differ slightly: see CPU and GPU rendering | 1 |
 | H23 | Safety and privacy | **Yes** | Only this computer can connect; the AI has no file, web or export tools; no logins are stored | An AI tool you open yourself keeps its own tools | 1 |
 | H24 | Test set with human scores | Partial | Export: score each video from 1 to 5 with a reason; the average is kept | You still have to score 10 to 20 real videos | 1 |

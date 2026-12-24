@@ -9,6 +9,8 @@
 
 # Built or downloaded again on each computer.
 /server/target/
+/server/memory/Cargo.lock
+/server/memory/target/
 node_modules/
 /package-lock.json
 .next/

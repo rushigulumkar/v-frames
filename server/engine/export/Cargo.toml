@@ -1,0 +1,47 @@
+# filmcraft-export, changed for v-frames. See ../README.md for what changed and why.
+[package]
+name = "filmcraft-export"
+description = "Export pipeline: parallel render → encode → mux, presets, progress/cancel"
+version = "0.21.1"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+repository = "https://github.com/storytold/filmcraft"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lib]
+# Upstream's own tests need its test files. v-frames tests these changes in server/src.
+test = false
+doctest = false
+
+[dependencies]
+filmcraft-time = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-frame = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-color = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-media = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-codecs = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-project = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-render = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-audio-dsp = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-geom = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-text = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-isobmff = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+craft-audio = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa", default-features = false, features = ["aac-decode", "aac-encode", "rayon", "ac3-decode", "mpa-decode", "mp3-decode", "decode-native", "symphonia", "opus-decode", "flac-decode", "flac-encode", "mp3-encode"] }
+craft-jpeg = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
+craft-png = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
+craft-exr = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
+craft-tga = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
+craft-tiff = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa", features = ["plain-rgba16"] }
+craft-dpx = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
+craft-video = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa", features = ["h264-decode", "h264-encode", "hevc-decode", "vp9-decode", "av1-decode", "vp8-decode", "mpeg2", "apv", "prores", "dnx", "threads", "rawvideo"] }
+craft-media = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa", default-features = false, features = ["mxf", "matroska"] }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+thiserror = "2"
+rayon = "1"
+log = "0.4"
+web-time = "1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "tiff", "bmp"] }

@@ -96,6 +96,8 @@ export function Materials() {
 function Item({ material: m, open, onToggle }: { material: Material; open: boolean; onToggle: () => void }) {
   const editor = useEditor();
   const [found, setFound] = useState("");
+  const [sure, setSure] = useState(false);
+  const used = [...editor.clips.values()].filter(({ clip }) => clip.item === m.item).length;
   const source = editor.notes?.sources[m.item];
   const picture = m.kind === "video" || m.kind === "image" || m.kind === "reference";
   const speech = m.kind === "video" || m.kind === "voiceover";
@@ -164,6 +166,29 @@ function Item({ material: m, open, onToggle }: { material: Material; open: boole
             />
           </label>
           {source?.madeWithAi && <p>Made with AI. Some platforms ask you to label this.</p>}
+          {sure ? (
+            <div className="sure" role="group" aria-label={`Delete ${m.name}?`}>
+              <p>
+                {used ? "It is used in your video and will be taken out of it too. " : "It will be taken out of this project. "}
+                Undo brings it back. The file stays on your computer.
+              </p>
+              <Action
+                className="danger"
+                onPress={async () => {
+                  if (await editor.act(`/api/items/${m.item}/delete`)) editor.tell(`Deleted ${m.name}. Undo brings it back.`);
+                }}
+              >
+                Delete
+              </Action>
+              <button type="button" autoFocus onClick={() => setSure(false)}>
+                Keep
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="quiet danger" onClick={() => setSure(true)}>
+              Delete…
+            </button>
+          )}
         </div>
       )}
     </div>

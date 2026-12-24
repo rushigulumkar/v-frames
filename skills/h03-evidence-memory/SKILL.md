@@ -25,7 +25,7 @@ Read the saved notes in `get_project`. Is there already a note about this? Then 
 2. Start with the kind: "FOUND", "DECIDED", "PERSON SAID", "PROBLEM", "DONE".
 3. One fact per note, understandable alone: "DECIDED: opening is the burnt loaf, file 4, second 31, because it shows the mistake first".
 4. Write the evidence: seen, measured, said by the person, or only assumed. Mark assumptions clearly.
-5. Preferences that apply to all future videos belong in `learn_style` (H19), not here.
+5. Preferences that apply to all future videos belong in `learn_taste` (H19), not here.
 6. At the end of a session save one summary: what is finished, what is open, what comes next.
 7. If the footage or the edit changed, check old notes before trusting them.
 

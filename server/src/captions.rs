@@ -53,6 +53,7 @@ pub fn create(s: &mut Session, r: &Request) -> Result<Value> {
     }
     let settings = s.active_sequence().map(|q| (q.settings.width, q.settings.height, q.video_tracks.len()));
     let (w, h, tracks) = settings.ok_or_else(|| AppError::bad("Open a project first"))?;
+    let frame = s.sequence_rate().tick_of(1).0.max(1);
     let words = words(s)?;
     if words.is_empty() {
         return Err(AppError::bad("There are no spoken words on the timeline yet. Turn the speech into text first."));
@@ -62,7 +63,7 @@ pub fn create(s: &mut Session, r: &Request) -> Result<Value> {
     }
     let edits = match r.style {
         Style::Lines => lines(w, h, r),
-        Style::Words => highlighted(&words, w, h, tracks, r),
+        Style::Words => highlighted(&words, w, h, tracks, frame, r),
     };
     engine::apply(s, EditRequest { version: r.version.clone(), label: "Add captions".into(), edits })
 }
@@ -112,11 +113,14 @@ fn groups(words: &[Word], size: usize) -> Vec<&[Word]> {
 }
 
 /// One text clip per spoken word: the whole group is shown and the word being said is coloured.
-/// FilmCraft can't colour words over time inside one caption (its issue 4982).
-fn highlighted(words: &[Word], w: u32, h: u32, tracks: usize, r: &Request) -> Vec<Edit> {
+/// The engine can't colour words over time inside one caption (its issue 4982).
+fn highlighted(words: &[Word], w: u32, h: u32, tracks: usize, frame: i64, r: &Request) -> Vec<Edit> {
     let (wide, high) = (f64::from(w), f64::from(h));
     let mut edits = vec![Edit::new("sequence.addTracks", json!({"video": 1, "audio": 0}))];
     let size = r.words_at_a_time.clamp(1, 6);
+    // speech doesn't keep to frames, so each word begins and ends on the nearest one, after the word before
+    let nearest = |time: i64| (time + frame / 2).div_euclid(frame);
+    let mut free = 0;
     for group in groups(words, size) {
         let text = group.iter().map(|word| word.text.as_str()).collect::<Vec<_>>().join(" ");
         let letters = text.chars().count().max(1) as f64;
@@ -125,11 +129,14 @@ fn highlighted(words: &[Word], w: u32, h: u32, tracks: usize, r: &Request) -> Ve
         let mut at = 0;
         for (i, word) in group.iter().enumerate() {
             let until = group.get(i + 1).map_or(word.end, |next| next.start);
-            let seconds = (until - word.start) as f64 / TICKS_PER_SECOND;
+            let from = nearest(word.start).max(free);
+            let frames = nearest(until) - from;
+            let (start, seconds) = (from * frame, (frames * frame) as f64 / TICKS_PER_SECOND);
             let length = word.text.chars().count();
-            if seconds > 0.0 {
+            if frames > 0 {
+                free = from + frames;
                 edits.push(Edit::new("graphics.newText", json!({
-                    "text": text, "time": word.start, "seconds": seconds, "track": tracks, "newClip": true, "size": size, "fontStyle": "Bold",
+                    "text": text, "time": start, "seconds": seconds, "track": tracks, "newClip": true, "size": size, "fontStyle": "Bold",
                     "position": [wide / 2.0, high * (1.0 - bottom_margin(w, h))],
                 })));
                 let clip = format!("${}/clip", edits.len());
@@ -144,7 +151,7 @@ fn highlighted(words: &[Word], w: u32, h: u32, tracks: usize, r: &Request) -> Ve
                     }
                     let quick = (seconds / 3.0).min(0.1);
                     for (after, scale) in [(0.0, 72.0), (quick, 108.0), (quick * 2.0, 100.0)] {
-                        let time = word.start + (after * TICKS_PER_SECOND) as i64;
+                        let time = start + (after * TICKS_PER_SECOND) as i64;
                         edits.push(Edit::new("effects.setParam", json!({"clip": clip, "effect": "motion", "param": "scale", "value": scale, "time": time, "keyframe": true, "interp": "easeOut"})));
                     }
                 }
@@ -164,6 +171,29 @@ mod tests {
         Word { text: text.into(), start: (start * TICKS_PER_SECOND) as i64, end: (end * TICKS_PER_SECOND) as i64 }
     }
 
+    /// At 30 frames a second.
+    const FRAME: i64 = 8_467_200_000;
+
+    /// Times as speech recognition really gives them: between frames, touching, and very short.
+    #[test]
+    fn real_speech_times_fit_every_frame_rate() {
+        let spoken = [
+            ("Good", 0.28, 0.36), ("morning,", 0.36, 0.9), ("this", 0.9, 1.04), ("is", 1.04, 1.16), ("a", 1.16, 1.18), ("short", 1.18, 1.44),
+            ("test", 1.44, 1.74), ("of", 1.74, 1.96), ("the", 1.96, 2.08), ("whole", 2.08, 2.26), ("pipeline.", 2.26, 2.92), ("We", 3.25, 3.32),
+            ("cut", 3.32, 3.52), ("it", 3.52, 3.53), ("I", 3.53, 3.54), ("mean", 3.54, 4.14),
+        ];
+        let words: Vec<Word> = spoken.iter().map(|(text, start, end)| word(text, *start, *end)).collect();
+        for fps in [23.976, 24.0, 25.0, 29.97, 30.0, 60.0] {
+            for pop in [false, true] {
+                let mut s = Session::default();
+                s.execute("file.newSequence", json!({"name": "Test", "width": 1080, "height": 1920, "fps": fps, "video": 3})).unwrap();
+                let frame = s.sequence_rate().tick_of(1).0;
+                let edits = highlighted(&words, 1080, 1920, 3, frame, &Request { pop, ..Request::default() });
+                engine::apply(&mut s, EditRequest { version: None, label: "Add captions".into(), edits }).unwrap_or_else(|e| panic!("{fps} fps: {}", e.message));
+            }
+        }
+    }
+
     #[test]
     fn groups_break_at_pauses_and_sentences() {
         let words = [word("So", 0.0, 0.2), word("listen.", 0.2, 0.6), word("This", 0.7, 0.9), word("is", 2.0, 2.1), word("it", 2.1, 2.2)];
@@ -174,13 +204,13 @@ mod tests {
     #[test]
     fn the_spoken_word_is_the_coloured_one() {
         let words = [word("Hi", 0.0, 0.3), word("Zoë", 0.4, 0.8)];
-        let edits = highlighted(&words, 1080, 1920, 3, &Request::default());
+        let edits = highlighted(&words, 1080, 1920, 3, FRAME, &Request::default());
         assert_eq!(edits.len(), 1 + 2 * 3);
         assert_eq!(edits[6].params["start"], 3);
         assert_eq!(edits[6].params["end"], 6);
         assert_eq!(edits[6].params["clip"], "$5/clip");
         // popping moves only the first word of a group
-        let popping = highlighted(&words, 1080, 1920, 3, &Request { pop: true, ..Request::default() });
+        let popping = highlighted(&words, 1080, 1920, 3, FRAME, &Request { pop: true, ..Request::default() });
         assert_eq!(popping.len(), edits.len() + 5);
         // the first word stays up until the second begins
         assert!((edits[1].params["seconds"].as_f64().unwrap() - 0.4).abs() < 1e-6);

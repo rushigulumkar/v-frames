@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { EditorProvider, useEditor } from "@/lib/editor";
 import { Assistant } from "./Assistant";
+import { Chat } from "./Chat";
 import { ClipPanel } from "./ClipPanel";
 import { CommandDialog } from "./CommandDialog";
+import { Divider } from "./Divider";
 import { ExportDialog } from "./ExportDialog";
 import { Library } from "./Library";
 import { Offline } from "./Offline";
@@ -14,6 +16,7 @@ import { TopBar } from "./TopBar";
 import { Transcript } from "./Transcript";
 import { Notices, Tabs } from "./ui";
 import { Viewer } from "./Viewer";
+import type { View } from "./ViewSwitch";
 
 export function Studio() {
   return (
@@ -24,10 +27,16 @@ export function Studio() {
 }
 
 type Dialog = "projects" | "export" | "commands" | null;
+const VIEW = "v-frames.view";
 
 function Workspace() {
   const { state, status, selected } = useEditor();
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [view, setView] = useState<View>(() => (typeof window !== "undefined" && localStorage.getItem(VIEW) === "editor" ? "editor" : "chat"));
+  const open = (next: View) => {
+    localStorage.setItem(VIEW, next);
+    setView(next);
+  };
   const [side, setSide] = useState<"assistant" | "clip">("assistant");
   const [bottom, setBottom] = useState<"timeline" | "words">("timeline");
   /** On a phone only one panel fits under the picture. */
@@ -46,13 +55,21 @@ function Workspace() {
 
   if (status === "offline") return <Offline />;
   if (!state) return <p className="waiting">Opening v-frames…</p>;
-  if (!state.sequence) return <ProjectDialog />;
+  if (view === "chat" || !state.sequence)
+    return (
+      <>
+        <Chat onView={open} onExport={() => setDialog("export")} />
+        {dialog === "export" && <ExportDialog onClose={() => setDialog(null)} />}
+        <Notices />
+      </>
+    );
 
   return (
     <div className="studio" data-phone={phone}>
-      <TopBar onProjects={() => setDialog("projects")} onExport={() => setDialog("export")} onCommands={() => setDialog("commands")} />
+      <TopBar onView={open} onProjects={() => setDialog("projects")} onExport={() => setDialog("export")} onCommands={() => setDialog("commands")} />
       <aside className="library" aria-label="Library">
         <Library />
+        <Divider name="library" label="Width of the library" edge="right" rest=".viewer" normal={300} />
       </aside>
       <Viewer />
       <aside className="side" aria-label="Assistant and clip settings">
@@ -66,6 +83,7 @@ function Workspace() {
           ]}
         />
         {side === "assistant" ? <Assistant /> : <ClipPanel />}
+        <Divider name="side" label="Width of the side panel" edge="left" rest=".viewer" normal={340} />
       </aside>
       <section className="bottom" aria-label="Timeline">
         <Tabs
@@ -78,6 +96,7 @@ function Workspace() {
           ]}
         />
         {bottom === "timeline" ? <Timeline /> : <Transcript />}
+        <Divider name="bottom" label="Height of the timeline" edge="top" rest=".viewer" normal={300} keep={180} />
       </section>
       <nav className="phone-nav" aria-label="Panels">
         {(

@@ -52,7 +52,7 @@ After the test on one clip, read its values back and `look`. Both show what you 
 
 ## Limits today
 
-You can't open files, import, export, use presets, turn speech into text or switch between videos. These need a person. Some engine settings are saved but not rendered, such as a keyframed speed curve.
+You can't open files, import, export, use presets or switch between videos. These need a person. Some engine settings are saved but not rendered, such as a keyframed speed curve.
 
 ## Done when
 

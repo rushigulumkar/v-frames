@@ -43,6 +43,14 @@ pub fn run(s: &mut Session, notes: &Notes) -> Result<Value> {
         add("fail", "Black gap", format!("Nothing is shown from {} to {} seconds", round(from), round(to)), Some(from));
     }
 
+    // a progress bar or a title can hide that there is no picture under it
+    let main: Vec<(f64, f64)> = shown.iter().filter(|c| c.track == 0 && !c.text).map(|c| (c.start, c.end)).collect();
+    if !main.is_empty() {
+        for (from, to) in empty(main, end).into_iter().filter(|(from, to)| to - from > 0.5 && shown.iter().any(|c| c.start < *to && c.end > *from)) {
+            add("look", "Empty main track", format!("V1 is empty from {} to {} seconds. Make sure what is above it fills the picture, or people see black.", round(from), round(to)), Some(from));
+        }
+    }
+
     let mut base: Vec<&Shown> = shown.iter().filter(|c| c.track == 0).collect();
     base.sort_by(|a, b| a.start.total_cmp(&b.start));
     for (i, clip) in base.iter().enumerate() {
@@ -129,7 +137,11 @@ fn down(shown: &str) -> Option<f64> {
 
 /// The stretches before `end` where no clip is shown.
 fn gaps(shown: &[Shown], end: f64) -> Vec<(f64, f64)> {
-    let mut parts: Vec<(f64, f64)> = shown.iter().map(|c| (c.start, c.end)).collect();
+    empty(shown.iter().map(|c| (c.start, c.end)).collect(), end)
+}
+
+/// The stretches before `end` that none of the parts covers.
+fn empty(mut parts: Vec<(f64, f64)>, end: f64) -> Vec<(f64, f64)> {
     parts.sort_by(|a, b| a.0.total_cmp(&b.0));
     let (mut found, mut at) = (Vec::new(), 0.0f64);
     for (from, to) in parts {
@@ -187,6 +199,7 @@ mod tests {
         assert_eq!(about(&plain), ["Opening", "Pace"]);
         s.execute("graphics.newText", json!({"text": "Low", "position": [540, 1800], "newClip": true, "frame": 330, "seconds": 1.0})).unwrap();
         let more = run(&mut s, &Notes::default()).unwrap();
+        assert!(!about(&plain).contains(&"Empty main track") && about(&more).contains(&"Empty main track"), "text over black was not named: {more}");
         assert!(about(&more).contains(&"Black gap") && about(&more).contains(&"Safe area"), "{more}");
         assert_eq!(more["result"], "fail");
     }

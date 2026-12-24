@@ -4,8 +4,10 @@ mod agent;
 mod captions;
 mod check;
 mod design;
+mod dictate;
 mod engine;
 mod error;
+mod files;
 mod hardware;
 mod materials;
 mod mcp;
@@ -14,8 +16,9 @@ mod policy;
 mod programs;
 mod recipes;
 mod review;
+mod scores;
 mod skills;
-mod style;
+mod taste;
 mod voice;
 
 use std::convert::Infallible;
@@ -23,7 +26,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::body::Body;
+use axum::body::{Body, Bytes};
 use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
@@ -40,7 +43,7 @@ use tower::ServiceExt;
 use tower_http::cors::CorsLayer;
 use tower_http::services::ServeFile;
 
-use crate::agent::{Agent, Tool};
+use crate::agent::{Agent, Change, Tool};
 use crate::engine::{Edit, EditRequest, Engine, ExportRequest, NewProject};
 use crate::error::{AppError, Result};
 use crate::materials::Kind;
@@ -51,12 +54,14 @@ use crate::recipes::Recipe;
 const PORT: u16 = 3013;
 const WEB_PORT: u16 = 3012;
 
+/// Pictures are big: their memory is kept for the next one.
+#[global_allocator]
+static MEMORY: vframes_memory::Keeping = vframes_memory::Keeping;
+
 struct Shared {
     engine: Arc<Engine>,
     agent: Arc<Agent>,
-    tools: Tools,
-    /// One voice at a time: each one loads its own speech model.
-    speaking: tokio::sync::Mutex<()>,
+    tools: Arc<Tools>,
 }
 
 type App = State<Arc<Shared>>;
@@ -68,15 +73,22 @@ async fn main() -> std::io::Result<()> {
     let data = std::env::var_os("VFRAMES_DATA").map_or_else(|| PathBuf::from("../data"), PathBuf::from);
     std::fs::create_dir_all(&data)?;
     let engine = Engine::open(&std::path::absolute(data)?)?;
+    engine.open_last().await;
+    let tools = Arc::new(Tools::new(engine.clone()));
     let shared = Arc::new(Shared {
         engine: engine.clone(),
-        agent: Agent::new(engine.clone(), PORT),
-        tools: Tools::new(engine.clone()),
-        speaking: tokio::sync::Mutex::default(),
+        agent: Agent::new(engine.clone(), tools.clone(), PORT),
+        tools,
     });
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", PORT)).await?;
     println!("v-frames server is ready. Open http://localhost:{WEB_PORT}");
     let work = tokio::spawn(engine.clone().run());
+    tokio::spawn(async {
+        loop {
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            vframes_memory::release_unused();
+        }
+    });
     let web = axum::serve(listener, router(shared.clone())).with_graceful_shutdown(async {
         let _ = tokio::signal::ctrl_c().await;
     });
@@ -110,13 +122,14 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/notes/brief", post(brief))
         .route("/api/notes/plan", post(plan))
         .route("/api/notes/source", post(source))
-        .route("/api/style", get(my_style).post(set_my_style))
+        .route("/api/taste", get(my_taste).post(change_taste))
         .route("/api/scores", get(scores).post(score))
         // materials
         .route("/api/luts", get(luts).post(add_lut).layer::<_, Infallible>(DefaultBodyLimit::max(64 * 1024 * 1024)))
         .route("/api/items/{item}/proxy", post(proxy))
-        .route("/api/materials/{kind}", post(upload).layer::<_, Infallible>(DefaultBodyLimit::disable()).layer::<_, Infallible>(from_the_web_app))
+        .route("/api/materials/{kind}", post(upload).layer::<_, Infallible>(DefaultBodyLimit::disable()).layer::<_, Infallible>(from_the_web_app.clone()))
         .route("/api/materials/{kind}/from-path", post(from_path))
+        .route("/api/items/{item}/delete", post(delete_material))
         .route("/api/items/{item}/thumb", get(thumb))
         .route("/api/items/{item}/waveform", get(waveform))
         .route("/api/items/{item}/beats", get(beats))
@@ -126,6 +139,7 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/voices/speak", post(speak))
         .route("/api/transcript", get(transcript).post(transcribe))
         .route("/api/captions", post(caption))
+        .route("/api/dictate", get(can_dictate).post(dictate).layer::<_, Infallible>(DefaultBodyLimit::max(dictate::MOST_BYTES)).layer::<_, Infallible>(from_the_web_app))
         // editing
         .route("/api/commands", get(commands))
         .route("/api/command", post(command))
@@ -138,9 +152,14 @@ fn router(shared: Arc<Shared>) -> Router {
         // finishing
         .route("/api/exports", get(reports).post(export))
         .route("/api/exports/{job}/file", get(exported))
+        .route("/api/exports/files", get(exported_files))
+        .route("/api/exports/files/{name}", get(exported_named))
         .route("/api/render-devices", get(|| async { Json(hardware::describe().await) }))
-        // the AI tool
+        // the AI
         .route("/api/agents", get(agents))
+        .route("/api/agents/{tool}", post(change_service))
+        .route("/api/agents/{tool}/models", get(models))
+        .route("/api/agents/{tool}/limit", get(limit))
         .route("/api/chat", get(history).post(send))
         .route("/api/chat/stop", post(stop))
         .route("/api/chat/new", post(start_again))
@@ -219,6 +238,7 @@ struct Decision {
 
 /// Approve the AI tool's plan, or take it away.
 async fn plan(State(app): App, Json(d): Json<Decision>) -> Answer {
+    let summary = app.engine.notes().await?.plan.map(|p| p.summary).unwrap_or_default();
     let changed = app.engine.change_notes(move |n| {
         let plan = n.plan.as_mut().ok_or_else(|| AppError::bad("There is no plan to decide on"))?;
         if d.approved {
@@ -228,7 +248,10 @@ async fn plan(State(app): App, Json(d): Json<Decision>) -> Answer {
         }
         Ok(())
     });
-    Ok(Json(json!(changed.await?)))
+    let changed = changed.await?;
+    let decision = if d.approved { "approved your plan" } else { "turned down your plan" };
+    app.engine.taste.person_did(&app.engine.project_name().await?, &format!("{decision}: {summary}"));
+    Ok(Json(json!(changed)))
 }
 
 #[derive(Deserialize)]
@@ -271,6 +294,10 @@ async fn from_path(State(app): App, Path(kind): Path<Kind>, Json(p): Json<FromPa
     Ok(Json(app.engine.add_material(p.path, kind).await?))
 }
 
+async fn delete_material(State(app): App, Path(item): Path<u64>) -> Answer {
+    Ok(Json(app.engine.delete_material(item).await?))
+}
+
 #[derive(Deserialize)]
 struct At {
     t: Option<i64>,
@@ -311,17 +338,9 @@ struct Speak {
 }
 
 async fn speak(State(app): App, Json(r): Json<Speak>) -> Answer {
-    // a project has to be open before minutes of speech are made for it
-    app.engine.notes().await?;
-    let title: String = r.text.split_whitespace().take(5).collect::<Vec<_>>().join(" ");
-    let path = app.engine.material_path(Kind::Voiceover, &format!("{} {title}.wav", voice::name(&r.voice)))?;
-    let _turn = app.speaking.lock().await;
-    voice::speak(&r.text, &r.voice, &path).await?;
-    let mut added = app.engine.add_material(path, Kind::Voiceover).await?;
-    let item = added["item"].as_u64().unwrap_or_default();
-    let made = Source { origin: format!("Pocket TTS, voice {}", voice::name(&r.voice)), licence: "Check the voice's licence before using it in an ad".into(), made_with_ai: true };
-    app.engine.change_notes(move |n| Ok(drop(n.sources.insert(item, made)))).await?;
+    let mut added = mcp::voice_over(&app.engine, &r.text, &r.voice).await?;
     if let Some(time) = r.place {
+        let item = added["item"].as_u64().unwrap_or_default();
         added["placed"] = mcp::run_recipe(&app.engine, None, Recipe::Place { item, onto: None, time: Some(time), exact: false }).await?;
     }
     Ok(Json(added))
@@ -347,6 +366,19 @@ async fn transcribe(State(app): App, Json(r): Json<Transcribe>) -> Answer {
     Ok(Json(app.engine.with(move |s| Ok(s.execute("transcript.generate", request)?)).await?))
 }
 
+async fn can_dictate(State(app): App) -> Answer {
+    Ok(Json(dictate::describe(speech_model(&app).await?)))
+}
+
+/// Turn a recording from the microphone into text for the message box.
+async fn dictate(State(app): App, sound: Bytes) -> Answer {
+    Ok(Json(dictate::write_down(speech_model(&app).await?, &sound).await?))
+}
+
+async fn speech_model(app: &Shared) -> Result<String> {
+    app.engine.with(|s| Ok(s.prefs.media_analysis.whisper_model.clone())).await
+}
+
 /// Waveform, colour circle and histogram of one moment, for the graphs beside the player.
 async fn scopes(State(app): App, Query(q): Query<At>) -> Answer {
     let mut request = json!({"scopes": ["parade", "waveform", "vectorscopeYuv", "histogram"], "waveformType": "luma", "columns": 96, "peaks": 48, "scale": 0.25});
@@ -360,26 +392,26 @@ async fn review_edit(State(app): App) -> Answer {
     Ok(Json(app.engine.review().await?))
 }
 
-async fn my_style(State(app): App) -> Json<Value> {
-    Json(json!({"text": style::style(&app.engine.folders.data)}))
+async fn my_taste(State(app): App) -> Json<Value> {
+    // without an open project there is simply nothing new to measure
+    let _ = app.engine.measure_video().await;
+    Json(app.engine.taste.all())
 }
 
-#[derive(Deserialize)]
-struct Text {
-    text: String,
-}
-
-async fn set_my_style(State(app): App, Json(t): Json<Text>) -> Answer {
-    style::set_style(&app.engine.folders.data, &t.text)?;
-    Ok(Json(json!({"text": t.text.trim()})))
+async fn change_taste(State(app): App, Json(c): Json<taste::Change>) -> Answer {
+    app.engine.taste.change(c)?;
+    Ok(Json(app.engine.taste.all()))
 }
 
 async fn scores(State(app): App) -> Json<Value> {
-    Json(style::summary(&style::scores(&app.engine.folders.data)))
+    Json(scores::summary(&scores::scores(&app.engine.folders.data)))
 }
 
-async fn score(State(app): App, Json(s): Json<style::Score>) -> Answer {
-    Ok(Json(style::score(&app.engine.folders.data, s)?))
+async fn score(State(app): App, Json(s): Json<scores::Score>) -> Answer {
+    let (project, stars, why) = (s.project.clone(), s.stars, s.why.trim().to_string());
+    let summary = scores::score(&app.engine.folders.data, s)?;
+    app.engine.taste.person_did(&project, format!("gave the finished video {stars} of 5 stars. {why}").trim());
+    Ok(Json(summary))
 }
 
 async fn luts(State(app): App) -> Answer {
@@ -417,7 +449,12 @@ async fn commands() -> Json<Value> {
 }
 
 async fn command(State(app): App, Json(c): Json<Edit>) -> Answer {
-    Ok(Json(app.engine.command(c).await?))
+    let undo = if c.id == "edit.undo" { app.engine.state().await?["undo"].as_str().map(String::from) } else { None };
+    let done = app.engine.command(c).await?;
+    if let Some(label) = undo.filter(|label| app.agent.made(label)) {
+        app.engine.taste.person_did(&app.engine.project_name().await?, &format!("took back your edit: {label}"));
+    }
+    Ok(Json(done))
 }
 
 async fn edit(State(app): App, Json(r): Json<EditRequest>) -> Answer {
@@ -463,8 +500,19 @@ async fn reports(State(app): App) -> Json<Value> {
     Json(app.engine.reports())
 }
 
+async fn exported_files(State(app): App) -> Answer {
+    Ok(Json(app.engine.exported_files()?))
+}
+
 async fn exported(State(app): App, Path(job): Path<u64>, request: Request) -> Result<Response> {
-    let path = app.engine.exported_file(job).await?;
+    serve(app.engine.exported_file(job).await?, request).await
+}
+
+async fn exported_named(State(app): App, Path(name): Path<String>, request: Request) -> Result<Response> {
+    serve(app.engine.exported_file_named(&name)?, request).await
+}
+
+async fn serve(path: PathBuf, request: Request) -> Result<Response> {
     match ServeFile::new(path).oneshot(request).await {
         Ok(response) => Ok(response.into_response()),
         Err(never) => match never {},
@@ -473,6 +521,18 @@ async fn exported(State(app): App, Path(job): Path<u64>, request: Request) -> Re
 
 async fn agents(State(app): App) -> Json<Value> {
     Json(app.agent.available().await)
+}
+
+async fn change_service(State(app): App, Path(tool): Path<Tool>, Json(change): Json<Change>) -> Answer {
+    Ok(Json(app.agent.change_service(tool, change).await?))
+}
+
+async fn models(State(app): App, Path(tool): Path<Tool>) -> Answer {
+    Ok(Json(app.agent.models(tool).await?))
+}
+
+async fn limit(State(app): App, Path(tool): Path<Tool>) -> Json<Value> {
+    Json(app.agent.limit(tool).await)
 }
 
 async fn history(State(app): App) -> Answer {

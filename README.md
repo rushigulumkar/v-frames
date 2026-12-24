@@ -1,10 +1,10 @@
 # v-frames
 
-A video editor that an AI tool and a person use together. The AI studies the footage, writes a plan, edits a real timeline and checks its own work. The person approves the plan, can change anything, and exports the video.
+A video editor you talk to. You say what you want; the AI studies the footage, writes a plan, edits a real timeline and checks its own work. You approve the plan, can change anything, and export the video.
 
-It runs on your own computer. The backend is Rust, built on [FilmCraft](https://github.com/storytold/filmcraft)'s engine. The editor is a Next.js web app that opens in any browser.
+It runs on your own computer. The backend is Rust, and the editor is a web app that opens in any browser.
 
-> **Status: early.** The server compiles on Linux and Windows. On Linux, an automatic test takes a video all the way: chat, plan, approval, edits, export and file check, with stand-ins for the three AI tools. Real footage, real AI chats and graphics cards are **not tested yet**.
+> **Status: early, and not finished.** Every change is built, started and played in Chromium, Firefox and WebKit on Linux, macOS and Windows. A test on Linux takes a video all the way: chat, plan, approval, edits, export and file check, with stand-ins for the AI tools. Claude Code and Antigravity have been used for real. **Not tested yet:** Codex and the services with a key, real filmed footage, and exports on any graphics card but one NVIDIA card in Linux inside Windows.
 
 The rules behind it are in [VISION.md](VISION.md).
 
@@ -12,38 +12,57 @@ The rules behind it are in [VISION.md](VISION.md).
 
 - **Materials:** raw videos, images, reference videos, voiceovers, music and sound effects, each kept apart.
 - **Shapes:** 9:16 for short videos and 16:9 for long ones, in Full HD or 4K.
-- **Voice:** text to speech with Pocket TTS, and speech to text for captions.
+- **Voice:** text to speech, speech to text for captions, and a microphone button in the chat to speak instead of type. All of it runs on your computer.
 - **Captions:** whole lines, or a few words at a time with the spoken word in colour.
-- **Editing:** a timeline, editing by words, cuts on the beat, punch-ins, speed ramps, music that drops under speech, and FilmCraft's effects.
+- **Editing:** a timeline, editing by words, cuts on the beat, punch-ins, speed ramps, music that drops under speech, and effects.
 - **Graphics:** name banners, callouts, glass cards, counters, bar charts, progress bars, split screens, watermarks and end cards.
-- **Export:** H.264, H.265 or ProRes, on the CPU, or on the GPU when the computer has one that works. Every finished file is checked for faults.
-- **Chat:** tell Claude Code, Codex or Antigravity what you want, in the app. It studies the footage, shows you a plan, edits the timeline once you approve, compares its work and fixes faults. Any other tool can connect through MCP.
-- **Skills:** [a written skill for each of the 121 factors](skills/README.md), which the AI reads before it does that kind of work.
+- **Export:** H.264, H.265 or ProRes, on the graphics card when the computer has one that works, or on the CPU. Every finished file is checked for faults.
+- **Chat:** the first screen. Say what you want and drop your files in. Claude, OpenAI, Gemini, OpenRouter, Ollama or another service answers with your own key, or Claude Code, Codex or Antigravity with your own account. It shows you a plan, edits the timeline once you approve, compares its work and fixes faults. Any other tool can connect through MCP.
+- **God, the operator:** you never choose a skill. [One skill](skills/god/SKILL.md) works out from your words what the job needs, picks from [a written skill for each of the 121 factors](skills/README.md), runs the stages and checks the quality. You decide what you want; it manages the work.
+- **Pioneer, the keeper of taste:** v-frames notes what you say, take back, approve and export. [Pioneer](skills/pioneer/SKILL.md) turns that into lessons about what you like, what you don't, and how you think about a video, and God follows them in every project, with every AI. It also counts the settings your videos mostly have. Each lesson shows in the chat, and under **Your taste** you can confirm, add or remove it. It is all in `data/taste.json` on your computer, and the AI you use reads it.
+- **Editor:** one click from the chat, for changing anything by hand. Drag the borders between the sections to change their size; double-click a border for the normal size.
 
-[docs/VFRAMES-CHECK.md](docs/VFRAMES-CHECK.md) lists what is there and what is missing, factor by factor.
+[docs/VFRAMES-CHECK.md](docs/VFRAMES-CHECK.md) lists what is there and what is missing, factor by factor. [docs/PIPELINE.md](docs/PIPELINE.md) explains how a video is made, stage by stage, with every address, what goes in and what comes out.
 
 ## Start it
 
-You need [Rust](https://rustup.rs) 1.95 or newer, [Node.js](https://nodejs.org) 20.9 or newer and, on Windows, the Visual Studio Build Tools with C++.
+v-frames runs on Windows, macOS and Linux, and you use it in any current browser: Chrome, Edge, Firefox or Safari. Install these once:
+
+| System | What you need |
+| --- | --- |
+| All | [Node.js](https://nodejs.org) 20.11 or newer, and [Rust](https://rustup.rs) 1.95 or newer |
+| Windows | Also the [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with "Desktop development with C++" |
+| macOS | Also Apple's command line tools: `xcode-select --install` |
+| Ubuntu, Debian | Also `sudo apt install build-essential` |
+| Fedora | Also `sudo dnf install gcc gcc-c++ make` |
 
 ```
 git clone https://github.com/rushigulumkar/v-frames.git
 cd v-frames
-npm install
 npm run dev
 ```
 
-Then open <http://localhost:3012>. `npm run dev` starts the Rust server and the web app together, and Ctrl+C stops both. The first start downloads and builds FilmCraft's engine, which takes a while. Until it is ready, the page says that the server isn't running, then opens the editor by itself.
+Then open <http://localhost:3012>. `npm run dev` starts the Rust server and the web app together, and Ctrl+C stops both. If something is missing on your computer, it says what, and how to get it.
 
-Optional: `pip install pocket-tts` for the voices.
+**The first start takes 10 to 30 minutes**, because it downloads and builds the editing engine. Until it is ready, the page says so, then opens the editor by itself. After that it starts in seconds.
 
-For the chat, install at least one of these and sign in to it once in a terminal. The app shows which ones it found.
+Optional, for the voices: `pip install pocket-tts "tokenizers<1"`. If your system doesn't let pip install programs, as on macOS with Homebrew and on newer Linux, use [uv](https://docs.astral.sh/uv/): `uv tool install pocket-tts --with "tokenizers<1"`.
+
+### Connect an AI
+
+Open the AI list under the message box and choose **AI settings**. There are two ways:
+
+**With your own key.** Enter a key for Claude, OpenAI, Gemini, OpenRouter or another service. It is saved in `data/ai-services.json` on your computer, is only sent to that service, and is never shown again. You pay the service for what you use. Ollama runs on your own computer and needs no key. For Claude, a sign-in with Anthropic's command line (`ant auth login`, [how to install it](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)) works too, without a key.
+
+**With a program you already use.** Install one of these and sign in to it once in a terminal:
 
 | Tool | Sign in with | What must be installed |
 | --- | --- | --- |
 | Claude Code | `claude auth login` | The `claude` command |
 | Codex | `codex login` | The `codex` command, not only the Codex app |
-| Antigravity | `agy` | The `agy` command, not only the Antigravity app |
+| Antigravity | `agy login --no-browser` | The `agy` command, not only the Antigravity app |
+
+**Linux inside Windows (WSL):** works, and is how v-frames is tested on a graphics card. Start it in Linux and open <http://localhost:3012> in your Windows browser.
 
 **Windows with Smart App Control on:** Windows blocks programs that were built on your own computer and aren't signed, and that includes this server. The message is `os error 4551`. Windows has no exception for a single program: you either turn Smart App Control off in Windows Security, which lowers the protection of the whole computer, or run v-frames on another system. Microsoft's [questions and answers](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions) say that recent Windows updates let you turn it on again without reinstalling.
 
@@ -57,8 +76,8 @@ Your videos, projects and exports stay in `data/`, which Git ignores.
 | `web/` | The Next.js and TypeScript editor on port 3012 |
 | `skills/` | One skill for each factor: when, how, starting values, checks and limits |
 | `scripts/` | `npm run dev`, and the check of the skills |
-| `tests/` | Edits and exports real videos through the chat, with stand-ins for the three AI tools |
-| `docs/` | The factor list and the checks against it |
+| `tests/` | Edits and exports real videos through the chat, with stand-ins for the AI tools and services. `start.mjs` does what a new user does, in three browsers |
+| `docs/` | The pipeline stage by stage, the factor list and the checks against it |
 | `research/`, `reference/` | Papers and other people's code, kept on the author's computer and left out of Git |
 
 The rules the server keeps:
@@ -66,19 +85,53 @@ The rules the server keeps:
 - An edit list is one undo step. If one part fails, nothing changes.
 - An edit based on an old version of the project is refused.
 - The AI's edits wait until a person approves its plan, and only a person can export.
-- The AI gets no file, web or export tools from v-frames.
+- The AI gets no web or export tools from v-frames, and opens no files. A voiceover is the only file it can make.
 - Only this computer can connect.
 
-## AI tools and logins
+## AI tools, keys and logins
+
+What you connect gets your messages, the words spoken in your footage and small pictures from your video. Your files stay on your computer. With a key for Claude, v-frames turns on Anthropic's fallback: if the model declines a request, another Claude model may answer.
 
 v-frames runs the official, unmodified Claude Code, Codex and Antigravity, and each person signs in to them themselves. In the chat they can use only v-frames' editing tools: no files, terminal or web. v-frames never asks for, stores or shares a login.
 
 **Before selling or hosting v-frames:** OpenAI does not allow the normal Codex login in commercial or hosted products, so Codex would need its "Sign in with ChatGPT" service or an API key. Anthropic requires its Commercial Terms if Claude Code is supplied with a product. H.264 and H.265 may need patent licences.
 
+## Use it, change it, contribute
+
+v-frames is open source under the [MIT licence](LICENSE). You may use it, also for paid work, change it, and build your own product with it, as long as you keep the licence text and the notices of the work it is built on.
+
+Want to improve v-frames itself? Copy it to your account (fork), make your change on a branch, and open a pull request. Nobody pushes to `main` directly: every change is tested automatically on Windows, macOS and Linux, and then waits for the owner's yes. [CONTRIBUTING.md](CONTRIBUTING.md) explains each step.
+
 ## Credits
 
-- **[FilmCraft](https://github.com/storytold/filmcraft)** by the ArtCraft team and contributors, MIT or Apache-2.0. v-frames uses its engine unchanged, at commit `323d345`. v-frames is a separate project and is not endorsed by the ArtCraft team. A packaged version of v-frames must include FilmCraft's licence and `NOTICE`, which also cover the fonts it carries.
-- **[Kinewright](https://github.com/CanadaApollo6/Kinewright)**, GPL-3.0. Ideas only: the conversation beside the picture, edit cards, transcript editing and safe edits. None of its code is used here.
-- **Research papers:** Cassette-Editor, VIVID, Video Harness and VE-Coder. Links are in [docs/VIDEO-EDITING-FACTORS.md](docs/VIDEO-EDITING-FACTORS.md#sources).
-- **[Pocket TTS](https://github.com/kyutai-labs/pocket-tts)** by Kyutai, a separate program that v-frames runs if it is installed. Check each voice's licence before you use it in an advert.
-- **[Next.js](https://nextjs.org)** and **[React](https://react.dev)**, MIT.
+v-frames stands on other people's work. Thank you to all of them.
+
+**Code that v-frames uses**
+
+| Project | What for | Licence |
+| --- | --- | --- |
+| [FilmCraft](https://github.com/storytold/filmcraft) and its [craft-libs](https://github.com/storytold/craft-libs), by the ArtCraft team and contributors | The editing engine: timeline, effects, drawing, sound, reading and exporting video. Used at commit `323d3456cd12bc3e4134421c413b636dd5064d9b`. Its drawing and export code is changed here for faster exports; [server/engine](server/engine/README.md) lists the changes | MIT or Apache-2.0 |
+| [Tokio](https://tokio.rs), [axum](https://github.com/tokio-rs/axum), [tower-http](https://github.com/tower-rs/tower-http) | The server | MIT |
+| [Rust](https://www.rust-lang.org), [Serde](https://serde.rs), [reqwest](https://github.com/seanmonstar/reqwest), [image](https://github.com/image-rs/image) | The server | MIT or Apache-2.0 |
+| [wgpu](https://wgpu.rs) | Drawing on the graphics card | MIT or Apache-2.0 |
+| [Anthropic's library for Rust](https://crates.io/crates/anthropic) | Talking to Claude | Apache-2.0 |
+| [Next.js](https://nextjs.org), [React](https://react.dev) | The web app | MIT |
+| [TypeScript](https://www.typescriptlang.org) | The web app's language | Apache-2.0 |
+
+These bring smaller libraries of their own. [server/Cargo.lock](server/Cargo.lock) and [web/package-lock.json](web/package-lock.json) list every one with its version.
+
+**Separate programs and models it can work with**
+
+- [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) by Kyutai, for voices. Check each voice's licence before you use it in an advert.
+- [Whisper](https://github.com/openai/whisper) by OpenAI, for speech to text.
+- Claude Code by Anthropic, Codex by OpenAI and Antigravity by Google, for the chat.
+
+**Ideas, without any of their code**
+
+- [Kinewright](https://github.com/CanadaApollo6/Kinewright), GPL-3.0: the conversation beside the picture, edit cards, transcript editing, safe edits, export checks and scoring by people.
+- *Cassette-Editor: An Agent Harness for Editing Video the Way You Do*, [arXiv:2610.37690](https://arxiv.org/abs/2610.37690): safe edits, rule checks, error messages and shared history.
+- *VIVID: A Visual Harness for Agentic Video Editing*, [arXiv:2611.20688](https://arxiv.org/abs/2611.20688): looking on demand, memory and output review.
+- *Video Harness: Evidence-Constrained Video Editing with Agentic Search*, [arXiv:2611.39366](https://arxiv.org/abs/2611.39366): story first, and choosing shots for the whole video.
+- *VE-Coder: Harnessing Coding Agents for Video Editing*, [arXiv:2612.36125](https://arxiv.org/abs/2612.36125): background reading.
+
+v-frames is a separate project. None of the people or companies above endorse it. If you give v-frames to others as a finished program, include FilmCraft's licences and [NOTICE](server/engine/NOTICE), which also cover the fonts it carries.

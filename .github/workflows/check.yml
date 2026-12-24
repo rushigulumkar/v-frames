@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     defaults: { run: { working-directory: server, shell: bash } }
     steps:
@@ -49,13 +49,14 @@ jobs:
           key: ${{ matrix.os }}-${{ hashFiles('server/Cargo.lock') }}-${{ github.run_id }}
           restore-keys: ${{ matrix.os }}-${{ hashFiles('server/Cargo.lock') }}-
       - run: cargo test --locked
+      - run: cargo test --release --manifest-path memory/Cargo.toml --target-dir target
       # chat, edit and export real videos; only the AI tools themselves are stand-ins
       - if: matrix.os == 'ubuntu-latest'
         run: cargo build --locked && node ../tests/chat.mjs target/debug/vframes-server ../results
       - if: always() && matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v4
         with: { name: videos, path: results, if-no-files-found: ignore, retention-days: 7 }
-      # FilmCraft takes long to compile, so keep it even when a test of ours fails
+      # The engine takes long to compile, so keep it even when a test of ours fails
       - if: always()
         uses: actions/cache/save@v4
         with:
@@ -64,3 +65,41 @@ jobs:
             ~/.cargo/git
             server/target
           key: ${{ matrix.os }}-${{ hashFiles('server/Cargo.lock') }}-${{ github.run_id }}
+
+  # what a new user does: download, `npm run dev`, open a browser
+  start:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            server/target
+          key: start-${{ matrix.os }}-${{ hashFiles('server/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: start-${{ matrix.os }}-${{ hashFiles('server/Cargo.lock') }}-
+      - name: Get the engines of Chrome, Firefox and Safari
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browsers" playwright@1
+          node "$RUNNER_TEMP/browsers/node_modules/playwright/cli.js" install --with-deps chromium firefox webkit
+      - run: node tests/start.mjs "$RUNNER_TEMP/browsers" results
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "start-${{ matrix.os }}", path: results, if-no-files-found: ignore, retention-days: 7 }
+      - if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            server/target
+          key: start-${{ matrix.os }}-${{ hashFiles('server/Cargo.lock') }}-${{ github.run_id }}

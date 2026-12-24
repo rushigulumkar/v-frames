@@ -31,7 +31,7 @@ export function Voice() {
       <h3>Text to speech</h3>
       {!list.ready && (
         <p className="problem">
-          Pocket TTS isn’t installed. Install it with <code>pip install pocket-tts</code>
+          Pocket TTS isn’t installed. Install it with <code>{'pip install pocket-tts "tokenizers<1"'}</code>
         </p>
       )}
       <label className="field">

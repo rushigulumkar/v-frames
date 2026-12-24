@@ -2,7 +2,7 @@
 
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError, get, isOffline, post } from "./api";
-import type { Tool, ChatMessage, CheckReport, Clip, EditReport, Job, Material, Notes, ProjectState } from "./types";
+import type { Agents, Tool, ChatMessage, CheckReport, Clip, EditReport, Job, Limit, Material, Notes, ProjectState, Tokens } from "./types";
 import { materials as listMaterials, snap } from "./values";
 
 export interface Notice {
@@ -18,12 +18,14 @@ type Event =
   | { type: "notes"; notes: Notes }
   | { type: "edited"; edit: EditReport }
   | { type: "checked"; job: number; report: CheckReport }
-  | { type: "chat"; working: boolean; typing?: string; message?: ChatMessage };
+  | { type: "chat"; working: boolean; typing?: string; message?: ChatMessage; used?: Tokens };
 
 export interface EditCommand {
   id: string;
   params?: Record<string, unknown>;
 }
+
+const LAST_AI = "v-frames.ai";
 
 function useEditorState() {
   const [state, setState] = useState<ProjectState | null>(null);
@@ -37,8 +39,12 @@ function useEditorState() {
   const [chat, setChat] = useState<ChatMessage[]>([]);
   const [typing, setTyping] = useState("");
   const [working, setWorking] = useState(false);
-  const [tool, setTool] = useState<Tool>("claude");
+  const [tokens, setTokens] = useState<Tokens | null>(null);
+  const [limits, setLimits] = useState<{ tool: Tool; limits: Limit[] | null } | null>(null);
+  const [agents, setAgents] = useState<Agents | null>(null);
+  const [picked, setPicked] = useState<Tool | null>(null);
   const version = useRef<string | null>(null);
+  const path = useRef<string | null>(null);
   const reading = useRef<Promise<void> | null>(null);
   const noticeId = useRef(0);
 
@@ -58,6 +64,7 @@ function useEditorState() {
 
   const show = useCallback((next: ProjectState) => {
     version.current = next.version;
+    path.current = next.project.path ?? null;
     setState(next);
     setStatus("ready");
     const alive = new Set([...(next.sequence?.video ?? []), ...(next.sequence?.audio ?? [])].flatMap((t) => t.items.map((c) => c.clip)));
@@ -78,15 +85,18 @@ function useEditorState() {
   const readAll = useCallback(async () => {
     try {
       await refresh();
-      const [found, talk, checks] = await Promise.all([
+      const [found, talk, checks, ais] = await Promise.all([
         get<Notes>("/api/notes").catch(() => null),
-        get<{ messages: ChatMessage[]; working: boolean; tool?: Tool }>("/api/chat").catch(() => ({ messages: [], working: false, tool: undefined })),
+        get<{ messages: ChatMessage[]; working: boolean; tool?: Tool | null; used?: Tokens }>("/api/chat").catch(() => ({ messages: [], working: false, tool: undefined, used: undefined })),
         get<Record<string, CheckReport>>("/api/exports").catch(() => ({})),
+        get<Agents>("/api/agents"),
       ]);
+      setAgents(ais);
       setNotes(found);
       setChat(talk.messages);
       setWorking(talk.working);
-      if (talk.tool) setTool(talk.tool);
+      setTokens(talk.used ?? null);
+      setPicked(talk.tool ?? (localStorage.getItem(LAST_AI) as Tool | null));
       setReports(checks);
     } catch (e) {
       fail(e);
@@ -101,7 +111,11 @@ function useEditorState() {
           void readAll();
           break;
         case "changed":
-          if (event.version !== version.current) refresh().catch(fail);
+          if (event.version !== version.current) {
+            // another window may have opened a different project, which has its own chat and notes
+            const before = path.current;
+            refresh().then(() => (path.current === before ? undefined : readAll()), fail);
+          }
           else setState((s) => s && { ...s, dirty: event.dirty, jobs: event.jobs });
           break;
         case "note":
@@ -112,13 +126,13 @@ function useEditorState() {
           break;
         case "edited":
           setByAgent((ids) => [...new Set([...ids, ...event.edit.added, ...event.edit.changed])]);
-          setChat((all) => [...all, { from: "edit", edit: event.edit }]);
           break;
         case "checked":
           setReports((all) => ({ ...all, [event.job]: event.report }));
           break;
         case "chat":
           setWorking(event.working);
+          if (event.used) setTokens(event.used);
           if (event.typing) setTyping((t) => t + event.typing);
           if (event.message) {
             const message = event.message;
@@ -176,7 +190,40 @@ function useEditorState() {
   const recipe = useCallback((name: string, inputs: object = {}) => act<EditReport>("/api/recipe", { version: version.current, recipe: name, ...inputs }), [act]);
   const command = useCallback((id: string, params: object = {}) => act<{ result: unknown }>("/api/command", { id, params }), [act]);
 
-  /** Send a message to the chosen AI tool. */
+  /** The AIs that can answer now: the person's own services first, then the programs. */
+  const ready = useMemo(
+    () => [
+      ...(agents?.services ?? []).filter((s) => !s.missing).map((s) => ({ id: s.id as Tool, name: s.name, model: s.model })),
+      ...(agents?.tools ?? []).filter((t) => t.installed && t.signedIn !== false).map((t) => ({ id: t.id as Tool, name: t.name, model: "" })),
+    ],
+    [agents],
+  );
+  const tool = ready.find((r) => r.id === picked)?.id ?? ready[0]?.id ?? null;
+  const setTool = useCallback((next: Tool) => {
+    localStorage.setItem(LAST_AI, next);
+    setPicked(next);
+  }, []);
+
+  // what is left changes with every answer, and also when Claude is used somewhere else
+  useEffect(() => {
+    if (!tool) return;
+    let current = true;
+    const look = () =>
+      get<{ limits: Limit[] | null }>(`/api/agents/${tool}/limit`).then(
+        ({ limits }) => current && setLimits({ tool, limits }),
+        () => {},
+      );
+    void look();
+    window.addEventListener("focus", look);
+    return () => {
+      current = false;
+      window.removeEventListener("focus", look);
+    };
+  }, [tool, working]);
+
+  const lookForAgents = useCallback(() => get<Agents>("/api/agents").then(setAgents, fail), [fail]);
+
+  /** Send a message to the chosen AI. */
   const ask = useCallback(
     async (text: string) => {
       try {
@@ -219,7 +266,8 @@ function useEditorState() {
   const items = useMemo(() => new Map<number, Material>((state ? listMaterials(state) : []).map((m) => [m.item, m])), [state]);
 
   return {
-    state, status, notes, reports, notices, selected, select, playhead, setPlayhead, seek, byAgent, setByAgent, chat, typing, working, tool, setTool, ask,
+    state, status, notes, reports, notices, selected, select, playhead, setPlayhead, seek, byAgent, setByAgent, chat, typing, working, tokens, limits, ask,
+    agents, setAgents, lookForAgents, ready, tool, setTool,
     clips, items, tell, fail, refresh, readAll, act, edit, recipe, command, switchProject,
   };
 }

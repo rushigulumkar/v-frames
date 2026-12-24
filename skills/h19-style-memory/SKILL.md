@@ -1,39 +1,39 @@
 ---
 name: h19-style-memory
-description: "Learn the person's lasting taste and rules, and use them in each new video without being told again. Use when a wish is repeated, when a correction shows a preference, and at the start of each project."
+description: "Write a lesson about the person's taste so well that it can be checked in any later video. Use with pioneer when a wish is repeated, when a correction shows a preference, or when old lessons are vague or disagree."
 ---
 
 # H19 · Style memory
 
 ## Goal
 
-The same correction is never needed twice.
+The same correction is never needed twice. `pioneer` runs the learning; this skill is about writing one good lesson.
 
 ## When to use it
 
 - "I never want ...", "always ...", or the same correction for the second time.
 - Not for a wish about one video only. That belongs in the notes (H03).
-- Not for guesses about the person.
+- Not for guesses about the person that none of their words support.
 
 ## Look first
 
-Read the style rules in `get_project` before planning. Does the new wish repeat, refine or contradict one of them?
+Read `taste` in `get_project`. Does the new wish repeat, refine or contradict one of the lessons?
 
 ## Steps
 
 1. Notice corrections. Behind "smaller, please" may be a rule: "captions no higher than 4%".
 2. Test it: does it hold for every video, or only for this one? If unsure, ask: "Shall I always do it like this?"
-3. Save it with `learn_style`, as a clear, checkable `rule`: "Captions: white, 2 to 3 words, yellow highlight, no bouncing".
+3. Save it with `learn_taste`, as one clear sentence with the person's own words in `said`: "Captions: white, 2 to 3 words, yellow highlight, no bouncing".
 4. Name the limits: "For reels: ..." or "For the cooking series: ...".
-5. Contradictions: ask which one counts, then save a new rule that names the old one: "Replaces: no music".
+5. Contradictions: ask which one counts, then send the old lesson's `id` with the new `text` and `turned`.
 6. Use the rules without discussion, and mention them briefly: "Without a logo at the start, as you prefer".
-7. If the brief contradicts a style rule, the brief counts for this video. Say so.
+7. If the brief contradicts a lesson, the brief counts for this video. Say so.
 
 ## Starting values
 
 | | Value |
 |---|---|
-| Save after | 1 clear "always", or 2 equal corrections |
+| Save after | The first clear sign. It stays a guess until an "always" or a second sign |
 | Useful rules in total | 10 to 30 |
 | Length of a rule | 1 sentence |
 | Topics | Captions, cuts, music, colour, text, endings, words to avoid |
@@ -53,7 +53,7 @@ Before delivery, go through the rules one by one: kept, or left on purpose with 
 
 ## Limits today
 
-There is one common list for all videos, not one per brand or client, so write the name of the series into the rule. You can add rules; the person changes and deletes them in the Assistant tab.
+There is one common list for all videos, not one per brand or client, so write the name of the series into the lesson. The person adds, confirms and removes lessons under "Your taste" in the chat.
 
 ## Done when
 

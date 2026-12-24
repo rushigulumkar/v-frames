@@ -3,8 +3,9 @@
 import { post } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
 import { FORMATS } from "@/lib/values";
+import { ViewSwitch, type View } from "./ViewSwitch";
 
-export function TopBar({ onProjects, onExport, onCommands }: { onProjects: () => void; onExport: () => void; onCommands: () => void }) {
+export function TopBar({ onView, onProjects, onExport, onCommands }: { onView: (view: View) => void; onProjects: () => void; onExport: () => void; onCommands: () => void }) {
   const { state, command, recipe, tell, refresh, fail } = useEditor();
   const settings = state?.sequence?.settings;
   if (!state || !settings) return null;
@@ -30,6 +31,7 @@ export function TopBar({ onProjects, onExport, onCommands }: { onProjects: () =>
   return (
     <header className="topbar">
       <strong>v-frames</strong>
+      <ViewSwitch view="editor" onView={onView} />
       <button type="button" className="quiet project-name" onClick={onProjects} title="Projects">
         {state.project.name}
       </button>

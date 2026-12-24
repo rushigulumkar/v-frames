@@ -14,13 +14,13 @@ The heavy work runs in a fast Rust program on your own computer: decoding, effec
 
 ## 3. Easy for editors to pick up
 
-If you have edited video before, you should feel at home: a player, a timeline, tracks, trimming, keyframes and the usual keyboard shortcuts. If you haven't, you can describe what you want in plain words and let the agent begin.
+If you have edited video before, you should feel at home: a player, a timeline, tracks, trimming, keyframes and the usual keyboard shortcuts. If you haven't, you describe what you want in a simple chat and let the agent begin. You never need to know which skill or tool a job needs: that is the operator's work.
 
 ## 4. Your footage stays yours
 
 Your videos, projects and exports live on your computer, and editing and rendering happen there. There is no v-frames account and no upload to us.
 
-The AI is your choice. If you connect one that runs online, such as Claude Code, the frames and words it looks at are sent to that company. The app must always make this clear, and editing by hand must always work without any AI.
+The AI is your choice. If you connect one that runs online, such as Claude or OpenAI, the frames and words it looks at are sent to that company. The app must always make this clear, and editing by hand must always work without any AI.
 
 ## 5. Made for agents from the start
 
@@ -36,9 +36,9 @@ Everything an agent needs is a proper tool, not a trick on top of the screen. Ag
 | Rule | Today | Still to do |
 | --- | --- | --- |
 | 1. Open to everyone | Public, MIT, with credits | Include every licence notice in packaged versions |
-| 2. Rust and browser | Server and web app work together; tested on Linux, compiled on Windows; one start command | Test on real computers with Windows, macOS and Linux |
-| 3. Easy to pick up | Player, timeline, trimming, colour graphs and basic shortcuts | More shortcuts and a keyframe list |
-| 4. Footage stays yours | Files stay local, and only this computer can connect | A clear notice before an online AI sees footage; support for an AI that runs locally |
-| 5. Made for agents | MCP, JSON API, chat and 121 skills; tested with stand-ins for the AI tools | Prove them with the real AI tools on real footage, then add the command line |
+| 2. Rust and browser | Server and web app work together; tested on Linux and in Linux inside Windows; one start command | Test on real computers with Windows, macOS and Linux |
+| 3. Easy to pick up | A simple chat as the first screen; player, timeline, trimming, colour graphs and basic shortcuts | More shortcuts and a keyframe list |
+| 4. Footage stays yours | Files stay local, only this computer can connect, AI settings say what is sent, and Ollama can run the AI locally | Prove a local AI on real edits |
+| 5. Made for agents | MCP, JSON API, chat, 121 factor skills and God, the operator that chooses from them; tested with stand-ins for the AI | Prove them with real AIs on real footage, then add the command line |
 
 The details are in [docs/VFRAMES-CHECK.md](docs/VFRAMES-CHECK.md).

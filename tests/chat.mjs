@@ -1,5 +1,6 @@
 // Edits and exports real videos through the chat, from the first message to the finished file.
-// Everything is real except the three AI tools, which tests/pretend-ai.mjs stands in for.
+// Everything is real except the AI: tests/pretend-ai.mjs stands in for the three AI tools, and
+// tests/pretend-service.mjs for the services that need a key.
 // Linux and macOS: node tests/chat.mjs <server program> <folder for the results>
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -7,6 +8,7 @@ import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
+import { pretendService } from "./pretend-service.mjs";
 
 const [program, results] = process.argv.slice(2).map((p) => resolve(p));
 const SERVER = "http://127.0.0.1:3013";
@@ -24,7 +26,8 @@ for (const name of ["claude", "codex", "agy"]) {
   chmodSync(join(bin, name), 0o755);
 }
 writeFileSync(join(bin, "package.json"), '{"type":"module"}');
-const server = spawn(program, { cwd: home, stdio: "inherit", env: { ...process.env, PATH: bin + delimiter + process.env.PATH, VFRAMES_DATA: join(home, "data") } });
+const service = await pretendService();
+const server = spawn(program, { cwd: home, stdio: "inherit", env: { ...process.env, PATH: bin + delimiter + process.env.PATH, VFRAMES_DATA: join(home, "data"), ANTHROPIC_BASE_URL: service.address } });
 let ended = false;
 server.once("exit", () => (ended = true));
 
@@ -43,16 +46,29 @@ async function until(what, seconds, look) {
   assert.fail(`${what} took longer than ${seconds} seconds`);
 }
 
+/** What each stand-in says it used, and whether it was added to the project's total. */
+function checkTokens(tool, before, { project, last }) {
+  const programs = { claude: [240, 200, 57], codex: [1000, 800, 50], antigravity: [1000, 700, 60] };
+  // a service counts every round on its own
+  const each = programs[tool] ?? [1240, 200, 57];
+  const rounds = programs[tool] ? 1 : last.input / each[0];
+  assert.ok(Number.isInteger(rounds) && rounds > 0, `${tool}: ${JSON.stringify(last)}`);
+  assert.deepEqual([last.input, last.cached, last.output], each.map((n) => n * rounds), tool);
+  for (const kind of ["input", "cached", "output"]) assert.equal(project[kind], before[kind] + last[kind], `${tool}: ${kind} of the whole project`);
+}
+
 /** Send a chat message that makes the tool do these calls, and read what each call answered. */
 async function chat(tool, words, calls) {
+  const before = (await call("/api/chat")).used;
   await call("/api/chat", { tool, text: `${words}\nCALL ${JSON.stringify(calls)}` });
-  const { messages } = await until(`${tool}'s answer`, 120, async () => {
+  const { messages, used } = await until(`${tool}'s answer`, 120, async () => {
     const now = await call("/api/chat");
     return !now.working && now;
   });
   const last = messages.at(-1);
   assert.equal(last.from, "assistant", JSON.stringify(last));
   assert.equal(last.by, tool);
+  checkTokens(tool, before.project, used);
   const answers = JSON.parse(last.text);
   answers.forEach((a) => step(`${tool}: ${a.tool} ${a.refused ? "refused" : a.isError ? `said no: ${a.text[0]}` : "worked"}`));
   return answers;
@@ -63,16 +79,22 @@ const works = (answers) => {
 };
 
 async function exportVideo(name, more = {}) {
-  const { job } = await call("/api/exports", { name, width: 1080, height: 1920, fps: 30, level_sound: true, srt: false, device: "cpu", ...more });
+  const started = Date.now();
+  const { job, device } = await call("/api/exports", { name, width: 1080, height: 1920, fps: 30, level_sound: true, srt: false, device: "cpu", ...more });
   const report = await until(`the export of ${name}`, 400, async () => {
     const failed = (await call("/api/state")).jobs.find((j) => j.id === job && j.finished && !j.result?.path);
     assert.ok(!failed, JSON.stringify(failed));
     return (await call("/api/exports"))[job];
   });
+  assert.equal(device, more.device ?? "cpu");
+  const { result } = (await call("/api/state")).jobs.find((j) => j.id === job);
+  step(`${name}: ${((Date.now() - started) / 1000).toFixed(1)} s with its check. ${JSON.stringify(result)}`);
   const file = Buffer.from(await (await fetch(`${SERVER}/api/exports/${job}/file`)).arrayBuffer());
   writeFileSync(join(results, `${name}.${more.format === "prores" ? "mov" : "mp4"}`), file);
   step(`${name}: ${(file.length / 1e6).toFixed(1)} MB, check says ${report.result}: ${report.findings.map((f) => `${f.level} ${f.about}`).join(", ")}`);
   assert.notEqual(report.result, "fail", JSON.stringify(report.findings));
+  const kept = (await call("/api/exports/files")).files.find((f) => f.bytes === file.length);
+  assert.equal(kept?.report?.result, report.result, "the finished video is not among the earlier exports with its check");
   return file;
 }
 async function picture(name, seconds) {
@@ -126,10 +148,11 @@ const upload = async (kind, name, bytes) => (await call(`/api/materials/${kind}?
 try {
   await until("the server's start", 60, () => fetch(`${SERVER}/api/health`).then((r) => r.ok, () => false));
   const { tools } = await call("/api/agents");
-  assert.deepEqual(tools.map((t) => [t.id, t.installed, t.signedIn]), [["claude", true, true], ["codex", true, true], ["antigravity", true, null]]);
+  assert.deepEqual(tools.map((t) => [t.id, t.installed, t.signedIn]), [["claude", true, true], ["codex", true, true], ["antigravity", true, true]]);
 
   // ---- Claude Code: a short from a photo and music ----
   await call("/api/projects", { name: "Chat test", width: 1080, height: 1920, fps: 30 });
+  assert.equal((await call("/api/chat")).tool, null, "an empty chat has no AI yet");
   const photo = await upload("image", "photo.png", png(1080, 1920));
   const music = await upload("music", "beat.wav", wav(12));
   step("materials added");
@@ -160,22 +183,47 @@ try {
   assert.equal(sound.item, music);
   works(
     await chat("claude", "Add the graphics", [
+      { tool: "edit", args: { version: "now", label: "End the music with the picture", edits: [{ id: "timeline.trim", params: { clip: sound.clip, edge: "out", delta: Math.round((shot.end - sound.end) * 254016000000) } }] } },
       recipe("lower_third", { title: "Asha Rao", subtitle: "Trail guide", start: 0.5, seconds: 3 }),
       recipe("counter", { from: 0, to: 1250, suffix: " m", start: 1, seconds: 3 }),
       recipe("progress_bar", {}),
-      { tool: "edit", args: { version: "now", label: "End the music with the picture", edits: [{ id: "timeline.trim", params: { clip: sound.clip, edge: "out", delta: Math.round((shot.end - sound.end) * 254016000000) } }] } },
-      { tool: "learn_style", args: { rule: "Yellow banners" } },
     ]),
   );
+
+  // Pioneer: what the person says is noted, becomes a lesson, and reaches the next project
+  const taste = async (tool, text = "Look") => JSON.parse((await chat(tool, text, [{ tool: "get_project" }]))[0].text[0]).taste;
+  const noticed = await taste("claude", "The banners are always yellow, please. And I don't like slow moves.");
+  assert.ok(noticed.notStudied.some((h) => h.text.startsWith("The banners are always yellow")), JSON.stringify(noticed));
+  // sent straight to the tools: in this test, a chat message would hold the invented words too
+  const lessons = [
+    { kind: "rule", topic: "graphics", text: "Name banners are yellow", said: ["the banners are always yellow"] },
+    { kind: "dislike", topic: "motion", text: "Moves are quick, never slow", said: ["I don't like slow moves"] },
+    { kind: "rule", topic: "colour", text: "Everything is pink", said: ["words nobody ever said"] },
+  ];
+  const { result: saved } = await call("/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "learn_taste", arguments: { lessons } } });
+  assert.equal(saved.isError, false, JSON.stringify(saved));
+  const learned = JSON.parse(saved.content[0].text);
+  assert.deepEqual(learned.lessons.map((l) => l.sure), [true, false, false], "only an always in the person's own words is sure at once");
+  await until("the lessons in the chat", 5, async () => (await call("/api/chat")).messages.some((m) => m.from === "learned" && m.lessons.length === 3));
+  assert.ok(!(await taste("claude")).notStudied.some((h) => h.text.includes("yellow")), "it is learned from only once");
+  const pink = (await call("/api/taste")).lessons.find((l) => l.text.includes("pink"));
+  await call("/api/taste", { remove: pink.id });
+  const [refused] = await chat("claude", "Again", [{ tool: "learn_taste", args: { lessons: [{ kind: "rule", topic: "colour", text: "everything is pink!", said: [] }] } }]);
+  assert.equal(refused.isError, true, "a removed lesson came back");
+  step("pioneer learned from the person's words, and forgot what they removed");
   const [, compared] = await chat("claude", "Check your work", [{ tool: "check_edit" }, { tool: "compare", args: { second: 2 } }, { tool: "look", args: { seconds: [1, 2] } }, { tool: "listen", args: { start: 0, seconds: 4 } }]);
   assert.equal(compared.pictures, 2);
   await picture("claude-2s", 2);
   await picture("claude-4s", 3.4);
 
   // the written skills are there to read
-  const [skills, skill] = works(await chat("claude", "Read how to do it", [{ tool: "find_skills", args: { job: "name banner" } }, { tool: "read_skill", args: { name: "F37" } }]));
+  const [skills, skill] = works(await chat("claude", "Read how to do it", [{ tool: "find_skills", args: { job: "name banner" } }, { tool: "read_skill", args: { names: ["F37", "f43-safe-areas", "god"] } }]));
   assert.ok(skills.skills.some((s) => s.name === "f37-name-banners"), JSON.stringify(skills));
   assert.match(JSON.stringify(skill), /Lower thirds/);
+
+  // the brief grows with what the person says
+  works(await chat("claude", "It is for Instagram", [{ tool: "save_brief", args: { goal: "Book a walk" } }, { tool: "save_brief", args: { platform: "Instagram Reels" } }]));
+  assert.deepEqual((await call("/api/notes")).brief, { goal: "Book a walk", audience: "", platform: "Instagram Reels", length: "", style: "" });
 
   // an old version is refused, and a group of edits that fails halfway changes nothing
   const before = (await call("/api/state")).version;
@@ -190,11 +238,69 @@ try {
   const scopes = await call(`/api/scopes?t=${254016000000}`);
   assert.equal(scopes.histogram.y.length, 256);
   assert.equal(Object.keys(scopes.parade.traces).length, 3);
-  assert.equal((await call("/api/style")).text, "- Yellow banners");
   const short = await exportVideo("short");
+  const mostly = Object.fromEntries((await call("/api/taste")).mostUsed.map((u) => [u.setting, u.value]));
+  assert.equal(mostly.shape, "vertical 1080 x 1920", JSON.stringify(mostly));
+  assert.equal(mostly.music, "with music");
+  assert.match(mostly.export, /^H264, \d+ x \d+/);
+
+  // ---- the services that need a key ----
+  await call("/api/agents/custom", { address: `${service.address}/v1`, key: "not-a-real-key", model: "pretend-1" });
+  await call("/api/agents/claudeapi", { key: "not-a-real-key" });
+  assert.deepEqual((await call("/api/agents/custom/models")).models.map((m) => m.id), ["pretend-1"]);
+  assert.ok(!JSON.stringify(await call("/api/agents")).includes("not-a-real-key"), "a key was sent to the browser");
+  for (const tool of ["custom", "claudeapi"]) {
+    const [, banner] = works(
+      await chat(tool, "Add my name", [
+        { tool: "read_skill", args: { names: ["F37", "F43"] } },
+        recipe("lower_third", { title: tool, subtitle: "Trail guide", start: 3.6, seconds: 1 }),
+        { tool: "look", args: { seconds: [4] } },
+      ]),
+    );
+    assert.ok(banner.added.length > 0, JSON.stringify(banner));
+    const [missing] = await chat(tool, "Look at something that isn't there", [{ tool: "study_material", args: { item: 987654 } }]);
+    assert.equal(missing.isError, true);
+    await call("/api/command", { id: "edit.undo", params: {} });
+  }
+  assert.deepEqual(service.problems, []);
+  assert.ok((await taste("claude")).notStudied.some((h) => h.person === "did" && h.text.startsWith("took back your edit: ")), "an edit the person took back was not noticed");
+
+  // ---- delete a material: it leaves the list and every video, and undo brings it back ----
+  const spare = await upload("voiceover", "spare.wav", wav(2));
+  works(await chat("claude", "Use it", [place(spare)]));
+  const uses = async (item) => {
+    const { sequence, project } = await call("/api/state");
+    return [[...sequence.video, ...sequence.audio].flatMap((t) => t.items).filter((c) => c.item === item).length, JSON.stringify(project).includes("spare.wav")];
+  };
+  const [clips] = await uses(spare);
+  assert.ok(clips > 0);
+  await call(`/api/items/${spare}/delete`, {});
+  assert.deepEqual(await uses(spare), [0, false]);
+  await call("/api/command", { id: "edit.undo", params: {} });
+  assert.deepEqual(await uses(spare), [clips, true]);
+  await call(`/api/items/${spare}/delete`, {});
+  const again = await fetch(`${SERVER}/api/items/${spare}/delete`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+  assert.equal(again.status, 404);
+  const kept = (await call("/api/chat")).messages.filter((m) => m.from === "edit");
+  assert.ok(kept.some((m) => m.edit.label === "End the music with the picture"), "the edits are saved with the chat");
+  step("a material was deleted, brought back and deleted again");
+
+  // ---- a new chat forgets the words, but the project keeps its token count ----
+  const counted = (await call("/api/chat")).used.project;
+  const fresh = await call("/api/chat/new", {});
+  assert.deepEqual([fresh.messages, fresh.used], [[], { project: counted, last: { input: 0, cached: 0, output: 0 } }]);
+  const left = { kind: "session", group: "session", only: null, left: 88, resets: "2030-01-01T10:20:00+00:00" };
+  assert.deepEqual(await call("/api/agents/claude/limit"), { limits: [left] });
+  assert.deepEqual(await call("/api/agents/codex/limit"), { limits: null });
+  const week = { kind: "weekly", group: "weekly", only: null, left: 75, resets: "2030-01-05T10:20:00Z" };
+  assert.deepEqual(await call("/api/agents/antigravity/limit"), { limits: [{ ...left, left: 50, resets: "2030-01-01T10:20:00Z" }, week] });
+  step(`the project used ${counted.input} input and ${counted.output} output tokens`);
 
   // ---- Codex: a second project that uses the first video as footage ----
   await call("/api/projects", { name: "Codex test", width: 1920, height: 1080, fps: 30 });
+  assert.equal((await call("/api/chat")).used.project.input, 0, "a new project starts at 0");
+  const remembered = (await taste("codex")).lessons.map((l) => l.text);
+  assert.deepEqual(remembered, ["Name banners are yellow", "Moves are quick, never slow"], "another AI in another project knows the taste");
   const footage = await upload("video", "short.mp4", short);
   const made = works(
     await chat("codex", "Make a landscape video", [
@@ -211,16 +317,27 @@ try {
   await picture("codex-3s", 3);
 
   // ---- Antigravity joins the same project ----
-  const [command, ...ours] = await chat("antigravity", "Finish it", [
-    { tool: "run_command" },
+  await call("/api/chat", { tool: "antigravity", text: `Run it\nCALL ${JSON.stringify([{ tool: "run_command" }, recipe("end_card", { title: "Never", seconds: 2 })])}` });
+  const stopped = await until("Antigravity to be stopped", 30, async () => {
+    const now = await call("/api/chat");
+    return !now.working && now.messages;
+  });
+  assert.equal(stopped.at(-1).from, "problem", JSON.stringify(stopped.at(-1)));
+  assert.match(stopped.at(-1).text, /run_command.*v-frames stopped it/);
+  step("antigravity: stopped when it started a tool of its own");
+  const ours = await chat("antigravity", "Finish it", [
     recipe("end_card", { title: "Follow for more", subtitle: "New trail every week", seconds: 2 }),
     { tool: "check_edit" },
   ]);
-  assert.equal(command.refused, true, "Antigravity was allowed to run a command");
   works(ours);
   await picture("antigravity-end", 6);
   await exportVideo("landscape", { width: 1920, height: 1080, megabits: 20 });
   await exportVideo("master", { width: 1280, height: 720, format: "prores", level_sound: false });
+  // the same video on the graphics card, where there is one
+  const devices = await call("/api/render-devices");
+  step(`graphics card: ${JSON.stringify(devices.gpu)}`);
+  if (devices.gpuUsable) await exportVideo("landscape-gpu", { width: 1920, height: 1080, megabits: 20, device: "gpu" });
+
   // a vertical copy, and back to the original
   works(await chat("codex", "Make a vertical copy", [recipe("format", { width: 1080, height: 1920, copy: true })]));
   const { videos } = await call("/api/state");
@@ -233,6 +350,7 @@ try {
   assert.equal((await call("/api/scores", { project: "Chat test", stars: 4, why: "" })).average, 4);
   step("all of it works");
 } finally {
+  service.close();
   server.kill("SIGINT");
   await pause(1500);
   if (!ended) server.kill("SIGKILL");

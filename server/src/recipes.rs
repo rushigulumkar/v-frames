@@ -281,7 +281,7 @@ fn format(s: &mut Session, width: u32, height: u32, copy: bool) -> Step<Value> {
 
 const RAMP_STEPS: i64 = 10;
 
-/// FilmCraft saves speed keyframes but doesn't render them yet, so a ramp is made of short pieces
+/// The engine saves speed keyframes but doesn't render them yet, so a ramp is made of short pieces
 /// whose speeds change little by little.
 fn speed_ramp(s: &mut Session, id: u64, from: f64, to: f64) -> Step<Value> {
     let clip = chosen(s, &[id])?.remove(0);

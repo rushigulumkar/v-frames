@@ -1,6 +1,6 @@
 ---
 name: basics
-description: "The shared rules for all other skills: how to read the project, make safe edits, count time, use tracks and report honestly. Read this first in every project."
+description: "The shared rules for all other skills: how to read the project, make safe edits, count time, use tracks and report honestly. Use in every project, together with god and pioneer."
 ---
 
 # Working basics
@@ -11,9 +11,9 @@ Good work with few mistakes, that the person can follow and take back.
 
 ## The order of work
 
-1. `get_project`: materials, clips, notes, brief, style rules and the `version`.
+1. `get_project`: materials, clips, notes, brief, the person's taste and the `version`.
 2. New video: understand the brief (H05), study the footage (H01), then `propose_plan` and wait for a yes (H18).
-3. Story and cuts first, then supporting shots, then text and graphics, then colour, then sound, then checks. Polishing something that is cut out later is wasted.
+3. Story and cuts first, then supporting shots, then colour, then text and graphics, then sound, then checks. Polishing something that is cut out later is wasted.
 4. For each job, open the skill that fits, and follow it.
 5. Small step, look, next step.
 6. `check_edit`, repair, and tell the person that the video is ready to export. Only a person can export.
@@ -25,7 +25,8 @@ Good work with few mistakes, that the person can follow and take back.
 - A later command can use what an earlier one made: `"$1/clips/0"`.
 - Prefer a recipe. If none fits, use `find_commands` (H09).
 - An added effect must be applied with `effects.apply` before its values can be set. Every picture clip already has `motion` and `opacity`, every sound clip has `volume`.
-- Some commands are only for people: opening, importing, exporting, presets, turning speech into text. Ask for them.
+- Speech becomes text with `speech_to_text`, a script becomes a voice with `make_voiceover`.
+- Some things are only for people: adding or deleting materials, exporting, presets, downloads. Ask for them.
 
 ## Time
 
@@ -49,7 +50,7 @@ A higher picture track covers the lower ones.
 
 1. What the person says now.
 2. The brief of this video.
-3. The saved style rules.
+3. Their taste, as `pioneer` knows it. Sure lessons come before guesses.
 4. The starting values in the skills.
 
 Starting values are places to begin, not laws. Look at the result and adjust. Platforms change their limits, so check the platform when it matters.

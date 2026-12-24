@@ -17,7 +17,7 @@ Footage and graphics feel designed together, and people recognise the channel at
 
 ## Look first
 
-1. Read the brief and saved style rules for brand colours.
+1. Read the brief and the person's taste for brand colours.
 2. `look` at 6 frames from the whole video. Which colours are really there? Skin, wood, sky, clothes.
 3. Find the strongest accidental colour. It will fight with your palette.
 
@@ -30,7 +30,7 @@ Footage and graphics feel designed together, and people recognise the channel at
 5. Use the accent for one meaning only: highlighted words, bars, buttons.
 6. Give recipes the exact values with `color`, such as "#ffd400".
 7. Keep logos and brand graphics above the look, so their colours stay exact.
-8. Offer two looks on the same three frames and let the person choose. Save the answer with `learn_style`.
+8. Offer two looks on the same three frames and let the person choose. Save the answer with `learn_taste`.
 
 ## Starting values
 

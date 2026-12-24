@@ -80,11 +80,21 @@ export interface Job {
   result: { path?: string; error?: string; encoder?: string; warnings?: string[] } | null;
 }
 
+/** What is in the exports folder, also from earlier days. */
+export interface ExportedFiles {
+  folder: string;
+  files: { name: string; bytes: number; made: number; report: CheckReport | null }[];
+  /** The export v-frames was writing when it stopped. Its half file is gone. */
+  cutOff: string | null;
+}
+
 export type Device = "cpu" | "gpu";
 
 export interface RenderDevices {
+  /** Used unless the person chooses. */
+  default: "cpu" | "gpu";
   cpu: { threads: number };
-  gpu: { name: string | null; draws: boolean; encodes: boolean };
+  gpu: { name: string | null; draws: boolean; encodes: boolean; encodesH265: boolean };
   gpuUsable: boolean;
 }
 
@@ -144,23 +154,89 @@ export interface CheckReport {
 }
 
 export interface ChatMessage {
-  from: "you" | "assistant" | "tool" | "note" | "problem" | "edit";
+  from: "you" | "assistant" | "tool" | "note" | "problem" | "edit" | "learned";
   text?: string | null;
   tool?: string;
   by?: Tool;
   edit?: EditReport;
+  /** What the AI learned about the person's taste. */
+  lessons?: Pick<Lesson, "id" | "kind" | "text">[];
 }
 
-export type Tool = "claude" | "codex" | "antigravity";
+export interface Used {
+  input: number;
+  /** The part of `input` that the AI had read before. */
+  cached: number;
+  output: number;
+}
+
+/** The tokens of the whole project and of the last message. */
+export interface Tokens {
+  project: Used;
+  last: Used;
+}
+
+/** One limit of the person's plan. It is about their whole account. */
+export interface Limit {
+  kind: string;
+  group: string;
+  /** The model it is for, if it isn't for all of them. */
+  only: string | null;
+  /** In percent. */
+  left: number;
+  resets: string | null;
+}
+
+/** Three programs with their own sign-in, and the services that v-frames talks to directly. */
+export type App = "claude" | "codex" | "antigravity";
+export type ServiceId = "claudeapi" | "openai" | "gemini" | "openrouter" | "ollama" | "custom";
+export type Tool = App | ServiceId;
 
 export interface AgentTool {
-  id: Tool;
+  id: App;
   name: string;
   installed: boolean;
   /** Null when the tool has no way to tell. */
   signedIn: boolean | null;
   /** What to type in a terminal to sign in. */
   signIn: string;
+}
+
+export interface Service {
+  id: ServiceId;
+  name: string;
+  model: string;
+  /** What it still needs before it can answer. */
+  missing: "key" | "address" | "model" | null;
+  keySaved: boolean;
+  /** Only for an address the person typed in. */
+  address: string | null;
+  keyPage: string | null;
+}
+
+export interface Agents {
+  /** Where any other tool can reach the editing tools. */
+  address: string;
+  tools: AgentTool[];
+  services: Service[];
+}
+
+export interface Lesson {
+  id: number;
+  kind: "rule" | "setting" | "like" | "dislike" | "thinking";
+  topic: string;
+  text: string;
+  videos: "every" | "vertical" | "wide";
+  /** Otherwise it is a guess that the person may correct. */
+  sure: boolean;
+  proof: { said: string; project: string; real: boolean }[];
+}
+
+export interface Taste {
+  lessons: Lesson[];
+  mostUsed: { setting: string; value: string; videos: number; of: number }[];
+  /** How many things the person said or did that nothing was learned from yet. */
+  waiting: number;
 }
 
 export interface Scores {

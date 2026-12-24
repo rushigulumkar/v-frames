@@ -22,7 +22,7 @@ You can answer "where does she laugh?" with a file and a second, without opening
 ## Steps
 
 1. `study_material` for each file you may use. Keep the size, frame rate, shots, loudest parts, quiet stretches and tempo.
-2. Speech: `get_transcript`. If there is none, ask the person to press the button that turns speech into text.
+2. Speech: `get_transcript`. If there is none, call `speech_to_text`.
 3. `look` at one moment per shot, up to 8 in one call. Long shots need the start, middle and end.
 4. Write one note per useful moment with `remember`: `item`, `second` and a `text` in a fixed form: size, subject, action, direction, quality. "Close-up, hands fold dough, moves left, sharp, usable 12 to 16".
 5. Note faults as well: blur, wind noise, a logo, a face that must be hidden.

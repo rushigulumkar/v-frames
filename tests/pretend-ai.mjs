@@ -2,8 +2,8 @@
 // Stands in for Claude Code, Codex and Antigravity in tests/chat.mjs. It speaks each tool's real
 // protocol and calls the real editing tools, but it doesn't think: the message says what to call,
 // as `CALL [{"tool": "...", "args": {...}}]`.
-import { readFileSync } from "node:fs";
-import { basename } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 
 const me = basename(process.argv[1]);
@@ -51,14 +51,25 @@ const input = async () => {
 
 if (me === "claude") {
   if (args[0] === "auth") print({ loggedIn: true });
-  else {
+  else if (args.includes("--input-format")) {
+    // what is left on the plan; it must be asked without a message to the AI
+    createInterface({ input: process.stdin }).on("line", (line) => {
+      const { type, request_id, request } = JSON.parse(line);
+      if (type !== "control_request") throw new Error(`a message was sent: ${line}`);
+      const limits = [{ kind: "session", group: "session", percent: 12, resets_at: "2030-01-01T10:20:00+00:00", scope: null }];
+      print({ type: "control_response", response: { subtype: "success", request_id, response: request.subtype === "get_usage" ? { rate_limits: { limits } } : {} } });
+    });
+  } else {
     const { mcpServers } = JSON.parse(readFileSync(args[args.indexOf("--mcp-config") + 1], "utf8"));
     print({ type: "system", subtype: "init", session_id: "claude-1" });
+    const usage = { input_tokens: 10, cache_creation_input_tokens: 30, cache_read_input_tokens: 200, output_tokens: 1 };
+    print({ type: "stream_event", event: { type: "message_start", message: { usage } } });
+    print({ type: "stream_event", event: { type: "message_delta", usage: { output_tokens: 7 } } });
     const said = await work(mcpServers.vframes.url, await input(), (tool, input) =>
       print({ type: "assistant", message: { content: [{ type: "tool_use", name: `mcp__vframes__${tool}`, input }] } }),
     );
     print({ type: "assistant", message: { content: [{ type: "text", text: said }] } });
-    print({ type: "result", is_error: false, result: said });
+    print({ type: "result", is_error: false, result: said, usage: { ...usage, output_tokens: 57 } });
   }
 } else if (me === "codex") {
   if (args[0] === "exec") {
@@ -68,9 +79,24 @@ if (me === "claude") {
       print({ type: "item.started", item: { type: "mcp_tool_call", server: "vframes", tool, arguments: input, status: "in_progress" } }),
     );
     print({ type: "item.completed", item: { type: "agent_message", text: said } });
-    print({ type: "turn.completed", usage: {} });
+    // like the real one, it counts from the start of its chat
+    const file = join(dirname(process.argv[1]), "codex-messages");
+    const count = 1 + (args.includes("resume") && existsSync(file) ? Number(readFileSync(file, "utf8")) : 0);
+    writeFileSync(file, String(count));
+    print({ type: "turn.completed", usage: { input_tokens: 1000 * count, cached_input_tokens: 800 * count, output_tokens: 50 * count } });
   }
+} else if (args[0] === "login") {
+  process.exit(args[1] === "--status" ? 0 : 1);
+} else if (args[0] === "usage") {
+  const buckets = [
+    { id: "gemini-weekly", window: "weekly", remaining_fraction: 0.75, reset_time: "2030-01-05T10:20:00Z" },
+    { id: "gemini-5h", window: "5h", remaining_fraction: 0.5, reset_time: "2030-01-01T10:20:00Z" },
+  ];
+  print({ status: "SUCCESS", command: { name: "usage", data: { groups: [{ name: "Gemini Models", buckets }] } } });
 } else {
+  // like the real one, it runs with all of its own tools when it can't find the agent
+  const agent = join(process.cwd(), ".agents", "agents", `${args[args.indexOf("--agent") + 1]}.md`);
+  const limited = existsSync(agent) && readFileSync(agent, "utf8").includes("\ntools: []\n");
   let address;
   const waiting = new Map();
   const send = (message) => print({ jsonrpc: "2.0", ...message });
@@ -86,9 +112,16 @@ if (me === "claude") {
     if (method === "session/prompt") {
       let asked = 0;
       const said = await work(address, params.prompt[0].text, async (tool, input) => {
-        const title = tool === "run_command" ? "Run a command" : `vframes/${tool}`;
-        const toolCall = { toolCallId: `${asked}`, title, kind: tool === "run_command" ? "execute" : "other", rawInput: input };
+        const own = tool === "run_command" || !limited;
+        const [name, rawInput] = own
+          ? ["run_command", { CommandLine: "date" }]
+          : asked % 2 // it uses both ways
+            ? [`mcp_vframes_${tool}`, input]
+            : ["call_mcp_tool", { ServerName: "vframes", ToolName: tool, Arguments: input }];
+        const toolCall = { toolCallId: `${asked}`, name, title: own ? "date" : `MCP Tool ${tool}`, kind: "execute", rawInput };
         update({ sessionUpdate: "tool_call", ...toolCall });
+        const turnUsage = { inputTokens: 100, outputTokens: 20, cachedReadTokens: 0, cachedWriteTokens: 0, thoughtTokens: 5, totalTokens: 120 };
+        update({ sessionUpdate: "usage_update", used: 120, size: 1048576, _meta: { antigravity: { turnUsage } } });
         const question = `ask-${++asked}`;
         const answer = new Promise((done) => waiting.set(question, done));
         const options = [{ optionId: "yes", name: "Allow", kind: "allow_once" }, { optionId: "no", name: "Reject", kind: "reject_once" }];
@@ -96,7 +129,9 @@ if (me === "claude") {
         return (await answer).outcome.optionId === "yes";
       });
       for (let i = 0; i < said.length; i += 500) update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: said.slice(i, i + 500) } });
-      send({ id, result: { stopReason: "end_turn" } });
+      const turnUsage = { inputTokens: 300, outputTokens: 60, cachedReadTokens: 700, cachedWriteTokens: 0, thoughtTokens: 5, totalTokens: 1060 };
+      update({ sessionUpdate: "usage_update", used: 1060, size: 1048576, _meta: { antigravity: { turnUsage } } });
+      send({ id, result: { stopReason: "end_turn", usage: turnUsage } });
     }
   });
 }

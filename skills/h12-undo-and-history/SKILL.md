@@ -51,7 +51,7 @@ The same applies to long-form and short-form.
 
 ## Limits today
 
-You can take back your own last edit, not any step in the history. Saved notes and style rules aren't part of the undo.
+You can take back your own last edit, not any step in the history. Saved notes and lessons about taste aren't part of the undo.
 
 ## Done when
 

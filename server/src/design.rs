@@ -750,6 +750,17 @@ mod tests {
     }
 
     #[test]
+    fn a_graphic_that_hangs_over_an_edge_shows_the_part_inside() {
+        let mut s = video(640, 360, 3.0);
+        for (position, x, y) in [([0.0, 180.0], 0.0, 0.5), ([320.0, 0.0], 0.5, 0.0), ([640.0, 180.0], 1.0, 0.5), ([320.0, 360.0], 0.5, 1.0)] {
+            let mut g = Graphic::new(When { start: 0.0, seconds: 3.0 }).unwrap();
+            g.shape(&mut s, "rectangle", position, [100.0, 100.0], json!({"fill_color": "#ff0000"})).unwrap();
+            let [red, green, _] = pixel(&mut s, 1.5, x, y);
+            assert!(red > 200 && green < 60, "{position:?}: {red} {green}");
+        }
+    }
+
+    #[test]
     fn a_spotlight_darkens_only_the_outside() {
         let mut s = video(640, 360, 3.0);
         let area = json!({"x": 0.4, "y": 0.4, "width": 0.2, "height": 0.2});

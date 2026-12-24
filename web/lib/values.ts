@@ -9,6 +9,17 @@ export const KINDS: { kind: Kind; name: string; one: string; accept: string }[] 
   { kind: "sound", name: "Sound effects", one: "sound effect", accept: "audio/*" },
 ];
 
+/** What a file most likely is, from its type and name. Null for a file that can't be used. */
+export function guessKind(file: File): Kind | null {
+  const name = file.name.toLowerCase();
+  const is = (type: string, endings: RegExp) => file.type.startsWith(`${type}/`) || endings.test(name);
+  if (is("image", /\.(png|jpe?g|webp|gif|bmp|tiff?|heic|avif)$/)) return "image";
+  if (is("video", /\.(mp4|mov|mkv|webm|avi|mxf|mts|m4v)$/)) return /(^|[^a-z])ref(erence)?([^a-z]|$)/.test(name) ? "reference" : "video";
+  if (!is("audio", /\.(wav|mp3|m4a|aac|flac|ogg|opus|aiff?)$/)) return null;
+  if (/voice|narrat|speech|(^|[^a-z])vo([^a-z]|$)/.test(name)) return "voiceover";
+  return /sfx|effect|whoosh|click|(^|[^a-z])pop([^a-z]|$)/.test(name) ? "sound" : "music";
+}
+
 export const FORMATS = [
   { id: "short", name: "Short, 9:16", use: "Reels, Shorts and TikTok", width: 1080, height: 1920 },
   { id: "short4k", name: "Short 4K, 9:16", use: "Reels at the highest quality", width: 2160, height: 3840 },

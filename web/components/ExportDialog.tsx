@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { get, post } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
-import type { CheckReport, Device, Finding, Job, RenderDevices, Scores } from "@/lib/types";
+import type { CheckReport, Device, ExportedFiles, Finding, Job, RenderDevices, Scores } from "@/lib/types";
 import { TICKS } from "@/lib/types";
 import { Action, Dialog } from "./ui";
 
@@ -17,7 +17,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [fps, setFps] = useState(Math.round(TICKS / (state?.frameTicks || 1)));
   const [levelSound, setLevelSound] = useState(true);
   const [srt, setSrt] = useState(false);
-  const [device, setDevice] = useState<Device>("cpu");
+  const [device, setDevice] = useState<Device | null>(null);
   const [format, setFormat] = useState<"h264" | "h265" | "prores">("h264");
   const [megabits, setMegabits] = useState(0);
   const [review, setReview] = useState<CheckReport | null>(null);
@@ -28,6 +28,11 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     get<CheckReport>("/api/review").then(setReview, fail);
   }, [state?.version, fail]);
+  const [files, setFiles] = useState<ExportedFiles | null>(null);
+  useEffect(() => {
+    get<ExportedFiles>("/api/exports/files").then(setFiles, fail);
+  }, [reports, fail]);
+  const chosen = device ?? devices?.default;
   const goTo = (second: number) => {
     seek(second * TICKS);
     onClose();
@@ -77,7 +82,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             <span>File type</span>
             <select value={format} onChange={(e) => setFormat(e.target.value as typeof format)}>
               <option value="h264">H.264, for posting</option>
-              <option value="h265" disabled={!devices?.gpu.encodes}>
+              <option value="h265" disabled={!devices?.gpu.encodesH265}>
                 H.265, smaller file
               </option>
               <option value="prores">ProRes, for more editing</option>
@@ -100,12 +105,12 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         <fieldset className="device">
           <legend>Render on</legend>
           <label>
-            <input type="radio" name="device" checked={device === "cpu"} onChange={() => setDevice("cpu")} />
+            <input type="radio" name="device" checked={chosen === "cpu"} onChange={() => setDevice("cpu")} />
             <b>CPU</b>
             <small>Same result on every computer</small>
           </label>
           <label data-off={!devices?.gpuUsable || undefined}>
-            <input type="radio" name="device" checked={device === "gpu"} disabled={!devices?.gpuUsable} onChange={() => setDevice("gpu")} />
+            <input type="radio" name="device" checked={chosen === "gpu"} disabled={!devices?.gpuUsable} onChange={() => setDevice("gpu")} />
             <b>GPU</b>
             <small>{gpuText(devices)}</small>
           </label>
@@ -134,6 +139,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       {jobs.map((job) => (
         <Exported key={job.id} job={job} report={reports[job.id]} onSeek={goTo} onFix={fix} />
       ))}
+      {files?.cutOff && <p className="problem">v-frames stopped while it was writing “{files.cutOff}”, so that file was removed. Export the video again.</p>}
+      {files && <Earlier files={files} shown={jobs.map((j) => j.result?.path ?? "")} />}
     </Dialog>
   );
 }
@@ -198,6 +205,30 @@ function Rating() {
     </div>
   );
 }
+
+/** Finished videos that are not in the list above, such as those from yesterday. */
+function Earlier({ files, shown }: { files: ExportedFiles; shown: string[] }) {
+  const earlier = files.files.filter((f) => !shown.some((path) => path.endsWith(`/${f.name}`) || path.endsWith(`\\${f.name}`)));
+  if (!earlier.length) return null;
+  return (
+    <section className="stack">
+      <h3>Earlier exports</h3>
+      <ul className="findings">
+        {earlier.map((f) => (
+          <li key={f.name} data-level={f.report?.result}>
+            <a href={`/api/exports/files/${encodeURIComponent(f.name)}`} download={f.name}>
+              {f.name}
+            </a>{" "}
+            {megabytes(f.bytes)}, {new Date(f.made * 1000).toLocaleString()}
+          </li>
+        ))}
+      </ul>
+      <p className="hint">They are in {files.folder}</p>
+    </section>
+  );
+}
+
+const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0)} MB`;
 
 function gpuText(devices: RenderDevices | null): string {
   if (!devices) return "Looking for a graphics card…";

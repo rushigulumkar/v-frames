@@ -26,7 +26,7 @@ Find out which kind of LUT it is. A conversion LUT expects flat log footage. A c
 2. Conversion LUT: apply it once, to the log clips only, before other colour work (F60).
 3. Creative look: correct the clip first (F54, F61), apply the look, then soften it. Put it on an adjustment layer (F13) and lower the layer's `opacity` when you want one strength for all.
 4. Look at skin after applying. If faces turn orange or grey, reduce the strength before touching anything else.
-5. For repeated designs, write the choices down with `learn_style`: title size, colours, positions, timing, sound. Use the same recipes with the same values next time: `lower_third`, `end_card`, `watermark`.
+5. For repeated designs, write the choices down with `learn_taste`: title size, colours, positions, timing, sound. Use the same recipes with the same values next time: `lower_third`, `end_card`, `watermark`.
 6. Built-in looks exist too: `lumetri.setLook` with a "builtin:" id, and `look_intensity` for strength.
 
 ## Starting values
@@ -50,7 +50,7 @@ Find out which kind of LUT it is. A conversion LUT expects flat log footage. A c
 
 ## Limits today
 
-There are no saved presets or editable template files. Recipes plus saved style rules take their place. The recipe `lut` sets the input conversion slot at full strength.
+There are no saved presets or editable template files. Recipes plus saved taste take their place. The recipe `lut` sets the input conversion slot at full strength.
 
 ## Done when
 

@@ -50,7 +50,7 @@ Choose one statement you made about the video and prove it from `get_project`. T
 
 ## Limits today
 
-The style rules, brief and notes are kept beside the timeline, not inside it. If somebody copies only the project file, they may be missing.
+The brief and notes are kept beside the timeline, not inside it, and the person's taste is kept for all projects together. If somebody copies only the project file, they may be missing.
 
 ## Done when
 
