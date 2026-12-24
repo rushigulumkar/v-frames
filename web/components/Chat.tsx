@@ -10,6 +10,7 @@ import { Materials } from "./Materials";
 import { ProjectsDialog } from "./Projects";
 import { TasteDialog } from "./TasteDialog";
 import { Tokens } from "./Tokens";
+import { ThemeSwitch } from "./ThemeSwitch";
 import { Tabs } from "./ui";
 import { Viewer } from "./Viewer";
 import { ViewSwitch, type View } from "./ViewSwitch";
@@ -63,20 +64,23 @@ export function Chat({ onView, onExport }: { onView: (view: View) => void; onExp
         <button type="button" className="quiet narrow" aria-expanded={list} onClick={() => setList(true)}>
           Videos
         </button>
+        {!starting && <h1>{project}</h1>}
+        <span className="grow" />
         {!starting && (
           <>
-            <h1>{project}</h1>
-            <span className="grow" />
             <button type="button" className="quiet" disabled={!state?.undo || working} title={state?.undo ? `Undo ${state.undo}` : undefined} onClick={() => void command("edit.undo")}>
               Undo
             </button>
             <button type="button" className="quiet" aria-pressed={beside} onClick={() => setBeside(!beside)}>
               Preview
             </button>
-            <button type="button" className="primary" disabled={!state?.sequence?.duration} onClick={onExport}>
-              Export
-            </button>
           </>
+        )}
+        <ThemeSwitch />
+        {!starting && (
+          <button type="button" className="primary" disabled={!state?.sequence?.duration} onClick={onExport}>
+            Export
+          </button>
         )}
       </header>
       <nav className="videos" aria-label="Your videos">

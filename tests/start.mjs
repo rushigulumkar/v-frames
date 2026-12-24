@@ -73,6 +73,18 @@ async function tryIn(engine, address) {
     step(`${name}: plays`);
     await page.screenshot({ path: join(results, `${name}-editor.png`) });
 
+    // the theme changes at once, and is still the same after a reload
+    const ground = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const change = page.getByRole("button", { name: "Change between light and dark" });
+    const before = await ground();
+    await change.click();
+    const after = await ground();
+    assert.deepEqual([before, after].sort(), ["rgb(21, 21, 21)", "rgb(244, 238, 219)"]);
+    await page.reload();
+    await change.waitFor();
+    assert.equal(await ground(), after, "the theme was forgotten");
+    await page.screenshot({ path: join(results, `${name}-theme.png`) });
+
     await page.getByRole("button", { name: "Export", exact: true }).first().click();
     await page.getByRole("button", { name: "Export video" }).waitFor();
     await page.locator('input[name="device"]:checked').waitFor({ state: "attached", timeout: 90_000 });
