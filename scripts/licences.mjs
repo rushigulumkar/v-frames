@@ -79,7 +79,7 @@ function rust() {
       name: p.name,
       version: p.version,
       licence: p.license ?? "",
-      authors: p.authors.map((a) => a.replace(/\s*<.*>/, "")).join(", "),
+      authors: p.authors.map((a) => a.split("<")[0].trim()).join(", "),
       link: p.source?.startsWith("registry") ? `https://crates.io/crates/${p.name}/${p.version}` : (p.repository ?? ""),
       folder: dirname(p.manifest_path),
       git: !p.source?.startsWith("registry"),
