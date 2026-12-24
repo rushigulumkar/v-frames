@@ -37,7 +37,7 @@ export function Tokens() {
       {project.input + project.output > 0 ? (
         <p title={`${spell("This project", project)}${last.input + last.output > 0 ? `\n${spell("Last message", last)}` : ""}\nReused means the AI had read it before. That usually costs much less.`}>
           <span>
-            Tokens in this project: <b>{short.format(project.input)}</b> input{project.cached > 0 && <span className="extra"> ({short.format(project.cached)} reused)</span>}, <b>{short.format(project.output)}</b> output
+            Tokens in this project: <b>{short.format(project.input)}</b> input{project.cached > 0 && ` (${short.format(project.cached)} reused)`}, <b>{short.format(project.output)}</b> output
           </span>
           {last.input + last.output > 0 && (
             <span>
@@ -51,7 +51,7 @@ export function Tokens() {
       {!known && tool === "claude" && <p>Your whole Claude plan: looking…</p>}
       {known?.limits && (
         <p className="whats-left" title="Every project shares this, and so does Claude everywhere else you use it. Claude gives it in percent, not in tokens.">
-          <span className="extra">Your whole Claude plan</span>
+          <span>Your whole Claude plan</span>
           {known.limits.map((limit) => (
             <Left key={limit.kind + limit.only} limit={limit} />
           ))}

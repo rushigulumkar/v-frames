@@ -5,7 +5,6 @@ import { post } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
 import { Composer, useFiles } from "./Composer";
 import { Conversation } from "./Conversation";
-import { Tokens } from "./Tokens";
 
 /** The same chat, as a panel in the editor. */
 export function Assistant() {
@@ -28,7 +27,6 @@ export function Assistant() {
           New chat
         </button>
       </Composer>
-      <Tokens />
     </div>
   );
 }
