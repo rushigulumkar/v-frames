@@ -7,6 +7,8 @@ import type { ChatMessage, EditReport, Tool } from "@/lib/types";
 import { Action } from "./ui";
 
 const TOOL_WORDS: Record<string, string> = {
+  edit: "Edited",
+  recipe: "Edited",
   get_project: "Read the project",
   get_transcript: "Read the spoken words",
   find_commands: "Looked up editing commands",
@@ -39,9 +41,11 @@ type Block = { steps: ChatMessage[] } | { message: ChatMessage };
 /** What the AI did between two answers belongs together. */
 function blocks(chat: ChatMessage[]): Block[] {
   const all: Block[] = [];
+  // chats from before edits were saved only have the calls
+  const saved = chat.some((m) => m.from === "edit");
   for (const m of chat) {
     // an edit shows as its result, which has its own message
-    if (m.from === "tool" && (m.tool === "edit" || m.tool === "recipe")) continue;
+    if (saved && m.from === "tool" && (m.tool === "edit" || m.tool === "recipe")) continue;
     const last = all.at(-1);
     if (m.from !== "tool" && m.from !== "edit") all.push({ message: m });
     else if (last && "steps" in last) last.steps.push(m);

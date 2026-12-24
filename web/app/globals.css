@@ -134,7 +134,7 @@ progress { width: 100%; }
 .guides i { position: absolute; inset: 5% 5% 12%; border: 1px solid #fff; outline: 1px solid rgb(0 0 0 / 60%); }
 .guides[data-tall] i { inset: 11% 11% 20% 6%; }
 .guides span { position: absolute; bottom: 2%; left: 5%; right: 5%; font-size: 11px; text-align: center; background: rgb(0 0 0 / 70%); }
-.transport { display: flex; align-items: center; gap: 12px; padding: 8px 14px 12px; }
+.transport { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 14px 12px; }
 .transport .play { min-width: 70px; }
 .transport output, .ruler { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .transport input[type="range"] { flex: 1; min-width: 60px; }
