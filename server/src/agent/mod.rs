@@ -264,7 +264,7 @@ impl Agent {
                 let service = self.services.get(tool);
                 json!({
                     "id": tool, "name": tool.name(), "model": service.model, "missing": tool.missing(&service), "keySaved": !service.key.is_empty(),
-                    "address": if tool == Tool::Custom { Some(service.address) } else { None }, "keyPage": tool.key_page(),
+                    "address": if tool == Tool::Custom { Some(service.address) } else { None }, "keyPage": tool.key_page(), "limit": service.limit,
                 })
             })
             .collect();
@@ -356,6 +356,35 @@ impl Agent {
         self.chat().saved.messages.iter().any(|m| m["from"] == "edit" && m["edit"]["label"] == label)
     }
 
+    /// A project gets another name or goes away: not while its AI is at work.
+    pub fn free(&self, project: &str) -> Result<()> {
+        let chat = self.chat();
+        if chat.stop.is_some() && chat.project == project { Err(AppError::busy("The assistant is still working on this project. Stop it, or wait for its answer.")) } else { Ok(()) }
+    }
+
+    /// Another project can only be opened once the AI is done: it works on the open one.
+    pub fn idle(&self) -> Result<()> {
+        if self.chat().stop.is_some() { Err(AppError::busy("The assistant is still working. Stop it, or wait for its answer.")) } else { Ok(()) }
+    }
+
+    /// Read the chat again from its file, which has moved.
+    pub async fn moved(&self, project: &str) {
+        {
+            let mut chat = self.chat();
+            if chat.project == project {
+                *chat = Chat::default();
+            }
+        }
+        *self.memory.lock().await = Memory::default();
+    }
+
+    /// Say in the chat what the person did outside of it.
+    pub async fn note(&self, text: &str) {
+        if let Ok(project) = self.follow_project().await {
+            self.add(&project, json!({"from": "note", "text": text}));
+        }
+    }
+
     pub fn stop(&self) {
         // it stays set until the answer has really ended, so a new message can't cross the old one
         if let Some(stop) = &self.chat().stop {
@@ -391,6 +420,9 @@ impl Agent {
             chat.saved.last = Used::default();
             (chat.saved.sessions.get(&tool).cloned(), earlier(&chat.saved.messages))
         };
+        if let Err(e) = self.engine.keep_open_version(text.clone()).await {
+            eprintln!("An earlier version could not be kept: {}", e.message);
+        }
         self.engine.taste.person_said(&project, &text);
         self.add(&project, json!({"from": "you", "text": text}));
         self.show_used();
@@ -573,11 +605,14 @@ struct Turn<'a> {
     used: Used,
     /// How much of the part it is writing now is in `used` already.
     wrote: u64,
+    /// The person's own limit for one message, for a service that costs money.
+    limit: u64,
 }
 
 impl<'a> Turn<'a> {
     fn new(agent: &'a Agent, job: &'a Job) -> Self {
-        Self { agent, job, tools: 0, used: Used::default(), wrote: 0 }
+        let limit = if job.tool.is_service() { agent.services.get(job.tool).limit } else { 0 };
+        Self { agent, job, tools: 0, used: Used::default(), wrote: 0, limit }
     }
 
     /// From now on this message used so much.
@@ -627,6 +662,10 @@ impl<'a> Turn<'a> {
             Step::Used(more) => {
                 self.wrote = 0;
                 self.count(self.used + more);
+                let used = self.used.input + self.used.output;
+                if self.limit > 0 && used >= self.limit {
+                    return Err(AppError::internal(format!("It used {used} tokens for one message. Your limit is {}, so it was stopped. What is done so far stays. Send another message to go on, or change the limit in AI settings.", self.limit)));
+                }
             }
             Step::Wrote(all) => {
                 let more = all.saturating_sub(self.wrote);

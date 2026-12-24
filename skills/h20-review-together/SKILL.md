@@ -49,7 +49,7 @@ Count: as many answers as comments. `look` at each changed place. Nothing that w
 
 ## Limits today
 
-There is no comment tool on the picture and no view of two versions side by side. Seconds, markers and the chat replace them.
+"Comment here" in the player starts a message with the second in it. The person can keep versions and go back to one, but can't see two side by side.
 
 ## Done when
 

@@ -3,6 +3,7 @@
 import { post } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
 import { FORMATS } from "@/lib/values";
+import { ThemeSwitch } from "./ThemeSwitch";
 import { ViewSwitch, type View } from "./ViewSwitch";
 
 export function TopBar({ onView, onProjects, onExport, onCommands }: { onView: (view: View) => void; onProjects: () => void; onExport: () => void; onCommands: () => void }) {
@@ -80,6 +81,7 @@ export function TopBar({ onView, onProjects, onExport, onCommands }: { onView: (
       <button type="button" className="quiet all-commands" onClick={onCommands} title="Ctrl K">
         All commands
       </button>
+      <ThemeSwitch />
       <button type="button" className="primary" onClick={onExport} disabled={!state.sequence?.duration}>
         Export
       </button>

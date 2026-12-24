@@ -5,19 +5,23 @@ mod captions;
 mod check;
 mod design;
 mod dictate;
+mod disk;
 mod engine;
 mod error;
 mod files;
+mod footage;
 mod hardware;
 mod materials;
 mod mcp;
 mod notes;
 mod policy;
 mod programs;
+mod projects;
 mod recipes;
 mod review;
 mod scores;
 mod skills;
+mod sounds;
 mod taste;
 mod voice;
 
@@ -52,6 +56,8 @@ use crate::notes::{Approval, Brief, Source};
 use crate::recipes::Recipe;
 
 const PORT: u16 = 3013;
+/// The largest LUT file that may be added or used.
+pub const MOST_LUT_BYTES: usize = 64 * 1024 * 1024;
 const WEB_PORT: u16 = 3012;
 
 /// Pictures are big: their memory is kept for the next one.
@@ -117,6 +123,14 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/projects", get(projects).post(new_project))
         .route("/api/projects/open", post(open_project))
         .route("/api/projects/save", post(save))
+        .route("/api/projects/rename", post(rename_project))
+        .route("/api/projects/delete", post(delete_project))
+        .route("/api/projects/deleted", get(|State(app): App| async move { Json(app.engine.deleted_projects()) }))
+        .route("/api/projects/deleted/{id}/restore", post(bring_back))
+        .route("/api/projects/deleted/{id}/remove", post(delete_for_good))
+        .route("/api/projects/versions", get(versions).post(go_back))
+        .route("/api/projects/versions/keep", post(name_version))
+        .route("/api/footage", get(footage))
         .route("/api/video", post(open_video))
         .route("/api/notes", get(notes))
         .route("/api/notes/brief", post(brief))
@@ -125,7 +139,7 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/taste", get(my_taste).post(change_taste))
         .route("/api/scores", get(scores).post(score))
         // materials
-        .route("/api/luts", get(luts).post(add_lut).layer::<_, Infallible>(DefaultBodyLimit::max(64 * 1024 * 1024)))
+        .route("/api/luts", get(luts).post(add_lut).layer::<_, Infallible>(DefaultBodyLimit::max(MOST_LUT_BYTES)))
         .route("/api/items/{item}/proxy", post(proxy))
         .route("/api/materials/{kind}", post(upload).layer::<_, Infallible>(DefaultBodyLimit::disable()).layer::<_, Infallible>(from_the_web_app.clone()))
         .route("/api/materials/{kind}/from-path", post(from_path))
@@ -154,6 +168,7 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/exports/{job}/file", get(exported))
         .route("/api/exports/files", get(exported_files))
         .route("/api/exports/files/{name}", get(exported_named))
+        .route("/api/exports/files/{name}/delete", post(delete_export))
         .route("/api/render-devices", get(|| async { Json(hardware::describe().await) }))
         // the AI
         .route("/api/agents", get(agents))
@@ -181,7 +196,9 @@ fn allowed(headers: &HeaderMap) -> bool {
     };
     let ok = |name: &str, test: &dyn Fn(&str) -> bool| headers.get_all(name).iter().all(|v| v.to_str().is_ok_and(test));
     let web = [format!("http://localhost:{WEB_PORT}"), format!("http://127.0.0.1:{WEB_PORT}")];
-    headers.contains_key(header::HOST) && ok("host", &local) && ok("x-forwarded-host", &local) && ok("origin", &|o| web.iter().any(|w| w == o))
+    // A browser says when another page loads an address as a picture or video. That sends no origin.
+    let ours = headers.contains_key(header::ORIGIN) || ok("sec-fetch-site", &|site| site == "same-origin" || site == "none");
+    ours && headers.contains_key(header::HOST) && ok("host", &local) && ok("x-forwarded-host", &local) && ok("origin", &|o| web.iter().any(|w| w == o))
 }
 
 async fn state(State(app): App) -> Answer {
@@ -207,6 +224,7 @@ async fn projects(State(app): App) -> Answer {
 }
 
 async fn new_project(State(app): App, Json(p): Json<NewProject>) -> Answer {
+    app.agent.idle()?;
     Ok(Json(app.engine.new_project(p).await?))
 }
 
@@ -216,7 +234,63 @@ struct Name {
 }
 
 async fn open_project(State(app): App, Json(p): Json<Name>) -> Answer {
+    app.agent.idle()?;
     Ok(Json(app.engine.open_project(p.name).await?))
+}
+
+#[derive(Deserialize)]
+struct Rename {
+    name: String,
+    to: String,
+}
+
+async fn rename_project(State(app): App, Json(r): Json<Rename>) -> Answer {
+    app.agent.free(&r.name)?;
+    let (old, new) = app.engine.rename_project(&r.name, &r.to).await?;
+    app.agent.moved(&old).await;
+    Ok(Json(json!({"name": new})))
+}
+
+async fn delete_project(State(app): App, Json(p): Json<Name>) -> Answer {
+    app.agent.free(&p.name)?;
+    let name = app.engine.delete_project(&p.name).await?;
+    app.agent.moved(&name).await;
+    Ok(Json(app.engine.deleted_projects()))
+}
+
+async fn bring_back(State(app): App, Path(id): Path<u64>) -> Answer {
+    Ok(Json(json!({"name": app.engine.bring_back(id).await?})))
+}
+
+async fn delete_for_good(State(app): App, Path(id): Path<u64>) -> Answer {
+    app.engine.delete_for_good(id)?;
+    Ok(Json(app.engine.deleted_projects()))
+}
+
+async fn versions(State(app): App, Query(p): Query<Name>) -> Answer {
+    Ok(Json(json!(app.engine.versions(&p.name)?)))
+}
+
+async fn name_version(State(app): App, Json(label): Json<Name>) -> Answer {
+    app.engine.name_version(&label.name).await?;
+    Ok(Json(json!(app.engine.versions(&app.engine.project_name().await?)?)))
+}
+
+async fn footage(State(app): App, Query(wanted): Query<Name>) -> Answer {
+    Ok(Json(app.engine.find_footage(wanted.name).await?))
+}
+
+#[derive(Deserialize)]
+struct Earlier {
+    name: String,
+    id: u64,
+}
+
+async fn go_back(State(app): App, Json(v): Json<Earlier>) -> Answer {
+    app.agent.idle()?;
+    let state = app.engine.go_back(&v.name, v.id).await?;
+    app.agent.note("You went back to an earlier version of this video").await;
+    Ok(Json(state))
 }
 
 async fn save(State(app): App) -> Answer {
@@ -265,7 +339,9 @@ async fn source(State(app): App, Json(s): Json<SourceOf>) -> Answer {
 }
 
 /// Save a file from the browser straight to disk, then add it to the project.
-async fn upload(State(app): App, Path(kind): Path<Kind>, Query(q): Query<Name>, body: Body) -> Answer {
+async fn upload(State(app): App, Path(kind): Path<Kind>, Query(q): Query<Name>, headers: HeaderMap, body: Body) -> Answer {
+    let size = headers.get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()?.parse().ok()).unwrap_or(0);
+    app.engine.room_for(size, &q.name)?;
     let path = app.engine.material_path(kind, &q.name)?;
     let saved = async {
         let mut file = tokio::fs::File::create_new(&path).await?;
@@ -501,7 +577,12 @@ async fn reports(State(app): App) -> Json<Value> {
 }
 
 async fn exported_files(State(app): App) -> Answer {
-    Ok(Json(app.engine.exported_files()?))
+    Ok(Json(app.engine.exported_files().await?))
+}
+
+async fn delete_export(State(app): App, Path(name): Path<String>) -> Answer {
+    app.engine.delete_export(&name)?;
+    Ok(Json(app.engine.exported_files().await?))
 }
 
 async fn exported(State(app): App, Path(job): Path<u64>, request: Request) -> Result<Response> {
@@ -582,5 +663,14 @@ mod tests {
         assert!(!allowed(&headers(&[("host", "evil.example:3013")])));
         assert!(!allowed(&headers(&[("host", "localhost:3013"), ("x-forwarded-host", "evil.example")])));
         assert!(!allowed(&headers(&[])));
+    }
+
+    #[test]
+    fn another_website_cannot_load_our_pictures() {
+        let from = |site: &str| headers(&[("host", "127.0.0.1:3013"), ("sec-fetch-site", site)]);
+        assert!(allowed(&from("same-origin")) && allowed(&from("none")));
+        assert!(!allowed(&from("cross-site")) && !allowed(&from("same-site")));
+        // the web app sends large files straight to the server, from its own address
+        assert!(allowed(&headers(&[("host", "127.0.0.1:3013"), ("origin", "http://localhost:3012"), ("sec-fetch-site", "cross-site")])));
     }
 }

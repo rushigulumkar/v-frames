@@ -71,7 +71,12 @@ function Workspace() {
         <Library />
         <Divider name="library" label="Width of the library" edge="right" rest=".viewer" normal={300} />
       </aside>
-      <Viewer />
+      <Viewer
+        onComment={() => {
+          setSide("assistant");
+          setPhone("side");
+        }}
+      />
       <aside className="side" aria-label="Assistant and clip settings">
         <Tabs
           label="Side panel"

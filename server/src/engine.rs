@@ -33,6 +33,11 @@ const EXPORTING: &str = "exporting.json";
 const REPORTS: &str = "export-checks.json";
 /// How long the project must be quiet before it is saved.
 const SAVE_AFTER: Duration = Duration::from_secs(2);
+/// An AI can edit without a pause, so this is the longest anything stays unsaved.
+const SAVE_AT_LAST: Duration = Duration::from_secs(15);
+/// How often an earlier version is kept while somebody works.
+const LOOK_AT_DISK: Duration = Duration::from_secs(5);
+const KEEP_EVERY: Duration = Duration::from_secs(5 * 60);
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Edit {
@@ -134,6 +139,8 @@ pub struct Engine {
     waveforms: Mutex<HashMap<(u64, u64), Arc<Vec<u8>>>>,
     running: Mutex<HashMap<u64, Running>>,
     checked: Mutex<BTreeMap<u64, Value>>,
+    /// Whether a finished video opens, by its name and size.
+    opens: Mutex<HashMap<(String, u64), bool>>,
     /// The export v-frames was writing when it last stopped.
     cut_off: Option<String>,
 }
@@ -166,6 +173,7 @@ impl Engine {
             waveforms: Mutex::default(),
             running: Mutex::default(),
             checked: Mutex::default(),
+            opens: Mutex::default(),
             cut_off,
         }))
     }
@@ -287,14 +295,15 @@ impl Engine {
 
     pub async fn new_project(self: &Arc<Self>, p: NewProject) -> Result<Value> {
         let name = clean_name(&p.name).ok_or_else(|| AppError::bad("Give the project a name"))?;
-        let path = self.folders.projects.join(format!("{name}.fcproj"));
-        if path.exists() {
+        let path = self.project_file(&name);
+        if self.projects()?.iter().any(|p| p.to_lowercase() == name.to_lowercase()) {
             return Err(AppError::bad(format!("There is already a project called {name}")));
         }
         check_format(p.width, p.height, p.fps)?;
         let title = name.clone();
+        let engine = self.clone();
         self.with(move |s| {
-            save_if_needed(s)?;
+            engine.keep_before_leaving(s)?;
             s.execute("file.newProject", json!({"path": path.to_string_lossy()}))?;
             s.execute("file.newSequence", json!({"name": name, "width": p.width, "height": p.height, "fps": p.fps, "video": 3, "audio": 4}))?;
             s.execute("file.save", json!({}))?;
@@ -315,7 +324,22 @@ impl Engine {
         }
     }
 
-    fn remember_open(&self, name: &str) {
+    /// Save the open project, and keep how it was left as a version.
+    fn keep_before_leaving(&self, s: &mut Session) -> Result<()> {
+        save_if_needed(s)?;
+        if let Ok(path) = project_path(s)
+            && let Err(e) = self.keep_version(&name_of(&path), "")
+        {
+            eprintln!("An earlier version could not be kept: {}", e.message);
+        }
+        Ok(())
+    }
+
+    pub fn forget_open(&self) {
+        let _ = std::fs::remove_file(self.folders.data.join(LAST_PROJECT));
+    }
+
+    pub fn remember_open(&self, name: &str) {
         if let Err(e) = crate::files::save(&self.folders.data.join(LAST_PROJECT), &name) {
             eprintln!("The open project could not be noted: {}", e.message);
         }
@@ -323,17 +347,17 @@ impl Engine {
 
     pub async fn open_project(self: &Arc<Self>, name: String) -> Result<Value> {
         let name = clean_name(&name).ok_or_else(|| AppError::bad("Which project?"))?;
-        let path = self.folders.projects.join(format!("{name}.fcproj"));
-        if !path.is_file() {
+        if !self.project_file(&name).is_file() {
             return Err(AppError::not_found(format!("There is no project called {name}")));
         }
+        let engine = self.clone();
         self.with(move |s| {
-            save_if_needed(s)?;
-            s.execute("file.open", json!({"path": path.to_string_lossy()}))?;
+            engine.keep_before_leaving(s)?;
+            engine.open_file(s, &name)?;
+            engine.remember_open(&name);
             state(s)
         })
         .await
-        .inspect(|_| self.remember_open(&name))
     }
 
     /// Project names, newest first.
@@ -374,7 +398,7 @@ impl Engine {
                 let id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
                 let full = s.active_sequence().ok_or(EngineError::NoSequence)?.settings.width.max(1);
                 let t = s.sequence_rate().snap(time.map_or_else(|| s.playhead(), Tick).max(Tick::ZERO));
-                let scale = (width.clamp(64, 2160) as f32 / full as f32).min(1.0);
+                let scale = (width.clamp(64, 4096) as f32 / full as f32).min(1.0);
                 let project = earlier.unwrap_or_else(|| s.project.clone());
                 if project.sequence(id).is_none() {
                     return Err(AppError::bad("This video did not exist before the edit"));
@@ -534,6 +558,7 @@ impl Engine {
             if length == 0 {
                 return Err(AppError::bad("The timeline is empty. Put something on it first"));
             }
+            engine.room_for(export_size(&r, length as f64 / TICKS_PER_SECOND), "this export")?;
             let (encoding, drawing) = hardware::settings(device);
             let mut settings = json!({
                 "path": path.to_string_lossy(), "format": "h264", "audioCodec": "aac", "h264Profile": "high",
@@ -653,7 +678,11 @@ impl Engine {
     }
 
     /// Every finished video in the exports folder, newest first, also from earlier days.
-    pub fn exported_files(&self) -> Result<Value> {
+    pub async fn exported_files(self: &Arc<Self>) -> Result<Value> {
+        self.apart(|engine| engine.list_exports()).await
+    }
+
+    fn list_exports(&self) -> Result<Value> {
         let writing: Vec<PathBuf> = self.running.lock().unwrap_or_else(PoisonError::into_inner).values().map(|r| r.path.clone()).collect();
         let reports = self.kept_reports();
         let mut files: Vec<(u64, Value)> = std::fs::read_dir(&self.folders.exports)?
@@ -663,11 +692,32 @@ impl Engine {
                 let video = matches!(path.extension()?.to_str()?, "mp4" | "mov") && !writing.contains(&path);
                 let made = about.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
                 let name = path.file_name()?.to_str()?;
-                video.then(|| (made, json!({"name": name, "bytes": about.len(), "made": made, "report": reports.get(name)})))
+                video.then(|| (made, json!({"name": name, "bytes": about.len(), "made": made, "report": reports.get(name), "opens": reports.contains_key(name) || self.opens(&path, name, about.len())})))
             })
             .collect();
         files.sort_by_key(|(made, _)| std::cmp::Reverse(*made));
-        Ok(json!({"folder": self.folders.exports, "files": files.into_iter().map(|(_, file)| file).collect::<Vec<_>>(), "cutOff": self.cut_off}))
+        Ok(json!({"folder": self.folders.exports, "files": files.into_iter().map(|(_, file)| file).collect::<Vec<_>>(), "cutOff": self.cut_off, "free": self.free_space()}))
+    }
+
+    /// Older versions of v-frames could leave half a video behind, which no player opens.
+    fn opens(&self, path: &Path, name: &str, bytes: u64) -> bool {
+        let known = || self.opens.lock().unwrap_or_else(PoisonError::into_inner);
+        let key = (name.to_string(), bytes);
+        if let Some(opens) = known().get(&key) {
+            return *opens;
+        }
+        let opens = check::opens(path);
+        known().insert(key, opens);
+        opens
+    }
+
+    /// Delete one finished video for good.
+    pub fn delete_export(&self, name: &str) -> Result<()> {
+        let path = self.exported_file_named(name)?;
+        if self.running.lock().unwrap_or_else(PoisonError::into_inner).values().any(|r| r.path == path) {
+            return Err(AppError::busy("This video is still being written. Cancel the export first."));
+        }
+        Ok(std::fs::remove_file(path)?)
     }
 
     pub fn exported_file_named(&self, name: &str) -> Result<PathBuf> {
@@ -696,21 +746,36 @@ impl Engine {
         let mut tick = tokio::time::interval(Duration::from_millis(400));
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let (mut last, mut last_version, mut last_jobs, mut changed) = (String::new(), String::new(), Value::Null, Instant::now());
+        let (mut looked, mut short) = (Instant::now(), false);
+        let (mut unsaved, mut kept) = (None::<Instant>, Instant::now());
         loop {
             tick.tick().await;
-            let quiet = changed.elapsed() > SAVE_AFTER;
+            let quiet = changed.elapsed() > SAVE_AFTER || (unsaved.is_some_and(|since| since.elapsed() > SAVE_AT_LAST) && changed <= Instant::now());
             let step = self
                 .with(move |s| {
                     s.pump_jobs(Duration::from_millis(20));
                     s.poll_persistence();
                     let notes: Vec<String> = s.drain_events().into_iter().filter_map(error_note).collect();
                     let jobs = s.execute("jobs.list", json!({}))?;
-                    let saved = if quiet { save_if_needed(s) } else { Ok(()) };
-                    Ok((version(s), s.is_dirty(), jobs, notes, saved.err()))
+                    let to_save = quiet && s.is_dirty() && s.path.is_some();
+                    let saved = if to_save { save_if_needed(s) } else { Ok(()) };
+                    let saved_now = (to_save && saved.is_ok()).then(|| project_path(s).map(|p| name_of(&p)).unwrap_or_default());
+                    Ok((version(s), s.is_dirty(), jobs, notes, saved.err(), saved_now))
                 })
                 .await;
-            let Ok((version, dirty, jobs, notes, save_error)) = step else { continue };
+            let Ok((version, dirty, jobs, notes, save_error, saved_now)) = step else { continue };
+            unsaved = if dirty { unsaved.or_else(|| Some(Instant::now())) } else { None };
+            if let Some(name) = saved_now.filter(|_| kept.elapsed() > KEEP_EVERY) {
+                kept = Instant::now();
+                if let Err(e) = self.apart(move |engine| engine.keep_version(&name, "")).await {
+                    eprintln!("An earlier version could not be kept: {}", e.message);
+                }
+            }
             self.finish_exports(&jobs);
+            if looked.elapsed() > LOOK_AT_DISK {
+                looked = Instant::now();
+                self.watch_disk(&mut short).await;
+            }
             if last_version != version {
                 changed = Instant::now();
                 last_version.clone_from(&version);
@@ -732,11 +797,24 @@ impl Engine {
 
     pub fn close(&self) {
         let mut s = self.lock();
-        if let Err(e) = save_if_needed(&mut s) {
+        if let Err(e) = self.keep_before_leaving(&mut s) {
             eprintln!("The project could not be saved: {}", e.message);
         }
         s.shutdown();
     }
+}
+
+/// About how big a finished video gets, rather too big than too small.
+fn export_size(r: &ExportRequest, seconds: f64) -> u64 {
+    let pixels = f64::from(r.width) * f64::from(r.height) * r.fps;
+    let megabits = match (r.format, r.megabits) {
+        // Apple's own rate for ProRes 422 HQ at 1920 x 1080 and 30 pictures a second
+        (Format::ProRes, _) => 220.0 * pixels / (1920.0 * 1080.0 * 30.0) + 3.0,
+        (_, Some(megabits)) => megabits + 0.5,
+        (Format::H265, None) => f64::from(hardware::good_rate(export::Format::Hevc, r.width, r.height, r.fps)) / 1000.0,
+        (Format::H264, None) => f64::from(hardware::good_rate(export::Format::H264, r.width, r.height, r.fps)) / 1000.0,
+    };
+    (megabits * 1_000_000.0 / 8.0 * seconds) as u64
 }
 
 /// Take away the file an export was still writing when v-frames stopped. It can't be played, and
@@ -759,7 +837,11 @@ pub fn version(s: &Session) -> String {
 }
 
 pub fn state(s: &mut Session) -> Result<Value> {
-    let project = s.execute("project.inspect", json!({}))?;
+    let mut project = s.execute("project.inspect", json!({}))?;
+    if let Ok(path) = project_path(s) {
+        // the name of the file counts: the one inside it stays behind when a closed project is renamed
+        project["name"] = json!(name_of(&path));
+    }
     let sequence = if s.active_sequence().is_some() { s.execute("sequence.inspect", json!({}))? } else { Value::Null };
     let history = s.execute("history.list", json!({}))?;
     let last = |key: &str| history[key].as_array().and_then(|a| a.last()).cloned().unwrap_or_default();
@@ -794,15 +876,25 @@ pub fn edit(s: &mut Session, request: EditRequest) -> Result<Value> {
     if let Some(e) = request.edits.iter().find(|e| !policy::is_edit(&e.id)) {
         return Err(AppError::bad(format!("`{}` is not an edit, so nothing was changed", e.id)));
     }
-    apply(s, request)
+    run_edits(s, request, |params| {
+        if policy::names_a_file(params) {
+            return Err("an edit can't name a file or folder. Add files in Materials, and use the `lut` recipe for a LUT".into());
+        }
+        Ok(())
+    })
 }
 
 /// [`edit`] for lists this server wrote itself, which may be longer.
 pub fn apply(s: &mut Session, request: EditRequest) -> Result<Value> {
+    run_edits(s, request, |_| Ok(()))
+}
+
+fn run_edits(s: &mut Session, request: EditRequest, check: impl Fn(&Value) -> std::result::Result<(), String>) -> Result<Value> {
     change(s, request.version.as_deref(), &request.label, |s| {
         let mut results = Vec::with_capacity(request.edits.len());
         for (i, edit) in request.edits.iter().enumerate() {
             let result = with_results(&edit.params, &results)
+                .and_then(|params| check(&params).map(|()| params))
                 .and_then(|params| s.execute(&edit.id, object(params)).map_err(|e| e.to_string()))
                 .map_err(|e| EngineError::Other(format!("Edit {} ({}) failed, so nothing was changed: {e}", i + 1, edit.id)))?;
             results.push(result);
@@ -890,15 +982,15 @@ fn check_format(width: u32, height: u32, fps: f64) -> Result<()> {
     Ok(())
 }
 
-fn project_path(s: &Session) -> Result<PathBuf> {
+pub fn project_path(s: &Session) -> Result<PathBuf> {
     s.path.as_ref().map(PathBuf::from).ok_or_else(|| AppError::bad("Open a project first"))
 }
 
-fn name_of(project: &Path) -> String {
+pub fn name_of(project: &Path) -> String {
     project.file_stem().unwrap_or_default().to_string_lossy().to_string()
 }
 
-fn save_if_needed(s: &mut Session) -> Result<()> {
+pub fn save_if_needed(s: &mut Session) -> Result<()> {
     if s.is_dirty() && s.path.is_some() {
         s.execute("file.save", json!({}))?;
     }
@@ -953,7 +1045,7 @@ pub fn jpeg(image: &render::Image) -> Result<Vec<u8>> {
 }
 
 /// 16-bit stereo WAV.
-fn wav(rate: u32, channels: &[Vec<f32>]) -> Vec<u8> {
+pub fn wav(rate: u32, channels: &[Vec<f32>]) -> Vec<u8> {
     let frames = channels.first().map_or(0, Vec::len);
     let bytes = (frames * 4) as u32;
     let mut out = Vec::with_capacity(44 + bytes as usize);
@@ -1003,13 +1095,52 @@ mod tests {
         assert_eq!(s.undo().as_deref(), Some("Add titles"));
     }
 
+    #[test]
+    fn an_edit_cannot_name_a_file() {
+        let folder = std::env::temp_dir().join(format!("vframes-edits-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let (kept, new, lut) = (folder.join("kept.png"), folder.join("new.png"), folder.join("a.cube"));
+        std::fs::write(&kept, "mine").unwrap();
+        std::fs::write(&lut, format!("LUT_3D_SIZE 2\n{}", "0 0 0\n".repeat(8))).unwrap();
+        let mut s = reel();
+        let made = edit(&mut s, EditRequest { version: None, label: "Title".into(), edits: vec![text(json!({"text": "$HOME/a.png"}))] }).unwrap();
+        let clip = made["added"][0].clone();
+        let slab = "builtin:lower-third-slab";
+        let one = |id: &str, params: Value| Edit { id: id.into(), params };
+        let tries = [
+            vec![one("graphics.template.thumbnail", json!({"template": slab, "path": kept}))],
+            vec![one("graphics.template.thumbnail", json!({"template": slab, "path": new}))],
+            // the path comes out of an earlier edit of the list
+            vec![one("markers.add", json!({"name": new})), one("graphics.template.thumbnail", json!({"template": slab, "path": "$1/path"}))],
+            vec![one("clip.extractAudio", json!({"dir": folder}))],
+            vec![one("lumetri.setInputLut", json!({"clip": clip, "path": lut}))],
+            vec![one("lumetri.setLook", json!({"clip": clip, "path": lut}))],
+            vec![one("graphics.template.apply", json!({"template": lut}))],
+            vec![one("graphics.template.apply", json!({"template": "here.FCGT"}))],
+        ];
+        for edits in tries {
+            let what = format!("{} {}", edits.last().unwrap().id, edits.last().unwrap().params);
+            let error = edit(&mut s, EditRequest { version: None, label: "Try".into(), edits }).expect_err(&what);
+            assert!(error.message.contains("file") || what.contains("$1"), "{what}: {}", error.message);
+        }
+        assert_eq!(std::fs::read_to_string(&kept).unwrap(), "mine");
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2, "a file was written");
+        // what edits need still works: templates by name, and the path of a mask or a shape
+        let fine = vec![
+            one("graphics.template.apply", json!({"template": slab})),
+            one("masks.add", json!({"clip": clip, "effect": "opacity", "shape": "bezier", "path": [[0.1, 0.1], [0.9, 0.1], [0.5, 0.9]]})),
+        ];
+        edit(&mut s, EditRequest { version: None, label: "Fine".into(), edits: fine }).unwrap();
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
     #[tokio::test]
     async fn after_a_crash_the_project_is_back_and_half_an_export_is_gone() {
         let data = std::env::temp_dir().join(format!("vframes-crash-{}", std::process::id()));
         let (half, whole) = (data.join("exports/Reel.mp4"), data.join("exports/Reel 2.mp4"));
         {
             let engine = Engine::open(&data).unwrap();
-            assert_eq!(engine.exported_files().unwrap()["cutOff"], Value::Null);
+            assert_eq!(engine.exported_files().await.unwrap()["cutOff"], Value::Null);
             engine.new_project(NewProject { name: "Reel".into(), width: 1080, height: 1920, fps: 30.0 }).await.unwrap();
             for file in [&half, &whole] {
                 std::fs::write(file, "a video").unwrap();
@@ -1019,12 +1150,15 @@ mod tests {
         let engine = Engine::open(&data).unwrap();
         engine.open_last().await;
         assert_eq!(engine.project_name().await.unwrap(), "Reel");
-        let found = engine.exported_files().unwrap();
+        let found = engine.exported_files().await.unwrap();
         assert_eq!((found["cutOff"].as_str(), found["files"].as_array().unwrap().len()), (Some("Reel.mp4"), 1));
+        assert_eq!(found["files"][0]["opens"], false, "it is no video");
         assert!(!half.exists() && engine.exported_file_named("Reel 2.mp4").is_ok());
         for outside in ["../projects/Reel.fcproj", "..", "", "/etc/passwd"] {
-            assert!(engine.exported_file_named(outside).is_err(), "{outside}");
+            assert!(engine.exported_file_named(outside).is_err() && engine.delete_export(outside).is_err(), "{outside}");
         }
+        engine.delete_export("Reel 2.mp4").unwrap();
+        assert!(!whole.exists());
         // a project that can't be opened must not stop the next start
         crate::files::save(&data.join(LAST_PROJECT), &"Gone").unwrap();
         engine.open_last().await;

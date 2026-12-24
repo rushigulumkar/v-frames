@@ -1,5 +1,8 @@
 import { TICKS, type Bin, type BinItem, type Clip, type Kind, type Material, type ProjectState } from "./types";
 
+/** Where the browser remembers the theme the person chose: "light" or "dark". */
+export const THEME = "v-frames.theme";
+
 export const KINDS: { kind: Kind; name: string; one: string; accept: string }[] = [
   { kind: "video", name: "Videos", one: "video", accept: "video/*,.mkv,.mov,.mxf,.mts" },
   { kind: "image", name: "Images", one: "image", accept: "image/*" },

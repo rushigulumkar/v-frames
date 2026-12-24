@@ -226,6 +226,20 @@ impl Memory {
         self.keep(&taste);
     }
 
+    /// Keep what is known about a project when it gets another name.
+    pub fn renamed(&self, old: &str, new: &str) {
+        let mut taste = self.taste();
+        if let Some(settings) = taste.videos.remove(old) {
+            taste.videos.insert(new.into(), settings);
+        }
+        let Taste { heard, lessons, .. } = &mut *taste;
+        let places = heard.iter_mut().map(|h| &mut h.project).chain(lessons.iter_mut().flat_map(|l| l.proof.iter_mut().map(|p| &mut p.project)));
+        for project in places.filter(|p| *p == old) {
+            *project = new.into();
+        }
+        self.keep(&taste);
+    }
+
     pub fn exported(&self, project: &str, how: String) {
         let mut taste = self.taste();
         taste.videos.entry(project.into()).or_default().insert(EXPORT.into(), vec![how]);

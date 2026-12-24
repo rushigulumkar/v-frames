@@ -17,7 +17,7 @@ use crate::design;
 use crate::engine::{self, EditRequest, Engine, TICKS_PER_SECOND, round};
 use crate::error::{AppError, Result};
 use crate::materials::{self, Kind};
-use crate::notes::{Approval, Brief, Finding, Plan, Source};
+use crate::notes::{Approval, Brief, Finding, Plan};
 use crate::policy;
 use crate::recipes::{self, Recipe};
 use crate::skills;
@@ -26,7 +26,7 @@ use crate::voice;
 
 pub const TOOLS: &[&str] = &[
     "get_project", "get_transcript", "find_commands", "edit", "recipe", "add_captions", "look", "measure_colour", "listen", "find_beats",
-    "find_shots", "study_material", "compare", "check_edit", "propose_plan", "remember", "learn_taste", "undo_my_last_edit",
+    "find_footage", "find_shots", "study_material", "compare", "check_edit", "propose_plan", "remember", "learn_taste", "undo_my_last_edit",
     "find_skills", "read_skill", "save_brief", "speech_to_text", "make_voiceover",
 ];
 
@@ -74,7 +74,7 @@ impl Tools {
                 let name = params["name"].as_str().unwrap_or_default();
                 match self.call(name, params["arguments"].clone()).await {
                     Ok(content) => json!({"content": content, "isError": false}),
-                    Err(e) => json!({"content": [{"type": "text", "text": e.message}], "isError": true}),
+                    Err(e) => json!({"content": [{"type": "text", "text": with_help(e.message)}], "isError": true}),
                 }
             }
             other => return Some(json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": format!("Unknown method {other}")}})),
@@ -151,6 +151,7 @@ impl Tools {
                 text(&engine.sound_levels(part.start, part.seconds).await?)
             }
             "find_beats" => text(&engine.beats(read::<Item>(args)?.item).await?),
+            "find_footage" => text(&engine.find_footage(read::<Search>(args)?.search).await?),
             "find_shots" => text(&engine.shots(read::<Item>(args)?.item).await?),
             "study_material" => text(&engine.study(read::<Item>(args)?.item).await?),
             "compare" => {
@@ -236,6 +237,29 @@ impl Tools {
     }
 }
 
+/// Say what to do about an error where v-frames knows it.
+fn with_help(message: String) -> String {
+    let named = |before: &str| message.split_once(before).and_then(|(_, rest)| rest.split_once('`')).map(|(id, _)| id.to_string());
+    let help = if let Some(command) = named("invalid parameters for `") {
+        let inputs = filmcraft_engine::command_specs().iter().find(|c| c.id == command).map(|c| json!(c.params));
+        inputs.map(|inputs| format!("The inputs of {command} are: {inputs}"))
+    } else if message.contains("unknown command `") {
+        Some("Look for the right one with find_commands, and copy its id exactly.".into())
+    } else if message.contains("is not available right now") {
+        Some("Something it needs is missing. Name the clips in its inputs, or look with get_project whether they are still there.".into())
+    } else if message.contains("no active sequence") {
+        Some("No video is open. Ask the person to open or create one.".into())
+    } else {
+        None
+    };
+    help.map_or_else(|| message.clone(), |help| format!("{message}. {help}"))
+}
+
+/// A normal file, no larger than an upload may be: the engine reads all of it into memory.
+fn is_lut(path: &std::path::Path) -> bool {
+    path.metadata().is_ok_and(|about| about.is_file() && about.len() <= crate::MOST_LUT_BYTES as u64)
+}
+
 /// Run a recipe, looking up the music's beats first when it needs them.
 pub async fn run_recipe(engine: &Arc<Engine>, version: Option<String>, mut recipe: Recipe) -> Result<Value> {
     if let Recipe::CutToBeat { music, beats, .. } = &mut recipe {
@@ -243,7 +267,15 @@ pub async fn run_recipe(engine: &Arc<Engine>, version: Option<String>, mut recip
         *beats = found["beats"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
     }
     if let Recipe::Lut { name, path, .. } = &mut recipe {
-        *path = crate::engine::clean_name(name).map(|n| engine.folders.luts.join(n)).filter(|p| p.is_file());
+        *path = crate::engine::clean_name(name).map(|n| engine.folders.luts.join(n)).filter(|p| is_lut(p));
+    }
+    if let Recipe::SoundEffect(effects) = &mut recipe {
+        effects.file = Some(engine.sound_file(effects.sound)?);
+        let done = engine.with(move |s| recipes::run(s, version.as_deref(), recipe)).await?;
+        if let Some(item) = done["results"]["item"].as_u64() {
+            engine.note_sound(item).await?;
+        }
+        return Ok(done);
     }
     if let Recipe::RoomTone { from } = &mut recipe {
         let item = engine.with(|s| Ok(design::main_sound(s)?)).await?;
@@ -261,7 +293,7 @@ pub async fn voice_over(engine: &Arc<Engine>, words: &str, voice: &str) -> Resul
     voice::speak(words, voice, &path).await?;
     let added = engine.add_material(path, Kind::Voiceover).await?;
     let item = added["item"].as_u64().unwrap_or_default();
-    let made = Source { origin: format!("Pocket TTS, voice {}", voice::name(voice)), licence: "Check the voice's licence before using it in an ad".into(), made_with_ai: true };
+    let made = voice::source(voice);
     engine.change_notes(move |n| Ok(drop(n.sources.insert(item, made)))).await?;
     Ok(added)
 }
@@ -459,10 +491,10 @@ pub fn list() -> Vec<Value> {
             json!({"version": version, "label": {"type": "string", "description": "What this edit does, in a few words for the person"},
                 "edits": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "params": {"type": "object"}}, "required": ["id"]}}}),
             &["version", "label", "edits"], true),
-        tool("recipe", "A finished technique as one undo step. place {item,onto,time in ticks} puts a material on its usual track (V1 footage with its sound on A1, A2 voice, A3 music, A4 effects) at the next free spot; format {width,height,copy}; punch_ins {track (0 is V1),percent}; push_in {clips,percent}; speed_ramp {clip,from,to in percent}; cut_to_beat {items,music,beats_per_cut}; duck_music; smooth_sound_cuts; adjustment_layer adds an empty layer over the whole video for effects; group {clips,name} makes one clip of several; pop_in {clips,stagger_frames}. Graphics use seconds for start and seconds, colours like #ffd400, and areas as {x,y,width,height} from 0 to 1: lower_third {title,subtitle,start,seconds,color}; callout {mark: box|circle|underline|arrow|spotlight,area,start,seconds,color}; glass_card {area,text,start,seconds}; progress_bar {color,top}; counter {from,to,prefix,suffix,start,seconds}; bar_chart {bars:[{label,value}],start,seconds,color}; end_card {title,subtitle,seconds,color} adds time at the end; watermark {text or item,corner: top_left|top_right|bottom_left|bottom_right}; split_screen {clips on different tracks at the same time,layout: stacked|side_by_side|grid|picture_in_picture}. Finishing: lut {clips,name of an uploaded .cube file}; loop_sound {clip} repeats an ambience to the end; smooth_gradients (light grain against banding); deflicker {clip}; room_tone fills the gaps on A1 with the sound of the empty room.",
+        tool("recipe", "A finished technique as one undo step. place {item,onto,time in ticks} puts a material on its usual track (V1 footage with its sound on A1, A2 voice, A3 music, A4 effects) at the next free spot; format {width,height,copy}; punch_ins {track (0 is V1),percent}; push_in {clips,percent}; speed_ramp {clip,from,to in percent}; cut_to_beat {items,music,beats_per_cut}; duck_music; smooth_sound_cuts; adjustment_layer adds an empty layer over the whole video for effects; group {clips,name} makes one clip of several; pop_in {clips,stagger_frames}. Graphics use seconds for start and seconds, colours like #ffd400, and areas as {x,y,width,height} from 0 to 1: lower_third {title,subtitle,start,seconds,color}; callout {mark: box|circle|underline|arrow|spotlight,area,start,seconds,color}; glass_card {area,text,start,seconds}; progress_bar {color,top}; counter {from,to,prefix,suffix,start,seconds}; bar_chart {bars:[{label,value}],start,seconds,color}; end_card {title,subtitle,seconds,color} adds time at the end; watermark {text or item,corner: top_left|top_right|bottom_left|bottom_right}; split_screen {clips on different tracks at the same time,layout: stacked|side_by_side|grid|picture_in_picture}. Finishing: lut {clips,name of an uploaded .cube file}; loop_sound {clip} repeats an ambience to the end; smooth_gradients (light grain against banding); deflicker {clip}; room_tone fills the gaps on A1 with the sound of the empty room. Sound effects: sound_effect {sound: whoosh|pop|click|hit|riser|ding, at: [seconds where something lands], level in dB (-8 unless given)} makes the sound and puts its peak exactly on each moment, on A4 or below.",
             json!({"version": version,
                 "recipe": {"type": "string", "enum": ["place", "format", "punch_ins", "push_in", "speed_ramp", "cut_to_beat", "duck_music", "smooth_sound_cuts", "adjustment_layer", "group", "pop_in",
-                    "lower_third", "callout", "glass_card", "progress_bar", "counter", "bar_chart", "end_card", "watermark", "split_screen", "lut", "loop_sound", "smooth_gradients", "deflicker", "room_tone"]},
+                    "lower_third", "callout", "glass_card", "progress_bar", "counter", "bar_chart", "end_card", "watermark", "split_screen", "lut", "loop_sound", "smooth_gradients", "deflicker", "room_tone", "sound_effect"]},
                 "start": {"type": "number"}, "seconds": {"type": "number"}, "title": {"type": "string"}, "subtitle": {"type": "string"}, "text": {"type": "string"}, "color": {"type": "string"},
                 "mark": {"type": "string"}, "layout": {"type": "string"}, "corner": {"type": "string"}, "top": {"type": "boolean"}, "prefix": {"type": "string"}, "suffix": {"type": "string"},
                 "area": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"}, "height": {"type": "number"}}},
@@ -470,7 +502,8 @@ pub fn list() -> Vec<Value> {
                 "item": {"type": "integer"}, "onto": {"type": "string"}, "time": {"type": "integer"}, "width": {"type": "integer"}, "height": {"type": "integer"}, "copy": {"type": "boolean"}, "track": {"type": "integer"},
                 "percent": {"type": "number"}, "clips": {"type": "array", "items": {"type": "integer"}}, "clip": {"type": "integer"},
                 "from": {"type": "number"}, "to": {"type": "number"}, "items": {"type": "array", "items": {"type": "integer"}},
-                "music": {"type": "integer"}, "beats_per_cut": {"type": "integer"}, "stagger_frames": {"type": "integer"}, "name": {"type": "string"}}),
+                "music": {"type": "integer"}, "beats_per_cut": {"type": "integer"}, "stagger_frames": {"type": "integer"}, "name": {"type": "string"},
+                "sound": {"type": "string", "enum": ["whoosh", "pop", "click", "hit", "riser", "ding"]}, "at": {"type": "array", "items": {"type": "number"}}, "level": {"type": "number"}}),
             &["version", "recipe"], true),
         tool("add_captions", "Captions from the transcript. `words` shows a few words at a time with the spoken one in colour (short videos); `lines` makes a normal caption track (long videos).",
             json!({"version": version, "style": {"type": "string", "enum": ["words", "lines"]}, "color": {"type": "string"}, "highlight": {"type": "string"}, "wordsAtATime": {"type": "integer"}, "pop": {"type": "boolean", "description": "Each new group of words pops in"}}),
@@ -482,6 +515,8 @@ pub fn list() -> Vec<Value> {
         tool("listen", "How loud the finished sound is every half second. Shows silence, clipping and music that covers speech. It can't judge how the sound feels.",
             json!({"start": {"type": "number"}, "seconds": {"type": "number"}}), &["start", "seconds"], false),
         tool("find_beats", "The beat times and tempo of a piece of music.", item.clone(), &["item"], false),
+        tool("find_footage", "Search all footage for a moment: in the notes about what each shot shows, in the spoken words and in the file names. Gives the material and the second, and names the files nobody has looked at yet. Use it to find B-roll for a sentence.",
+            json!({"search": {"type": "string", "description": "A few plain words, such as: hands dough close-up"}}), &["search"], false),
         tool("find_shots", "Where a video cuts from shot to shot. Use it to copy a reference video's rhythm.", item.clone(), &["item"], false),
         tool("study_material", "Measure one material once and keep the result with the project: its size, shots, loudest seconds, quiet stretches and tempo. Then look at its shots and save what each one shows with remember.", item, &["item"], false),
         tool("compare", "The same moment before and after your last edit, as two pictures. Use it to decide whether the edit made the video better.",
@@ -492,7 +527,8 @@ pub fn list() -> Vec<Value> {
                 "start": {"type": "number"}, "end": {"type": "number"}, "picture": {"type": "string"}, "sound": {"type": "string"}}, "required": ["start", "end", "picture"]}}}),
             &["summary", "shots"], true),
         tool("remember", "Save something you learned about the footage, so you don't have to look again.",
-            json!({"text": {"type": "string"}, "item": {"type": "integer"}, "second": {"type": "number"}}), &["text"], true),
+            json!({"text": {"type": "string"}, "item": {"type": "integer"}, "second": {"type": "number"},
+                "size": {"type": "string", "enum": ["wide", "medium", "medium_close_up", "close_up", "insert"], "description": "How large the subject is. Give it for every shot"}}), &["text"], true),
         tool("learn_taste", "Save what this person's words and actions show about their taste, for every video from now on. Use it before you finish, whenever get_project shows something in taste.notStudied. An empty list means it showed no taste. The skill pioneer tells what makes a good lesson.",
             json!({"lessons": {"type": "array", "maxItems": 12, "items": {"type": "object", "properties": {
                 "id": {"type": "integer", "description": "An existing lesson that this repeats, sharpens or turns around. Leave it out for a new one"},

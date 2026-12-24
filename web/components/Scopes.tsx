@@ -64,7 +64,7 @@ export function Scopes({ time, version }: { time: number; version: string }) {
       </figure>
       <figure>
         <svg viewBox={`0 0 ${histogram.y.length} 100`} preserveAspectRatio="none" role="img" aria-label="How many dark and bright points there are">
-          <polygon points={`0,100 ${histogram.y.map((n, i) => `${i},${100 - Math.sqrt(n / most) * 100}`).join(" ")} ${histogram.y.length - 1},100`} fill="#d8d8d8" />
+          <polygon points={`0,100 ${histogram.y.map((n, i) => `${i},${100 - Math.sqrt(n / most) * 100}`).join(" ")} ${histogram.y.length - 1},100`} fill="#e9e0ca" />
         </svg>
         <figcaption>Dark to bright</figcaption>
       </figure>

@@ -33,6 +33,10 @@ impl AppError {
             format!("The project changed since you last read it, so nothing was edited. Read the timeline again; its version is now {now}."),
         )
     }
+    /// There is no room on the disk.
+    pub fn full(message: impl Into<String>) -> Self {
+        Self::new(StatusCode::INSUFFICIENT_STORAGE, "full", message)
+    }
     pub fn internal(message: impl std::fmt::Display) -> Self {
         Self::new(StatusCode::INTERNAL_SERVER_ERROR, "internal", message.to_string())
     }
@@ -46,6 +50,9 @@ impl From<filmcraft_engine::EngineError> for AppError {
 
 impl From<std::io::Error> for AppError {
     fn from(e: std::io::Error) -> Self {
+        if e.kind() == std::io::ErrorKind::StorageFull {
+            return Self::full("The disk is full, so this was not saved. Make some room, then try again.");
+        }
         Self::internal(e)
     }
 }

@@ -4,7 +4,7 @@
 // Linux and macOS: node tests/chat.mjs <server program> <folder for the results>
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
@@ -27,9 +27,20 @@ for (const name of ["claude", "codex", "agy"]) {
 }
 writeFileSync(join(bin, "package.json"), '{"type":"module"}');
 const service = await pretendService();
-const server = spawn(program, { cwd: home, stdio: "inherit", env: { ...process.env, PATH: bin + delimiter + process.env.PATH, VFRAMES_DATA: join(home, "data"), ANTHROPIC_BASE_URL: service.address } });
-let ended = false;
-server.once("exit", () => (ended = true));
+let server;
+let ended;
+function startServer() {
+  ended = false;
+  server = spawn(program, { cwd: home, stdio: "inherit", env: { ...process.env, PATH: bin + delimiter + process.env.PATH, VFRAMES_DATA: join(home, "data"), ANTHROPIC_BASE_URL: service.address } });
+  server.once("exit", () => (ended = true));
+}
+startServer();
+const running = () => until("the server's start", 60, () => fetch(`${SERVER}/api/health`).then((r) => r.ok, () => false));
+/** Ask for something that must not work. */
+async function refuses(path, body, status) {
+  const response = await fetch(SERVER + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  assert.equal(response.status, status, `${path} answered ${await response.text()}`);
+}
 
 async function call(path, body, type = "application/json") {
   const response = await fetch(SERVER + path, body === undefined ? {} : { method: "POST", headers: { "content-type": type }, body: type === "application/json" ? JSON.stringify(body) : body });
@@ -146,7 +157,7 @@ function wav(seconds) {
 const upload = async (kind, name, bytes) => (await call(`/api/materials/${kind}?name=${name}`, bytes, "application/octet-stream")).item;
 
 try {
-  await until("the server's start", 60, () => fetch(`${SERVER}/api/health`).then((r) => r.ok, () => false));
+  await running();
   const { tools } = await call("/api/agents");
   assert.deepEqual(tools.map((t) => [t.id, t.installed, t.signedIn]), [["claude", true, true], ["codex", true, true], ["antigravity", true, true]]);
 
@@ -234,6 +245,19 @@ try {
   assert.ok(old.isError && half.isError);
   assert.equal((await call("/api/state")).sequence.video[0].items.length, 1, "half an edit stayed");
   step(`safe edits hold (version ${before})`);
+
+  // an edit can't write or read a file of its own choice, and another website can't load our pictures
+  const mine = join(home, "mine.png");
+  writeFileSync(mine, "mine");
+  const tries = await chat("claude", "Save it there", [
+    { tool: "edit", args: { version: "now", label: "Write", edits: [{ id: "graphics.template.thumbnail", params: { template: "builtin:lower-third-slab", path: mine } }] } },
+    { tool: "edit", args: { version: "now", label: "Read", edits: [{ id: "lumetri.setLook", params: { clip: shot.clip, path: mine } }] } },
+  ]);
+  assert.ok(tries.every((t) => t.isError), JSON.stringify(tries));
+  assert.equal(readFileSync(mine, "utf8"), "mine");
+  const elsewhere = await fetch(`${SERVER}/api/frame`, { headers: { "sec-fetch-site": "cross-site" } });
+  assert.equal(elsewhere.status, 403);
+  step("files outside the project and other websites are kept out");
 
   const scopes = await call(`/api/scopes?t=${254016000000}`);
   assert.equal(scopes.histogram.y.length, 256);
@@ -348,6 +372,75 @@ try {
   assert.equal((await call("/api/state")).sequence.settings.height, 1080, "the original did not come back");
   step("a vertical copy was made, and the original opened again");
   assert.equal((await call("/api/scores", { project: "Chat test", stars: 4, why: "" })).average, 4);
+
+  // ---- find footage, built-in sounds and credits ----
+  works(await chat("codex", "Note what you see", [{ tool: "remember", args: { item: footage, second: 1, text: "Sun above a green hill", size: "wide" } }]));
+  const [there] = works(await chat("codex", "Find the sun", [{ tool: "find_footage", args: { search: "sun hill" } }]));
+  assert.deepEqual([there.moments[0]?.item, there.moments[0]?.second], [footage, 1], JSON.stringify(there));
+  assert.equal((await call("/api/footage?name=submarine")).moments.length, 0);
+  const soundClips = async () => (await call("/api/state")).sequence.audio.flatMap((t) => t.items).length;
+  const quiet = await soundClips();
+  works(await chat("codex", "A sound when the circle comes", [recipe("sound_effect", { sound: "whoosh", at: [1, 4] })]));
+  assert.equal(await soundClips(), quiet + 2);
+  await call("/api/notes/source", { item: footage, source: { origin: "Pocket TTS, voice Alba", licence: "", madeWithAi: true } });
+  assert.deepEqual((await call("/api/review")).credits, ["Voice by Alba MacKenna (CC BY 4.0)"]);
+  const { voices } = await call("/api/voices");
+  assert.ok(voices.length > 20 && !voices.some((v) => ["cosette", "jean", "juergen", "rafael"].includes(v.id)), "a voice without the right licence is offered");
+  step("footage was found, sounds were placed, and the credit is named");
+
+  // ---- a limit on what one message may cost ----
+  await call("/api/agents/custom", { limit: 1000 });
+  service.newChat();
+  await call("/api/chat", { tool: "custom", text: `Look\nCALL ${JSON.stringify([{ tool: "get_project" }])}` });
+  const over = await until("the limit", 60, async () => {
+    const now = await call("/api/chat");
+    return !now.working && now.messages.at(-1);
+  });
+  assert.equal(over.from, "problem", JSON.stringify(over));
+  assert.match(over.text, /Your limit is 1000/);
+  await call("/api/agents/custom", { limit: 0 });
+  step("a message stopped at the token limit");
+
+  // ---- versions, names and deleted projects ----
+  const versions = () => call(`/api/projects/versions?name=${encodeURIComponent("Codex test")}`);
+  await call("/api/projects/versions/keep", { name: "Cut approved" });
+  works(await chat("codex", "One more sound", [recipe("sound_effect", { sound: "ding", at: [2] })]));
+  assert.equal(await soundClips(), quiet + 3);
+  const approved = (await versions()).find((v) => v.why === "Cut approved");
+  assert.equal(approved?.named, true, JSON.stringify(await versions()));
+  await call("/api/projects/versions", { name: "Codex test", id: approved.id });
+  assert.equal(await soundClips(), quiet + 2, "going back did not bring the earlier version");
+
+  await call("/api/projects/rename", { name: "Codex test", to: "Trail film" });
+  assert.equal((await call("/api/state")).project.name, "Trail film");
+  assert.ok((await call("/api/chat")).messages.length > 5, "the chat did not move with the new name");
+  await refuses("/api/projects/rename", { name: "Trail film", to: "Chat test" }, 400);
+  await call("/api/projects/delete", { name: "Chat test" });
+  assert.ok(!JSON.stringify(await call("/api/projects")).includes("Chat test"));
+  const gone = JSON.stringify(await call("/api/projects/deleted"));
+  assert.ok(gone.includes("Chat test"), gone);
+  const { id: goneId } = JSON.parse(gone).find((p) => p.name === "Chat test");
+  await call(`/api/projects/deleted/${goneId}/restore`, {});
+  await call("/api/projects/open", { name: "Chat test" });
+  assert.equal((await call("/api/state")).sequence.video[0].items.length, 1, "the project came back without its clips");
+  step("a version, a new name, a delete and a restore all held");
+
+  // ---- the power goes out ----
+  await call("/api/projects/open", { name: "Trail film" });
+  works(await chat("codex", "A last sound", [recipe("sound_effect", { sound: "pop", at: [3] })]));
+  await pause(3500);
+  server.kill("SIGKILL");
+  while (!ended) await pause(50);
+  startServer();
+  await running();
+  const back = await call("/api/state");
+  assert.equal(back.project.name, "Trail film");
+  assert.equal(await soundClips(), quiet + 3, "the last edit was lost in the crash");
+  const { files } = await call("/api/exports/files");
+  assert.ok(files.length >= 3 && files.every((f) => f.opens), JSON.stringify(files));
+  await call(`/api/exports/files/${encodeURIComponent(files[0].name)}/delete`, {});
+  assert.equal((await call("/api/exports/files")).files.length, files.length - 1);
+  step("everything was there after a crash");
   step("all of it works");
 } finally {
   service.close();

@@ -8,6 +8,7 @@ use crate::design;
 use crate::engine::{self, TICKS_PER_SECOND};
 use crate::error::{AppError, Result};
 use crate::materials::{self, Kind};
+use crate::sounds;
 
 pub type Step<T> = std::result::Result<T, EngineError>;
 
@@ -81,6 +82,8 @@ pub enum Recipe {
     SmoothGradients,
     /// Even out brightness that jumps from frame to frame.
     Deflicker { clip: u64 },
+    /// A whoosh, pop, click, hit, riser or bell that lands exactly on a moment.
+    SoundEffect(sounds::Effects),
     /// Fill the gaps on A1 with the sound of the empty room.
     RoomTone {
         /// Found by the server: the recording and where its quiet second begins.
@@ -180,6 +183,7 @@ pub fn run(s: &mut Session, version: Option<&str>, recipe: Recipe) -> Result<Val
         }
         Recipe::SmoothGradients => engine::change(s, version, "Protect smooth gradients", design::smooth_gradients),
         Recipe::Deflicker { clip } => engine::change(s, version, "Remove flicker", |s| design::deflicker(s, clip)),
+        Recipe::SoundEffect(effects) => engine::change(s, version, "Add sound effects", |s| effects.add(s)),
         Recipe::RoomTone { from } => {
             let (item, second) = from.ok_or_else(|| AppError::bad("No part of this recording is quiet enough to use as room tone"))?;
             engine::change(s, version, "Fill gaps with room tone", |s| design::room_tone(s, item, second))

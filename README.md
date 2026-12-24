@@ -12,10 +12,13 @@ The rules behind it are in [VISION.md](VISION.md).
 
 - **Materials:** raw videos, images, reference videos, voiceovers, music and sound effects, each kept apart.
 - **Shapes:** 9:16 for short videos and 16:9 for long ones, in Full HD or 4K.
-- **Voice:** text to speech, speech to text for captions, and a microphone button in the chat to speak instead of type. All of it runs on your computer.
+- **Voice:** text to speech with voices you may use in ads too, speech to text for captions, and a microphone button in the chat to speak instead of type. All of it runs on your computer.
 - **Captions:** whole lines, or a few words at a time with the spoken word in colour.
 - **Editing:** a timeline, editing by words, cuts on the beat, punch-ins, speed ramps, music that drops under speech, and effects.
 - **Graphics:** name banners, callouts, glass cards, counters, bar charts, progress bars, split screens, watermarks and end cards.
+- **Projects:** rename, delete and bring back; keep versions with a name and go back to one; unsaved changes come back after a crash.
+- **Finding footage:** search what was noted, said or named in your files.
+- **Sound effects:** six built-in ones, placed on the moment, and your own files.
 - **Export:** H.264, H.265 or ProRes, on the graphics card when the computer has one that works, or on the CPU. Every finished file is checked for faults.
 - **Chat:** the first screen. Say what you want and drop your files in. Claude, OpenAI, Gemini, OpenRouter, Ollama or another service answers with your own key, or Claude Code, Codex or Antigravity with your own account. It shows you a plan, edits the timeline once you approve, compares its work and fixes faults. Any other tool can connect through MCP.
 - **God, the operator:** you never choose a skill. [One skill](skills/god/SKILL.md) works out from your words what the job needs, picks from [a written skill for each of the 121 factors](skills/README.md), runs the stages and checks the quality. You decide what you want; it manages the work.
@@ -75,7 +78,7 @@ Your videos, projects and exports stay in `data/`, which Git ignores.
 | `server/` | The Rust server on port 3013: projects, safe edits, materials, voice, captions, export, file check, and the tools for AI |
 | `web/` | The Next.js and TypeScript editor on port 3012 |
 | `skills/` | One skill for each factor: when, how, starting values, checks and limits |
-| `scripts/` | `npm run dev`, and the check of the skills |
+| `scripts/` | `npm run dev`, and the checks of the skills and of every library's licence |
 | `tests/` | Edits and exports real videos through the chat, with stand-ins for the AI tools and services. `start.mjs` does what a new user does, in three browsers |
 | `docs/` | The pipeline stage by stage, the factor list and the checks against it |
 | `research/`, `reference/` | Papers and other people's code, kept on the author's computer and left out of Git |
@@ -118,12 +121,14 @@ v-frames stands on other people's work. Thank you to all of them.
 | [Next.js](https://nextjs.org), [React](https://react.dev) | The web app | MIT |
 | [TypeScript](https://www.typescriptlang.org) | The web app's language | Apache-2.0 |
 
-These bring smaller libraries of their own. [server/Cargo.lock](server/Cargo.lock) and [web/package-lock.json](web/package-lock.json) list every one with its version.
+These bring smaller libraries of their own. [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) names every one with its version, link and licence text, and the fonts and data that FilmCraft carries. A check refuses a new library whose licence doesn't fit.
 
 **Separate programs and models it can work with**
 
-- [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) by Kyutai, for voices. Check each voice's licence before you use it in an advert.
-- [Whisper](https://github.com/openai/whisper) by OpenAI, for speech to text.
+- [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) by Kyutai, for voices. The program is under MIT, and the [speech model](https://huggingface.co/kyutai/pocket-tts) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its makers forbid imitating a real person without their consent, and passing speech off as a real recording.
+- The [recordings behind the voices](https://huggingface.co/kyutai/tts-voices): Alba MacKenna; the CSTR VCTK Corpus, University of Edinburgh; and the CML-TTS dataset, all CC BY 4.0. Others were given to everyone under CC0, by volunteers and by readers of LibriVox. v-frames leaves out four voices of Pocket TTS that may not be used for business or whose licence isn't stated.
+- [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), the typeface of the web app, under the SIL Open Font License 1.1. Next.js fetches it from Google Fonts while building and serves it from your computer.
+- [Whisper](https://github.com/openai/whisper) by OpenAI, for speech to text: MIT, and its models Apache-2.0 or MIT.
 - Claude Code by Anthropic, Codex by OpenAI and Antigravity by Google, for the chat.
 
 **Ideas, without any of their code**
@@ -134,4 +139,6 @@ These bring smaller libraries of their own. [server/Cargo.lock](server/Cargo.loc
 - *Video Harness: Evidence-Constrained Video Editing with Agentic Search*, [arXiv:2611.39366](https://arxiv.org/abs/2611.39366): story first, and choosing shots for the whole video.
 - *VE-Coder: Harnessing Coding Agents for Video Editing*, [arXiv:2612.36125](https://arxiv.org/abs/2612.36125): background reading.
 
-v-frames is a separate project. None of the people or companies above endorse it. If you give v-frames to others as a finished program, include FilmCraft's licences and [NOTICE](server/engine/NOTICE), which also cover the fonts it carries.
+v-frames is a separate project. None of the people or companies above endorse it. Product names belong to their owners and are used only to say what v-frames works with.
+
+**If you give v-frames to others as a finished program**, include [LICENSE](LICENSE), [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) and [server/engine/NOTICE](server/engine/NOTICE). Check patents too: in some countries H.264, H.265 and AAC are covered by patents, and selling programs or services that make such files can need a licence from the patent pools. No open-source licence covers that.

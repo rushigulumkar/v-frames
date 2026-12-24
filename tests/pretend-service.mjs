@@ -112,5 +112,5 @@ export async function pretendService() {
     }
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
-  return { address: `http://127.0.0.1:${server.address().port}`, problems, close: () => server.close() };
+  return { newChat: () => sent.clear(), address: `http://127.0.0.1:${server.address().port}`, problems, close: () => server.close() };
 }

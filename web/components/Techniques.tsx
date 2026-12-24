@@ -2,12 +2,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useEditor } from "@/lib/editor";
-import type { EffectInfo } from "@/lib/types";
+import { TICKS, type EffectInfo } from "@/lib/types";
 import { get, sendFile } from "@/lib/api";
 import { Action, NumberField } from "./ui";
 
 /** The engine's effect list never changes while it runs, so it is read once. */
 let known: EffectInfo[] | null = null;
+
+/** Plain names for effects that the engine calls by another program's names. */
+const NAMES: Record<string, string> = { warp_stabilizer: "Stabilizer", ultra_key: "Green Screen Key", morph_cut: "Smooth Cut" };
 
 export function useEffects() {
   const { command } = useEditor();
@@ -15,14 +18,17 @@ export function useEffects() {
   useEffect(() => {
     if (known) return;
     void command("effects.list", { detail: true }).then((r) => {
-      if (r) setEffects((known = r.result as EffectInfo[]));
+      if (r) setEffects((known = (r.result as EffectInfo[]).map((e) => ({ ...e, name: NAMES[e.id] ?? e.name }))));
     });
   }, [command]);
   return effects;
 }
 
+/** Made by v-frames itself, so they are free to use anywhere. */
+const SOUNDS = { whoosh: "Whoosh, for a movement", pop: "Pop, for something small", click: "Click, for a button", hit: "Hit, for the big moment", riser: "Riser, 2 seconds up to the moment", ding: "Ding, for a result" };
+
 export function Techniques() {
-  const { selected, clips, items, recipe, edit, tell } = useEditor();
+  const { selected, clips, items, recipe, edit, tell, playhead } = useEditor();
   const effects = useEffects();
   const [search, setSearch] = useState("");
   const [zoom, setZoom] = useState(15);
@@ -30,6 +36,7 @@ export function Techniques() {
   const [from, setFrom] = useState(300);
   const [to, setTo] = useState(60);
   const [perCut, setPerCut] = useState(2);
+  const [sound, setSound] = useState("whoosh");
 
   const pictures = selected.filter((id) => clips.get(id)?.track[0] === "V");
   const music = [...items.values()].filter((m) => m.kind === "music");
@@ -87,6 +94,19 @@ export function Techniques() {
       </div>
 
       <h3>Sound</h3>
+      <div className="technique">
+        <label className="field">
+          <span>Sound effect that lands on the playhead</span>
+          <select value={sound} onChange={(e) => setSound(e.target.value)}>
+            {Object.entries(SOUNDS).map(([id, about]) => (
+              <option key={id} value={id}>
+                {about}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Action onPress={() => recipe("sound_effect", { sound, at: [playhead / TICKS] })}>Add</Action>
+      </div>
       <div className="technique">
         <span>Lower the music under speech</span>
         <Action onPress={() => recipe("duck_music")}>Add</Action>

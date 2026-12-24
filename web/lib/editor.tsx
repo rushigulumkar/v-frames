@@ -12,7 +12,7 @@ export interface Notice {
 }
 
 type Event =
-  | { type: "hello" | "reload" }
+  | { type: "hello" | "reload" | "projects" }
   | { type: "changed"; version: string; dirty: boolean; jobs: Job[] }
   | { type: "note"; text: string }
   | { type: "notes"; notes: Notes }
@@ -43,6 +43,9 @@ function useEditorState() {
   const [limits, setLimits] = useState<{ tool: Tool; limits: Limit[] | null } | null>(null);
   const [agents, setAgents] = useState<Agents | null>(null);
   const [picked, setPicked] = useState<Tool | null>(null);
+  const [projects, setProjects] = useState<string[]>([]);
+  /** The message being written, shared by both views. */
+  const [draft, setDraft] = useState("");
   const version = useRef<string | null>(null);
   const path = useRef<string | null>(null);
   const reading = useRef<Promise<void> | null>(null);
@@ -85,12 +88,14 @@ function useEditorState() {
   const readAll = useCallback(async () => {
     try {
       await refresh();
-      const [found, talk, checks, ais] = await Promise.all([
+      const [names, found, talk, checks, ais] = await Promise.all([
+        get<string[]>("/api/projects"),
         get<Notes>("/api/notes").catch(() => null),
         get<{ messages: ChatMessage[]; working: boolean; tool?: Tool | null; used?: Tokens }>("/api/chat").catch(() => ({ messages: [], working: false, tool: undefined, used: undefined })),
         get<Record<string, CheckReport>>("/api/exports").catch(() => ({})),
         get<Agents>("/api/agents"),
       ]);
+      setProjects(names);
       setAgents(ais);
       setNotes(found);
       setChat(talk.messages);
@@ -108,6 +113,7 @@ function useEditorState() {
       switch (event.type) {
         case "hello":
         case "reload":
+        case "projects":
           void readAll();
           break;
         case "changed":
@@ -268,7 +274,7 @@ function useEditorState() {
   return {
     state, status, notes, reports, notices, selected, select, playhead, setPlayhead, seek, byAgent, setByAgent, chat, typing, working, tokens, limits, ask,
     agents, setAgents, lookForAgents, ready, tool, setTool,
-    clips, items, tell, fail, refresh, readAll, act, edit, recipe, command, switchProject,
+    clips, items, tell, fail, refresh, readAll, act, edit, recipe, command, switchProject, projects, draft, setDraft,
   };
 }
 

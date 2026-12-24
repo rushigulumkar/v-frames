@@ -7,7 +7,7 @@ import { Action } from "./ui";
 
 interface Voices {
   ready: boolean;
-  voices: { id: string; name: string; language: string }[];
+  voices: { id: string; name: string; language: string; credit: string | null }[];
 }
 
 export function Voice() {
@@ -25,6 +25,7 @@ export function Voice() {
     if (await act("/api/voices/speak", { text, voice, place: place ? playhead : null })) tell(place ? "The voiceover is on track A2" : "The voiceover is in Materials");
   };
 
+  const credit = list?.voices.find((v) => v.id === voice)?.credit;
   if (!list) return <p>Loading voices…</p>;
   return (
     <div className="stack">
@@ -56,7 +57,7 @@ export function Voice() {
       <Action className="primary" onPress={speak} disabled={!text.trim() || !list.ready}>
         Make voiceover
       </Action>
-      <p className="hint">Speech is made on this computer. A voice you haven’t used before is downloaded first. Check a voice’s licence before you use it in an ad.</p>
+      <p className="hint">Speech is made on this computer. A voice you haven’t used before is downloaded first. You may use it in any video, ads too{credit ? <>, with this line in the description: “{credit}”</> : ""}.</p>
     </div>
   );
 }

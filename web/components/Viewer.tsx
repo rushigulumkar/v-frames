@@ -2,15 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useEditor } from "@/lib/editor";
+import { TICKS } from "@/lib/types";
 import { clock } from "@/lib/values";
 import { Scopes } from "./Scopes";
 import { usePlayback } from "@/lib/usePlayback";
 
 const typingIn = (e: KeyboardEvent) => e.target instanceof HTMLElement && (e.target.closest("input, textarea, select, dialog") !== null || e.target.isContentEditable);
 
-export function Viewer() {
+/** The player. `onComment` brings the message box into view. */
+export function Viewer({ onComment }: { onComment: () => void }) {
   const editor = useEditor();
-  const { state, playhead, setPlayhead, seek, fail, selected, edit, command } = editor;
+  const { state, playhead, setPlayhead, seek, fail, selected, edit, command, setDraft } = editor;
   const [guides, setGuides] = useState(false);
   const [scopes, setScopes] = useState(false);
   const [picture, setPicture] = useState<string | null>(null);
@@ -83,6 +85,15 @@ export function Viewer() {
     return () => window.removeEventListener("keydown", onKey);
   }, [playing, play, stop, seek, playhead, frame, duration, at, selected, edit, command]);
 
+  /** Start a message about the picture that is shown now. */
+  const comment = () => {
+    stop();
+    setDraft((text) => `${text.trimEnd()}${text.trim() ? "\n" : ""}At ${(at / TICKS).toFixed(1)} seconds: `);
+    onComment();
+    // the message box may only appear with this click
+    setTimeout(() => document.getElementById("message")?.focus());
+  };
+
   if (!sequence) return null;
   const { width, height } = sequence.settings;
   const tall = height > width;
@@ -114,6 +125,9 @@ export function Viewer() {
         </output>
         <input type="range" aria-label="Position" min={0} max={Math.max(1, duration)} step={frame} value={Math.min(playhead, duration)} onChange={(e) => seek(Number(e.target.value))} />
         {slow && <small>Rendering…</small>}
+        <button type="button" className="quiet" disabled={!duration} title="Write to the assistant about this moment" onClick={comment}>
+          Comment here
+        </button>
         <label className="check">
           <input type="checkbox" checked={guides} onChange={(e) => setGuides(e.target.checked)} />
           Safe area

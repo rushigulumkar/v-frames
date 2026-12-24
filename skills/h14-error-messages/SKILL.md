@@ -55,7 +55,7 @@ After the repair, read the project and `look`: the wanted result is there. Nothi
 
 ## Limits today
 
-Many messages name the problem but not the solution. Some come from the engine in technical language. Translate them.
+Errors about a command say what to do next and list the command's inputs. Some still come from the engine in technical language. Translate them.
 
 ## Done when
 

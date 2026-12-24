@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { get } from "@/lib/api";
+import { useState } from "react";
 import { useEditor } from "@/lib/editor";
 import { FORMATS } from "@/lib/values";
 import { Composer, useFiles } from "./Composer";
 import { Conversation } from "./Conversation";
 import { Divider } from "./Divider";
 import { Materials } from "./Materials";
+import { ProjectsDialog } from "./Projects";
 import { TasteDialog } from "./TasteDialog";
 import { Tokens } from "./Tokens";
+import { ThemeSwitch } from "./ThemeSwitch";
 import { Tabs } from "./ui";
 import { Viewer } from "./Viewer";
 import { ViewSwitch, type View } from "./ViewSwitch";
@@ -22,10 +23,8 @@ const EXAMPLES = [
 
 /** The main screen: say what you want, and the AI edits the video. */
 export function Chat({ onView, onExport }: { onView: (view: View) => void; onExport: () => void }) {
-  const { state, chat, working, clips, seek, switchProject, command, fail } = useEditor();
+  const { state, chat, working, clips, seek, switchProject, command, projects: videos, draft: text, setDraft: setText } = useEditor();
   const files = useFiles();
-  const [text, setText] = useState("");
-  const [videos, setVideos] = useState<string[]>([]);
   const [asked, setAsked] = useState(false);
   const [tall, setTall] = useState(true);
   const [beside, setBeside] = useState(() => window.innerWidth > 1100);
@@ -34,12 +33,10 @@ export function Chat({ onView, onExport }: { onView: (view: View) => void; onExp
   const [list, setList] = useState(false);
   const [over, setOver] = useState(false);
   const [taste, setTaste] = useState(false);
+  const [manage, setManage] = useState(false);
 
   const project = state?.sequence ? state.project.name : null;
   const starting = asked || !project;
-  useEffect(() => {
-    get<string[]>("/api/projects").then(setVideos, fail);
-  }, [project, fail]);
 
   const create = async (words: string) => {
     if (!starting) return true;
@@ -67,20 +64,23 @@ export function Chat({ onView, onExport }: { onView: (view: View) => void; onExp
         <button type="button" className="quiet narrow" aria-expanded={list} onClick={() => setList(true)}>
           Videos
         </button>
+        {!starting && <h1>{project}</h1>}
+        <span className="grow" />
         {!starting && (
           <>
-            <h1>{project}</h1>
-            <span className="grow" />
             <button type="button" className="quiet" disabled={!state?.undo || working} title={state?.undo ? `Undo ${state.undo}` : undefined} onClick={() => void command("edit.undo")}>
               Undo
             </button>
             <button type="button" className="quiet" aria-pressed={beside} onClick={() => setBeside(!beside)}>
               Preview
             </button>
-            <button type="button" className="primary" disabled={!state?.sequence?.duration} onClick={onExport}>
-              Export
-            </button>
           </>
+        )}
+        <ThemeSwitch />
+        {!starting && (
+          <button type="button" className="primary" disabled={!state?.sequence?.duration} onClick={onExport}>
+            Export
+          </button>
         )}
       </header>
       <nav className="videos" aria-label="Your videos">
@@ -103,11 +103,15 @@ export function Chat({ onView, onExport }: { onView: (view: View) => void; onExp
             </li>
           ))}
         </ul>
+        <button type="button" className="quiet" onClick={() => setManage(true)}>
+          Manage videos
+        </button>
         <button type="button" className="quiet" onClick={() => setTaste(true)}>
           Your taste
         </button>
         <Divider name="videos" label="Width of the list of videos" edge="right" rest=".talk" normal={230} keep={360} />
       </nav>
+      {manage && <ProjectsDialog onClose={() => setManage(false)} />}
       {taste && <TasteDialog onClose={() => setTaste(false)} />}
       {list && <button type="button" className="shade" aria-label="Close the list" onClick={() => setList(false)} />}
 
@@ -187,7 +191,7 @@ export function Chat({ onView, onExport }: { onView: (view: View) => void; onExp
               ["files", "Files"],
             ]}
           />
-          {tab === "video" && <Viewer />}
+          {tab === "video" && <Viewer onComment={() => window.innerWidth <= 760 && setBeside(false)} />}
           {tab === "files" && (
             <div className="panel">
               <Materials />

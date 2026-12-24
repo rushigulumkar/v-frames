@@ -1,6 +1,6 @@
 //! The finished-file check: opens the exported file itself, not the timeline, and looks for faults.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use filmcraft_audio_dsp::loudness::LoudnessMeter;
 use filmcraft_engine::project::ItemId;
@@ -30,6 +30,13 @@ pub struct Expected {
 
 const RATE: u32 = 48_000;
 const MOST_FRAMES: f64 = 400.0;
+
+/// Whether a player could open this file at all.
+pub fn opens(path: &Path) -> bool {
+    let mut s = Session::default();
+    let Ok(done) = s.execute("file.import", json!({"paths": [path.to_string_lossy()]})) else { return false };
+    done["items"][0].as_u64().and_then(|item| s.source(ItemId(item))).is_some_and(|source| source.info().video.is_some())
+}
 
 pub fn run(path: &PathBuf, want: &Expected) -> Result<Value> {
     // A session of its own, so the open project is not touched.

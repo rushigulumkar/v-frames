@@ -18,7 +18,7 @@ web app (Next.js) ──/api──► Rust server (127.0.0.1:3013) ◄──/mcp
       9 the finished file is checked ─► 10 your score and taste, used for the next video
 ```
 
-**One project, two ways in.** You and the AI change the same project through the same engine. The AI has 23 tools and nothing else: no files, no terminal, no web.
+**One project, two ways in.** You and the AI change the same project through the same engine. The AI has 24 tools and nothing else: no files, no terminal, no web.
 
 **Rules that hold in every stage**
 
@@ -40,11 +40,12 @@ web app (Next.js) ──/api──► Rust server (127.0.0.1:3013) ◄──/mcp
 | `busy` | 409 | Something of this kind is already running |
 | `stale` | 409 | The project changed. Read it again |
 | `refused` | 422 | The engine can't do this edit |
+| `full` | 507 | The disk has too little room |
 | `internal` | 500 | A fault in v-frames or a program it uses |
 
 ## 0. Project
 
-**How it works.** A project is a file in `data/projects`. The server keeps it open in memory, saves it two seconds after the last change, and keeps recovery copies in `data/recovery`. It opens the last project again when it starts.
+**How it works.** A project is a file in `data/projects`. The server keeps it open in memory, saves it two seconds after the last change, and keeps recovery copies in `data/recovery`. It opens the last project again when it starts, with the changes that a crash left unsaved. It also keeps versions to go back to; those you name are never cleared away. A deleted project goes to `data/deleted` and can come back.
 
 | Address | In | Out |
 | --- | --- | --- |
@@ -52,9 +53,15 @@ web app (Next.js) ──/api──► Rust server (127.0.0.1:3013) ◄──/mcp
 | `POST /api/projects` | `{name, width, height, fps}`; sides are even numbers from 240 to 4096 | The project's state |
 | `POST /api/projects/open` | `{name}` | The project's state |
 | `POST /api/projects/save` | – | The project's state |
+| `POST /api/projects/rename` | `{name, to}` | The names |
+| `POST /api/projects/delete` | `{name}` | Moves the project to `data/deleted` |
+| `GET /api/projects/deleted`; `POST …/{id}/restore`, `…/{id}/remove` | – | Deleted projects; brings one back; deletes one for good |
+| `GET /api/projects/versions?name=` | – | Earlier versions, newest first |
+| `POST /api/projects/versions` | A version | Goes back to it. How it was is kept as a version too |
+| `POST /api/projects/versions/keep` | `{name}` | Keeps how the open project is now, under this name |
 | `GET /api/state` | – | `{version, dirty, project, sequence, videos, frameTicks, undo, redo, jobs}` |
 | `POST /api/video` | `{item}` | Switches to another video in the project, such as a vertical copy |
-| `GET /api/events` | – | A live stream: `changed`, `chat`, `notes`, `note`, `checked`, `learned` |
+| `GET /api/events` | – | A live stream: `changed`, `chat`, `notes`, `note`, `checked`, `learned`, `projects`, `reload` |
 | `GET /api/health` | – | `{ok, version}` |
 
 AI tool: `get_project`. Code: `server/src/engine.rs`.
@@ -77,7 +84,7 @@ AI tool: `get_project`. Code: `server/src/engine.rs`.
 
 | Address | In | Out |
 | --- | --- | --- |
-| `GET /api/voices` | – | `{ready, tool, voices: [{id, name, language}]}` |
+| `GET /api/voices` | – | `{ready, tool, voices: [{id, name, language, credit}]}`. All of them may be used for business; `credit` is the line to give, or null |
 | `POST /api/voices/speak` | `{text, voice, place?}`; up to 5000 characters | `{item, name, kind}`: a new WAV among the voiceovers |
 
 AI tool: `make_voiceover`. The AI can't add files; only you can. Code: `materials.rs`, `voice.rs`.
@@ -92,7 +99,8 @@ AI tool: `make_voiceover`. The AI can't add files; only you can. Code: `material
 | `GET /api/items/{item}/beats`, `find_beats` | Item | `{bpm, beats: [seconds]}`. Speech gives numbers too, but they mean nothing |
 | `study_material` | Item | Size, frame rate, length, shots, loudest and quiet parts, tempo |
 | `look` | Up to 8 seconds, and an item | The frames as pictures, which the AI looks at |
-| `remember` | `{item, second, text}` | A finding kept with the project |
+| `remember` | `{item, second, text, size?}` | A finding kept with the project; `size` is the shot size |
+| `GET /api/footage?name=`, `find_footage` | Words | `{moments: [{item, kind, name, second, text, in}], notLookedAtYet}`, from the notes, the spoken words and the file names |
 
 Code: `materials.rs`, `notes.rs`.
 
@@ -116,7 +124,7 @@ Code: `materials.rs`, `notes.rs`.
 | `POST /api/notes/plan` | `{approved}` | The notes |
 | `GET /api/notes` | – | `{brief, plan, findings, studied, sources}` |
 
-One message may use at most 150 tool calls and 45 minutes. Code: `agent/`, `mcp.rs`, `skills.rs`, `notes.rs`.
+One message may use at most 150 tool calls and 45 minutes, and for a service with a key also no more tokens than you set in AI settings. Code: `agent/`, `mcp.rs`, `skills.rs`, `notes.rs`.
 
 ## 4. Rough edit
 
@@ -139,7 +147,7 @@ A command that opens, writes or downloads a file is not on the list, for you or 
 | Part | Recipes and tools | How it works |
 | --- | --- | --- |
 | Movement | `punch_ins`, `push_in`, `pop_in` | Keyframes on size and position |
-| Sound | `duck_music`, `smooth_sound_cuts`, `loop_sound`, `room_tone` | Music drops while someone speaks; short fades on every cut |
+| Sound | `duck_music`, `smooth_sound_cuts`, `loop_sound`, `room_tone`, `sound_effect` | Music drops while someone speaks; short fades on every cut; six built-in effects whose peak lands on the moment |
 | Graphics | `lower_third`, `callout`, `glass_card`, `progress_bar`, `counter`, `bar_chart`, `end_card`, `watermark` | Places are parts of the picture from 0 to 1, so one request fits both shapes |
 | Colour | `lut`, `smooth_gradients`, `deflicker`, `adjustment_layer`; `POST /api/luts?name=` takes a .cube file | Measured with `measure_colour`, not judged by eye alone |
 
@@ -167,13 +175,13 @@ Code: `captions.rs`, `design.rs`, `recipes.rs`.
 
 ## 7. Check before the export
 
-**How it works.** `GET /api/review`, or `check_edit` for the AI, reads the timeline without changing it. Out comes `{result: "pass" | "look" | "fail", findings: [{level, about, text, second}]}`. It looks for black gaps, an empty main track, clips too short to see, missing captions, a slow opening or pace, text under the apps' buttons, missing files, and materials without a source or an AI label.
+**How it works.** `GET /api/review`, or `check_edit` for the AI, reads the timeline without changing it. Out comes `{result: "pass" | "look" | "fail", findings: [{level, about, text, second}]}`. It looks for black gaps, an empty main track, clips too short to see, missing captions, a slow opening or pace, text under the apps' buttons, missing files, and materials without a source or an AI label. `credits` holds the lines that the post has to give for its voices.
 
 It can't tell whether a video is *good*. You decide that. Code: `review.rs`.
 
 ## 8. Export
 
-**How it works.** The server draws every frame, encodes it and mixes the sound to −14 LUFS if you want. With a graphics card, the card draws the picture and makes the file. A frame with something the card can't draw is drawn on the CPU. If the card fails, the export starts again on the CPU and tells you why. One export runs at a time. Only you can start one; the AI can't.
+**How it works.** The server draws every frame, encodes it and mixes the sound to −14 LUFS if you want. With a graphics card, the card draws the picture and makes the file. A frame with something the card can't draw is drawn on the CPU. If the card fails, the export starts again on the CPU and tells you why. It doesn't start when the disk has too little room, and it stops before the disk is full. One export runs at a time. Only you can start one; the AI can't.
 
 | Address | In | Out |
 | --- | --- | --- |
@@ -182,7 +190,8 @@ It can't tell whether a video is *good*. You decide that. Code: `review.rs`.
 | `GET /api/state`, field `jobs` | – | `{id, progress, etaSeconds, finished, result}` |
 | `POST /api/command` | `{"id": "jobs.cancel", "params": {"job": 3}}` | Stops it |
 | `GET /api/exports/{job}/file` | – | The video |
-| `GET /api/exports/files` | – | Every finished video, also from earlier days, with its check |
+| `GET /api/exports/files` | – | `{folder, files, cutOff, free}`: every finished video, also from earlier days, with its check and whether it opens; bytes left on the disk |
+| `POST /api/exports/files/{name}/delete` | – | Deletes that file for good |
 | `GET /api/exports/files/{name}` | – | The video |
 
 Code: `engine.rs`, `hardware.rs`, `server/engine/`.
@@ -218,12 +227,14 @@ Everything is in `data/`, on your computer, and Git ignores it.
 | `taste.json`, `scores.json` | What v-frames learned, and your scores |
 | `ai-services.json` | Keys for AI services. Only your user can read it on Linux and Mac |
 | `recovery/` | Recovery copies of projects |
+| `versions/` | Earlier versions of each project |
+| `deleted/` | Deleted projects, until you delete them for good |
 
-- `npm run dev` starts a crashed server again, up to five times. The last project opens as it was saved.
+- `npm run dev` starts a crashed server again, up to five times. The last project opens with everything up to the last recovery copy.
 - An export that was cut off can't be played, so its half file is removed and the Export window says so.
 - An answer that was cut off is marked in the chat.
 - Small files are replaced in one step. A damaged one is kept as `….broken-…`, never overwritten.
 
 ## Connect another AI
 
-Any program that speaks MCP over HTTP can use the 23 tools at `http://127.0.0.1:3013/mcp` while v-frames is running. It gets the same rules, and it too is refused while a plan waits for your approval.
+Any program that speaks MCP over HTTP can use the 24 tools at `http://127.0.0.1:3013/mcp` while v-frames is running. It gets the same rules, and it too is refused while a plan waits for your approval.

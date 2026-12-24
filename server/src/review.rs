@@ -88,6 +88,7 @@ pub fn run(s: &mut Session, notes: &Notes) -> Result<Value> {
     used.sort_unstable();
     used.dedup();
     let project = filmcraft_engine::commands::inspect_project(s);
+    let mut credits = std::collections::BTreeSet::new();
     for item in used {
         let Some((name, file)) = material(&project["root"], item) else { continue };
         if !file {
@@ -101,12 +102,20 @@ pub fn run(s: &mut Session, notes: &Notes) -> Result<Value> {
                 if source.made_with_ai {
                     add("look", "AI label", format!("{name} was made with AI. Turn on the app's AI label when you post."), None);
                 }
+                let note = format!("{}. {}", source.origin, source.licence);
+                if let Some(why) = crate::voice::left_out(&note) {
+                    add("look", "Licence", format!("Make {name} again with another voice: {why}"), None);
+                }
+                credits.extend(crate::voice::credit(&note));
             }
             _ => add("look", "Licence", format!("Nobody noted where {name} comes from, or that you may use it"), None),
         }
     }
+    for credit in &credits {
+        add("look", "Credit", format!("Write this in the description of the post: {credit}"), None);
+    }
     let worst = ["fail", "look"].into_iter().find(|level| found.iter().any(|f| f["level"] == *level)).unwrap_or("pass");
-    Ok(json!({"result": worst, "findings": found}))
+    Ok(json!({"result": worst, "findings": found, "credits": credits}))
 }
 
 fn shown(sequence: &Value, high: f64) -> Vec<Shown> {

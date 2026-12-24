@@ -83,9 +83,11 @@ export interface Job {
 /** What is in the exports folder, also from earlier days. */
 export interface ExportedFiles {
   folder: string;
-  files: { name: string; bytes: number; made: number; report: CheckReport | null }[];
+  files: { name: string; bytes: number; made: number; report: CheckReport | null; opens: boolean }[];
   /** The export v-frames was writing when it stopped. Its half file is gone. */
   cutOff: string | null;
+  /** Bytes left on the disk. */
+  free: number | null;
 }
 
 export type Device = "cpu" | "gpu";
@@ -151,6 +153,8 @@ export interface EditReport {
 export interface CheckReport {
   result: "pass" | "look" | "fail";
   findings: Finding[];
+  /** Lines the description of the post has to give. */
+  credits?: string[];
 }
 
 export interface ChatMessage {
@@ -212,6 +216,8 @@ export interface Service {
   /** Only for an address the person typed in. */
   address: string | null;
   keyPage: string | null;
+  /** The most tokens one message may use. 0 means no limit. */
+  limit: number;
 }
 
 export interface Agents {

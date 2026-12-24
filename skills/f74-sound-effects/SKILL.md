@@ -23,9 +23,9 @@ Graphics feel solid, important moments land, and the voice stays clear.
 ## Steps
 
 1. Choose by meaning: movement, whoosh. Tension, riser. Reveal, low hit. Small item, pop. Interface, click.
-2. Place on A4 with recipe `place`, at time = event − time of the peak inside the sound. The peak must meet the landing.
+2. Built-in sound: recipe `sound_effect` with the `sound` and all its moments in `at`. It moves each one so that its peak meets the moment, and picks a free track from A4 down. A supplied file: place it on A4 with recipe `place`, at time = event − time of the peak inside the sound.
 3. A riser ends exactly on the reveal, and stops there. Silence for a few frames before the hit makes it stronger.
-4. Set the level with `clip.audioGain`. Start low.
+4. Set the level with `level` in the recipe, or later with `clip.audioGain`. Start low.
 5. Trim silence before and after, and add short fades.
 6. Repeated events: change between 2 or 3 similar sounds, or vary the level by 1 to 3 dB.
 7. If a word is spoken at that moment, lower the effect or move the graphic.
@@ -54,7 +54,7 @@ Compare the peak time with the landing frame: within 1 or 2 frames. `listen` for
 
 ## Limits today
 
-There is no sound library and no automatic placement. You can measure level and time, but not whether a sound is nice.
+Six sounds are built in: whoosh, pop, click, hit, riser and ding. They are plain. For a special sound the person supplies a file. You can measure level and time, but not whether a sound is nice.
 
 ## Done when
 

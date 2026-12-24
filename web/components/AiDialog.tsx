@@ -182,6 +182,19 @@ function ServiceForm({ service: s }: { service: Service }) {
             </button>
           </div>
         ))}
+      {s.missing === null && s.id !== "ollama" && (
+        <label className="field">
+          <span>Stop a message after</span>
+          <select value={s.limit} disabled={busy} onChange={(e) => void run(() => change({ limit: Number(e.target.value) }))}>
+            <option value={0}>No limit</option>
+            {[250_000, 500_000, 1_000_000, 2_000_000, 5_000_000].map((n) => (
+              <option key={n} value={n}>
+                {n.toLocaleString()} tokens
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     </div>
   );
 }

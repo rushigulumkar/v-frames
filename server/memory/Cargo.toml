@@ -1,12 +1,13 @@
-# Keeps big blocks of memory for the next picture. The only code here with `unsafe` in it.
+# Keeps big blocks of memory for the next picture, and asks how much room the disk has. The only
+# code here with `unsafe` in it.
 [package]
 name = "vframes-memory"
 version = "0.1.0"
 edition = "2024"
-license = "Apache-2.0"
+license = "MIT"
 publish = false
 
-[target.'cfg(target_os = "linux")'.dependencies]
+[target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 [lints.rust]
