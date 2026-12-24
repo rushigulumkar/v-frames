@@ -1,5 +1,6 @@
-//! The editing skills in `skills/`: one for each factor in docs/VIDEO-EDITING-FACTORS.md, plus the
-//! basics. They are packed into the server, and the AI tools find and read them.
+//! The editing skills in `skills/`: one for each factor in docs/VIDEO-EDITING-FACTORS.md, the basics,
+//! and `god`, the operator that chooses from all of them. They are packed into the server. Every AI
+//! gets `god` and `basics` from the start, and reads the others when `god` calls for them.
 
 use serde_json::{Value, json};
 
@@ -49,17 +50,28 @@ pub fn find(job: &str) -> Value {
     let mut found: Vec<(usize, Skill)> = all().map(|s| (s.fits(&words), s)).filter(|(fit, _)| *fit > 0).collect();
     found.sort_by_key(|(fit, _)| std::cmp::Reverse(*fit));
     let skills: Vec<Value> = found.into_iter().take(MOST).map(|(_, s)| json!({"name": s.name, "title": s.title, "about": s.about})).collect();
-    json!({"skills": skills, "note": "Read the one that fits with read_skill. `basics` holds the rules for every job."})
+    json!({"skills": skills, "note": "Read the ones that fit with read_skill."})
+}
+
+/// What every AI knows from the first message: who does what, which skill is for what, and how to edit.
+pub fn operator() -> String {
+    ["god", "basics"].iter().filter_map(|name| named(name)?.text.splitn(3, "---").nth(2)).map(str::trim).collect::<Vec<_>>().join("\n\n")
+}
+
+fn named(name: &str) -> Option<Skill> {
+    let wanted = name.trim().to_lowercase();
+    let factor = format!("{wanted}-");
+    all().find(|s| s.name == wanted || (wanted.len() == 3 && s.name.starts_with(&factor)))
+}
+
+/// What a skill is called for the person: "Captions and subtitles", not "F36 · Captions and subtitles".
+pub fn title(name: &str) -> Option<&'static str> {
+    named(name).map(|s| s.title.split_once(" · ").map_or(s.title, |(_, title)| title))
 }
 
 /// One skill by its name, or by its factor such as F36.
 pub fn text(name: &str) -> Result<&'static str> {
-    let wanted = name.trim().to_lowercase();
-    let factor = format!("{wanted}-");
-    all()
-        .find(|s| s.name == wanted || (wanted.len() == 3 && s.name.starts_with(&factor)))
-        .map(|s| s.text)
-        .ok_or_else(|| AppError::bad(format!("There is no skill called {name:?}. Look for one with find_skills.")))
+    named(name).map(|s| s.text).ok_or_else(|| AppError::bad(format!("There is no skill called {name:?}. Look for one with find_skills.")))
 }
 
 #[cfg(test)]
@@ -70,7 +82,7 @@ mod tests {
     use crate::{mcp, policy};
 
     /// Words the skills use for values and results that no list in the engine names.
-    const ALSO: &[&str] = &["x", "y", "blend", "ducking.fadeS", "start", "target"];
+    const ALSO: &[&str] = &["basics", "x", "y", "blend", "ducking.fadeS", "start", "target"];
 
     fn words(text: &str) -> impl Iterator<Item = String> + '_ {
         text.split(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '.').map(|w| w.trim_matches('.').to_string())
@@ -89,10 +101,24 @@ mod tests {
                 assert!(text(&format!("{letter}{n:02}")).is_ok(), "{letter}{n:02}");
             }
         }
-        assert_eq!(all().count(), 122);
+        assert_eq!(all().count(), 123);
         assert!(text("basics").unwrap().contains("propose_plan"));
         assert!(text("nonsense").is_err());
         assert!(text("f3").is_err());
+    }
+
+    #[test]
+    fn god_is_connected_to_every_other_skill() {
+        let god = text("god").unwrap();
+        let map = god.split_once("## The map").and_then(|(_, rest)| rest.split_once("## What people say")).unwrap().0;
+        for skill in all().filter(|s| s.name != "god") {
+            let known = skill.name.split('-').next().unwrap().to_uppercase();
+            let known = if skill.name == "basics" { "`basics`".into() } else { known };
+            assert!(map.contains(&known), "the map in god says nothing about {}", skill.name);
+        }
+        let start = operator();
+        assert!(start.starts_with("# God, the operator") && start.contains("# Working basics"));
+        assert!(!start.contains("description:"));
     }
 
     #[test]

@@ -14,8 +14,8 @@ use crate::mcp;
 /// What a tool answers when nobody is signed in.
 const SIGNED_OUT: i64 = -32000;
 
-pub async fn talk(turn: &mut Turn<'_>, tools: &str, folder: &Path) -> Result<()> {
-    let mut program = Program::new(&turn.job.program, folder);
+pub async fn talk(turn: &mut Turn<'_>, program: &Path, tools: &str, folder: &Path) -> Result<()> {
+    let mut program = Program::new(program, folder);
     program.args(["acp"]);
     let mut talk = Talk { running: program.start()?, last: 0, answer: String::new() };
     let hello = talk

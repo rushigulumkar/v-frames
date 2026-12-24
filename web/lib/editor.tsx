@@ -2,7 +2,7 @@
 
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError, get, isOffline, post } from "./api";
-import type { Tool, ChatMessage, CheckReport, Clip, EditReport, Job, Material, Notes, ProjectState } from "./types";
+import type { Agents, Tool, ChatMessage, CheckReport, Clip, EditReport, Job, Material, Notes, ProjectState } from "./types";
 import { materials as listMaterials, snap } from "./values";
 
 export interface Notice {
@@ -25,6 +25,8 @@ export interface EditCommand {
   params?: Record<string, unknown>;
 }
 
+const LAST_AI = "v-frames.ai";
+
 function useEditorState() {
   const [state, setState] = useState<ProjectState | null>(null);
   const [status, setStatus] = useState<"starting" | "offline" | "ready">("starting");
@@ -37,7 +39,8 @@ function useEditorState() {
   const [chat, setChat] = useState<ChatMessage[]>([]);
   const [typing, setTyping] = useState("");
   const [working, setWorking] = useState(false);
-  const [tool, setTool] = useState<Tool>("claude");
+  const [agents, setAgents] = useState<Agents | null>(null);
+  const [picked, setPicked] = useState<Tool | null>(null);
   const version = useRef<string | null>(null);
   const reading = useRef<Promise<void> | null>(null);
   const noticeId = useRef(0);
@@ -78,15 +81,17 @@ function useEditorState() {
   const readAll = useCallback(async () => {
     try {
       await refresh();
-      const [found, talk, checks] = await Promise.all([
+      const [found, talk, checks, ais] = await Promise.all([
         get<Notes>("/api/notes").catch(() => null),
-        get<{ messages: ChatMessage[]; working: boolean; tool?: Tool }>("/api/chat").catch(() => ({ messages: [], working: false, tool: undefined })),
+        get<{ messages: ChatMessage[]; working: boolean; tool?: Tool | null }>("/api/chat").catch(() => ({ messages: [], working: false, tool: undefined })),
         get<Record<string, CheckReport>>("/api/exports").catch(() => ({})),
+        get<Agents>("/api/agents"),
       ]);
+      setAgents(ais);
       setNotes(found);
       setChat(talk.messages);
       setWorking(talk.working);
-      if (talk.tool) setTool(talk.tool);
+      setPicked(talk.tool ?? (localStorage.getItem(LAST_AI) as Tool | null));
       setReports(checks);
     } catch (e) {
       fail(e);
@@ -112,7 +117,6 @@ function useEditorState() {
           break;
         case "edited":
           setByAgent((ids) => [...new Set([...ids, ...event.edit.added, ...event.edit.changed])]);
-          setChat((all) => [...all, { from: "edit", edit: event.edit }]);
           break;
         case "checked":
           setReports((all) => ({ ...all, [event.job]: event.report }));
@@ -176,7 +180,22 @@ function useEditorState() {
   const recipe = useCallback((name: string, inputs: object = {}) => act<EditReport>("/api/recipe", { version: version.current, recipe: name, ...inputs }), [act]);
   const command = useCallback((id: string, params: object = {}) => act<{ result: unknown }>("/api/command", { id, params }), [act]);
 
-  /** Send a message to the chosen AI tool. */
+  /** The AIs that can answer now: the person's own services first, then the programs. */
+  const ready = useMemo(
+    () => [
+      ...(agents?.services ?? []).filter((s) => !s.missing).map((s) => ({ id: s.id as Tool, name: s.name, model: s.model })),
+      ...(agents?.tools ?? []).filter((t) => t.installed && t.signedIn !== false).map((t) => ({ id: t.id as Tool, name: t.name, model: "" })),
+    ],
+    [agents],
+  );
+  const tool = ready.find((r) => r.id === picked)?.id ?? ready[0]?.id ?? null;
+  const setTool = useCallback((next: Tool) => {
+    localStorage.setItem(LAST_AI, next);
+    setPicked(next);
+  }, []);
+  const lookForAgents = useCallback(() => get<Agents>("/api/agents").then(setAgents, fail), [fail]);
+
+  /** Send a message to the chosen AI. */
   const ask = useCallback(
     async (text: string) => {
       try {
@@ -219,7 +238,8 @@ function useEditorState() {
   const items = useMemo(() => new Map<number, Material>((state ? listMaterials(state) : []).map((m) => [m.item, m])), [state]);
 
   return {
-    state, status, notes, reports, notices, selected, select, playhead, setPlayhead, seek, byAgent, setByAgent, chat, typing, working, tool, setTool, ask,
+    state, status, notes, reports, notices, selected, select, playhead, setPlayhead, seek, byAgent, setByAgent, chat, typing, working, ask,
+    agents, setAgents, lookForAgents, ready, tool, setTool,
     clips, items, tell, fail, refresh, readAll, act, edit, recipe, command, switchProject,
   };
 }

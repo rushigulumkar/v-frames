@@ -1,11 +1,12 @@
 # v-frames checked against all 121 factors
 
-Checked 2026-12-23. Factor IDs match [VIDEO-EDITING-FACTORS.md](VIDEO-EDITING-FACTORS.md). What the engine itself offers is in [FILMCRAFT-CHECK.md](FILMCRAFT-CHECK.md).
+Checked 2026-12-24. Factor IDs match [VIDEO-EDITING-FACTORS.md](VIDEO-EDITING-FACTORS.md). What the engine itself offers is in [FILMCRAFT-CHECK.md](FILMCRAFT-CHECK.md).
 
 **How far to trust this:** a "Yes" means the feature is written and connected from the screen to the engine.
 
-- **Tested by machine:** the server compiles on Linux and Windows and passes its own tests there. On Linux a test also runs the whole way through the real server: chat, plan, approval, edits, refused edits, and three finished exports with their checks. It uses a drawn picture and made-up music, and stand-ins for the three AI tools.
-- **Not tested:** real filmed footage, a real Claude Code, Codex or Antigravity chat, a graphics card, speech, and most single effects. A person has not scored a finished video yet.
+- **Tested by machine:** the server compiles on Linux and Windows and passes its own tests there. On Linux a test also runs the whole way through the real server: chat, plan, approval, edits, refused edits, and three finished exports with their checks. It uses a drawn picture and made-up music, and stand-ins for the three AI tools and for two kinds of AI service: Claude's own format, and the one most other services share.
+- **Tested by hand:** export on one NVIDIA card, in Linux inside Windows.
+- **Not tested:** real filmed footage, a real chat with any AI tool or service, speech to text, OpenAI's Responses format, a graphics card in Windows, and most single effects. A person has not scored a finished video yet.
 - The screens were checked in a browser against a small stand-in for the server.
 
 | Group | Yes | Partial | No | AI’s job | Total |
@@ -40,6 +41,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | --- | --- | --- |
 | Raw videos, images, reference videos, voiceovers, music, sound effects | `POST /api/materials/{video, image, reference, voiceover, music, sound}` | Materials |
 | Use a file already on this PC | `POST /api/materials/{kind}/from-path` | Materials: Path |
+| Delete a material, also from every video that uses it. Undo brings it back | `POST /api/items/{id}/delete` | Materials, Files |
 | Picture, sound shape, beats and shots of a file | `GET /api/items/{id}/thumb`, `waveform`, `beats`, `shots` | Materials |
 | Text to speech | `GET /api/voices`, `POST /api/voices/speak` | Voice |
 | Speech to text | `GET` and `POST /api/transcript` | Captions, Words |
@@ -50,8 +52,9 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | Picture and sound of the video | `GET /api/frame`, `/api/audio` | Player |
 | Render on CPU or GPU | `GET /api/render-devices`, `POST /api/exports` | Export |
 | The finished file and its check | `GET /api/exports`, `/api/exports/{job}/file` | Export |
-| Brief, plan and approval, file sources | `/api/notes` | Assistant, Materials |
-| Chat with Claude Code, Codex or Antigravity | `/api/chat`, `/api/agents` | Assistant |
+| Brief, plan and approval, file sources | `/api/notes` | Chat, Assistant, Materials |
+| Chat with an AI service or an AI tool | `/api/chat` | Chat, Assistant |
+| Which AIs are ready, and keys, models and addresses for the services | `/api/agents`, `/api/agents/{service}`, `/api/agents/{service}/models` | AI settings |
 | Your style for every video | `/api/style` | Assistant: Brief |
 | Check of the whole edit | `GET /api/review` | Export |
 | Your score for a finished video | `/api/scores` | Export |
@@ -128,7 +131,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
-| F36 | Dynamic Captions & Subtitles | **Yes** | Captions tab: from speech, whole lines or word by word, burned in; SRT with the export | Word captions are many small clips, so changing a word later means making them again | 1 |
+| F36 | Dynamic Captions & Subtitles | **Yes** | Captions tab, or the AI with `speech_to_text` and `add_captions`: from speech, whole lines or word by word, burned in; SRT with the export | Word captions are many small clips, so changing a word later means making them again | 1 |
 | F37 | Lower Thirds | **Yes** | Graphics tab: Name banner (`lower_third`), kept above the app buttons on vertical videos | One design; colour can be chosen | 1 |
 | F38 | Callouts, Bounding Boxes & Pointer Arrows | **Yes** | Graphics tab: box, circle, underline, arrow or darkened surroundings (`callout`) | Stays in place; it doesn't follow a moving object | 2 |
 | F39 | Glassmorphism / Backing Pills / Drop Shadows | **Yes** | Graphics tab: Glass card (`glass_card`); captions have a dark box | Nothing known | 1 |
@@ -217,7 +220,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | --- | --- | --- | --- | --- | --- |
 | F88 | Resolution, Aspect Ratio & Frame Rate | **Yes** | New video: 9:16 for short and 16:9 for long, Full HD or 4K, 24 to 60 frames; change shape, or make a copy and switch between the two | Other shapes, such as 1:1 and 4:5, only through the AI tool | 1 |
 | F89 | VFR → CFR (Constant Frame Rate) Fix | **Yes** | FilmCraft keeps each frame's real time | Nothing known | 1 |
-| F90 | Container, Codec & Bitrate | **Yes** | Export: H.264, H.265 or ProRes; constant quality or a chosen bitrate | H.265 needs an NVIDIA card that can write it | 1 |
+| F90 | Container, Codec & Bitrate | **Yes** | Export: H.264, H.265 or ProRes; constant quality or a chosen bitrate. H.265 is only offered when the graphics card can write it | H.265 needs an NVIDIA card | 1 |
 | F91 | Chroma Subsampling (4:2:0 / 4:2:2 / 4:4:4) & Bit Depth | **Yes** | Export: ProRes keeps 10 bits and 4:2:2; H.264 is 8-bit 4:2:0 | No 4:4:4 | 2 |
 | F92 | Color Tags / Gamma Shift | **Yes** | FilmCraft writes the colour tags | The file check doesn't read them back | 1 |
 | F93 | Keyframe / GOP Interval & Audio Specs | **Yes** | FilmCraft's defaults: a keyframe every 2 seconds, AAC 320 kbps | Nothing known | 1 |
@@ -246,7 +249,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
-| H05 | Brief | **Yes** | Assistant tab: Brief; `/api/notes/brief` | Nothing known | 1 |
+| H05 | Brief | **Yes** | Brief beside the chat; the AI fills it in with `save_brief` from what the person says | Nothing known | 1 |
 | H06 | Story and shot plan | **Yes** | AI tool `propose_plan`, shown shot by shot | Nothing known | 1 |
 | H07 | Whole-video shot assignment | Partial | The plan covers the whole video | Shots aren't linked to exact clips yet | 2 |
 
@@ -255,7 +258,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
 | H08 | Structured project | **Yes** | One project; people and AI tools use the same edit path | Nothing known | 1 |
-| H09 | Rich edit commands | **Yes** | `/api/edit`, `/api/recipe`, All commands; a written skill for each factor, which the AI finds with `find_skills` | Nothing known | 1 |
+| H09 | Rich edit commands | **Yes** | `/api/edit`, `/api/recipe`, All commands; a written skill for each factor, and `god`, the operator that every AI starts with and that chooses the skills | Nothing known | 1 |
 | H10 | All-or-nothing edits | **Yes** | An edit list is one undo step; if one part fails, nothing changes | Nothing known | 1 |
 | H11 | Outdated edits refused | **Yes** | Each edit needs the current version; old ones are refused | Nothing known | 1 |
 | H12 | Shared undo and history | **Yes** | Shared undo; AI edits are shown in the chat and marked on the timeline | Nothing known | 1 |

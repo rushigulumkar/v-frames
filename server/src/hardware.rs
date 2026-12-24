@@ -19,7 +19,7 @@ pub enum Device {
     Gpu,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Gpu {
     pub name: Option<String>,
@@ -27,6 +27,11 @@ pub struct Gpu {
     pub draws: bool,
     /// It can make the H.264 file (NVIDIA only: FilmCraft offers no way to ask other makes).
     pub encodes: bool,
+    /// It is only reached through OpenGL, as in Linux inside Windows. Fetching every picture back
+    /// from the card is then slower than drawing it on the CPU.
+    pub through_opengl: bool,
+    /// It can make an H.265 file. FilmCraft has no H.265 encoder for the CPU.
+    pub encodes_h265: bool,
 }
 
 impl Gpu {
@@ -54,6 +59,12 @@ impl FrameRenderer for Renderer {
 /// Offer the GPU to exports that ask for it. Call once at the start.
 pub fn register() {
     filmcraft_platform::register();
+    // FilmCraft announces NVIDIA's constant quality only on Windows, though its Linux encoder has it too
+    #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+    {
+        export::register_cqp_probe(export::Format::H264, filmcraft_platform::nvenc::available);
+        export::register_cqp_probe(export::Format::Hevc, filmcraft_platform::nvenc::hevc_available);
+    }
     export::register_frame_renderer(|| Some(Box::new(Renderer(filmcraft_gpu::ExportRenderer::new()?))));
 }
 
@@ -63,13 +74,14 @@ pub async fn gpu() -> &'static Gpu {
     FOUND
         .get_or_init(|| async {
             // opening the graphics driver blocks for a moment
-            tokio::task::spawn_blocking(look_for_gpu).await.unwrap_or(Gpu { name: None, draws: false, encodes: false })
+            tokio::task::spawn_blocking(look_for_gpu).await.unwrap_or_default()
         })
         .await
 }
 
 fn look_for_gpu() -> Gpu {
-    let backends = wgpu::Backends::PRIMARY;
+    // the same graphics systems as FilmCraft's renderer, which skips OpenGL on Windows
+    let backends = if cfg!(windows) { wgpu::Backends::PRIMARY } else { wgpu::Backends::PRIMARY | wgpu::Backends::GL };
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor { backends, ..wgpu::InstanceDescriptor::new_without_display_handle() });
     let adapters = pollster::block_on(instance.enumerate_adapters(backends));
     let best = adapters
@@ -77,8 +89,9 @@ fn look_for_gpu() -> Gpu {
         .map(wgpu::Adapter::get_info)
         .filter(|a| a.device_type != wgpu::DeviceType::Cpu)
         .max_by_key(|a| a.device_type == wgpu::DeviceType::DiscreteGpu);
+    let through_opengl = best.as_ref().is_some_and(|a| a.backend == wgpu::Backend::Gl);
     let draws = best.is_some() && filmcraft_gpu::ExportRenderer::new().is_some();
-    Gpu { name: best.map(|a| a.name), draws, encodes: nvidia_encodes() }
+    Gpu { name: best.map(|a| a.name), draws, encodes: nvidia_encodes(), through_opengl, encodes_h265: export::available(export::Format::Hevc) }
 }
 
 #[cfg(any(target_os = "windows", all(target_os = "linux", target_pointer_width = "64")))]
@@ -111,9 +124,10 @@ pub fn choose(wanted: Device, gpu: &Gpu) -> (Device, Option<&'static str>) {
 }
 
 /// The engine's two switches: who encodes the file, and who draws the pictures.
-pub fn settings(device: Device) -> (&'static str, &'static str) {
+pub fn settings(device: Device, gpu: &Gpu) -> (&'static str, &'static str) {
     match device {
         Device::Cpu => ("off", "off"),
+        Device::Gpu if gpu.through_opengl && gpu.encodes => ("auto", "off"),
         Device::Gpu => ("auto", "auto"),
     }
 }
@@ -124,13 +138,15 @@ mod tests {
 
     #[test]
     fn the_cpu_is_the_default_and_the_fallback() {
-        let none = Gpu { name: None, draws: false, encodes: false };
-        let card = Gpu { name: Some("Card".into()), draws: true, encodes: false };
+        let none = Gpu::default();
+        let card = Gpu { name: Some("Card".into()), draws: true, ..Gpu::default() };
         assert_eq!(Device::default(), Device::Cpu);
         assert_eq!(choose(Device::Gpu, &none).0, Device::Cpu);
         assert!(choose(Device::Gpu, &none).1.is_some());
         assert_eq!(choose(Device::Gpu, &card), (Device::Gpu, None));
         assert_eq!(choose(Device::Cpu, &card), (Device::Cpu, None));
-        assert_eq!(settings(Device::Cpu), ("off", "off"));
+        assert_eq!(settings(Device::Cpu, &card), ("off", "off"));
+        assert_eq!(settings(Device::Gpu, &card), ("auto", "auto"));
+        assert_eq!(settings(Device::Gpu, &Gpu { encodes: true, through_opengl: true, ..card }), ("auto", "off"));
     }
 }

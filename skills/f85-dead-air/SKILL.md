@@ -16,7 +16,7 @@ The speaker sounds clear and quick, and still like a human being.
 
 ## Look first
 
-1. `get_transcript`. If it is empty, ask the person to turn the speech into text.
+1. `get_transcript`. If it is empty, call `speech_to_text`.
 2. Read all of it. Mark: false starts, repeated sentences, weak side stories, best sentences.
 3. `listen` for pauses the transcript doesn't show, and for laughter.
 

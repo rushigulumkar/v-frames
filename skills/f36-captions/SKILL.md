@@ -17,7 +17,7 @@ A person with the sound off understands everything, and no name is spelled wrong
 ## Look first
 
 1. Finish all speech cuts first. Captions follow the words.
-2. `get_transcript`. If it is empty, ask the person to press "Turn speech into text" in the Captions tab.
+2. `get_transcript`. If it is empty, call `speech_to_text` with the materials that hold speech.
 3. Read the whole transcript against the brief: names, brands, numbers, technical words. Note each error.
 
 ## Steps

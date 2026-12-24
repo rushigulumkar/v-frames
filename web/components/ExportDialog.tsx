@@ -77,7 +77,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             <span>File type</span>
             <select value={format} onChange={(e) => setFormat(e.target.value as typeof format)}>
               <option value="h264">H.264, for posting</option>
-              <option value="h265" disabled={!devices?.gpu.encodes}>
+              <option value="h265" disabled={!devices?.gpu.encodesH265}>
                 H.265, smaller file
               </option>
               <option value="prores">ProRes, for more editing</option>

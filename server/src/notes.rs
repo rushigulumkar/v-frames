@@ -30,6 +30,20 @@ pub struct Brief {
     pub style: String,
 }
 
+impl Brief {
+    /// Take over what was said now, and keep the rest.
+    pub fn update(&mut self, said: Self) {
+        for (old, new) in [
+            (&mut self.goal, said.goal), (&mut self.audience, said.audience), (&mut self.platform, said.platform),
+            (&mut self.length, said.length), (&mut self.style, said.style),
+        ] {
+            if !new.trim().is_empty() {
+                *old = new.trim().to_string();
+            }
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Approval {
@@ -129,6 +143,9 @@ mod tests {
         let back = Notes::load(&project).unwrap();
         assert_eq!(back.findings[0].text, "Best smile");
         assert!(back.waiting_for_approval());
+        notes.brief.update(Brief { goal: "Book a table".into(), platform: "Instagram".into(), ..Default::default() });
+        notes.brief.update(Brief { platform: " YouTube ".into(), ..Default::default() });
+        assert_eq!((notes.brief.goal.as_str(), notes.brief.platform.as_str()), ("Book a table", "YouTube"));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

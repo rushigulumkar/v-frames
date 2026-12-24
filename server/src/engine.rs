@@ -449,8 +449,8 @@ impl Engine {
         if r.megabits.is_some_and(|m| !(1.0..=200.0).contains(&m)) {
             return Err(AppError::bad("The bitrate must be from 1 to 200 megabits a second"));
         }
-        if r.format == Format::H265 && !hardware::gpu().await.encodes {
-            return Err(AppError::bad("H.265 needs an NVIDIA card that can write it, and this computer has none ready. Use H.264 or ProRes."));
+        if r.format == Format::H265 && !hardware::gpu().await.encodes_h265 {
+            return Err(AppError::bad("H.265 needs a graphics card that can write it, and this computer has none ready. Use H.264 or ProRes."));
         }
         let why = if r.device == Device::Gpu {
             let (device, why) = hardware::choose(r.device, hardware::gpu().await);
@@ -467,13 +467,15 @@ impl Engine {
     }
 
     async fn start_export(self: &Arc<Self>, r: ExportRequest, path: PathBuf) -> Result<Value> {
+        let gpu = hardware::gpu().await;
+        let card_writes = r.format == Format::H265 || (r.format == Format::H264 && r.device == Device::Gpu && gpu.encodes);
         let engine = self.clone();
         self.with(move |s| {
             if s.execute("jobs.list", json!({}))?.as_array().into_iter().flatten().any(|j| j["kind"] == "export" && j["finished"] == false) {
                 return Err(AppError::busy("An export is already running"));
             }
             let length = s.active_sequence().ok_or(EngineError::NoSequence)?.duration().0;
-            let (encoding, drawing) = hardware::settings(r.device);
+            let (encoding, drawing) = hardware::settings(r.device, gpu);
             let mut settings = json!({
                 "path": path.to_string_lossy(), "format": "h264", "audioCodec": "aac", "h264Profile": "high",
                 "width": r.width, "height": r.height, "fps": r.fps, "bitrateMode": "crf", "crf": 18,
@@ -482,6 +484,10 @@ impl Engine {
             if let Some(megabits) = r.megabits {
                 settings["bitrateMode"] = json!("vbr1Pass");
                 settings["bitrateKbps"] = json!((megabits * 1000.0) as u32);
+            } else if card_writes {
+                // graphics cards have their own constant quality, and refuse the CPU encoder's
+                settings["bitrateMode"] = json!("cqp");
+                settings["qp"] = json!(19);
             }
             match r.format {
                 Format::H264 => {}

@@ -84,7 +84,7 @@ export type Device = "cpu" | "gpu";
 
 export interface RenderDevices {
   cpu: { threads: number };
-  gpu: { name: string | null; draws: boolean; encodes: boolean };
+  gpu: { name: string | null; draws: boolean; encodes: boolean; encodesH265: boolean };
   gpuUsable: boolean;
 }
 
@@ -151,16 +151,38 @@ export interface ChatMessage {
   edit?: EditReport;
 }
 
-export type Tool = "claude" | "codex" | "antigravity";
+/** Three programs with their own sign-in, and the services that v-frames talks to directly. */
+export type App = "claude" | "codex" | "antigravity";
+export type ServiceId = "claudeapi" | "openai" | "gemini" | "openrouter" | "ollama" | "custom";
+export type Tool = App | ServiceId;
 
 export interface AgentTool {
-  id: Tool;
+  id: App;
   name: string;
   installed: boolean;
   /** Null when the tool has no way to tell. */
   signedIn: boolean | null;
   /** What to type in a terminal to sign in. */
   signIn: string;
+}
+
+export interface Service {
+  id: ServiceId;
+  name: string;
+  model: string;
+  /** What it still needs before it can answer. */
+  missing: "key" | "address" | "model" | null;
+  keySaved: boolean;
+  /** Only for an address the person typed in. */
+  address: string | null;
+  keyPage: string | null;
+}
+
+export interface Agents {
+  /** Where any other tool can reach the editing tools. */
+  address: string;
+  tools: AgentTool[];
+  services: Service[];
 }
 
 export interface Scores {

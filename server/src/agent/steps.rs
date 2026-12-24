@@ -15,6 +15,18 @@ pub enum Step {
     Done,
 }
 
+/// What the person reads about one use of a tool.
+pub fn label(tool: &str, input: &Value) -> Option<String> {
+    match tool {
+        "read_skill" => {
+            let names = input["names"].as_array().into_iter().flatten().chain([&input["name"]]).filter_map(Value::as_str);
+            let titles: Vec<&str> = names.filter_map(crate::skills::title).collect();
+            (!titles.is_empty()).then(|| titles.join(", "))
+        }
+        _ => string(&input["label"]),
+    }
+}
+
 fn string(v: &Value) -> Option<String> {
     v.as_str().map(String::from)
 }
@@ -30,7 +42,10 @@ pub fn claude(event: &Value) -> Vec<Step> {
             .flatten()
             .filter_map(|part| match part["type"].as_str()? {
                 "text" => string(&part["text"]).map(Step::Says),
-                "tool_use" => Some(Step::Uses { tool: part["name"].as_str()?.trim_start_matches("mcp__vframes__").into(), label: string(&part["input"]["label"]) }),
+                "tool_use" => {
+                    let tool = part["name"].as_str()?.trim_start_matches("mcp__vframes__");
+                    Some(Step::Uses { tool: tool.into(), label: label(tool, &part["input"]) })
+                }
                 _ => None,
             })
             .collect(),
@@ -46,7 +61,8 @@ pub fn codex(event: &Value) -> Vec<Step> {
     match event["type"].as_str().unwrap_or_default() {
         "thread.started" => string(&event["thread_id"]).map(Step::Session).into_iter().collect(),
         "item.started" if item["type"] == "mcp_tool_call" => {
-            vec![Step::Uses { tool: string(&item["tool"]).unwrap_or_default(), label: string(&item["arguments"]["label"]) }]
+            let tool = string(&item["tool"]).unwrap_or_default();
+            vec![Step::Uses { label: label(&tool, &item["arguments"]), tool }]
         }
         "item.completed" if item["type"] == "agent_message" => string(&item["text"]).map(Step::Says).into_iter().collect(),
         "turn.completed" => vec![Step::Done],
@@ -93,6 +109,7 @@ mod tests {
     #[test]
     fn codex_steps() {
         assert_eq!(codex(&json!({"type": "thread.started", "thread_id": "t1"})), [Step::Session("t1".into())]);
+        assert_eq!(label("read_skill", &json!({"names": ["F36", "f43-safe-areas", "nothing"]})).as_deref(), Some("Captions and subtitles, Safe areas"));
         let call = json!({"type": "mcp_tool_call", "server": "vframes", "tool": "recipe", "arguments": {}, "status": "in_progress"});
         assert_eq!(codex(&json!({"type": "item.started", "item": call})), [Step::Uses { tool: "recipe".into(), label: None }]);
         assert_eq!(codex(&json!({"type": "item.completed", "item": {"type": "agent_message", "text": "Done"}})), [Step::Says("Done".into())]);

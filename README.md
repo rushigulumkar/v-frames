@@ -1,10 +1,10 @@
 # v-frames
 
-A video editor that an AI tool and a person use together. The AI studies the footage, writes a plan, edits a real timeline and checks its own work. The person approves the plan, can change anything, and exports the video.
+A video editor you talk to. You say what you want; the AI studies the footage, writes a plan, edits a real timeline and checks its own work. You approve the plan, can change anything, and export the video.
 
 It runs on your own computer. The backend is Rust, built on [FilmCraft](https://github.com/storytold/filmcraft)'s engine. The editor is a Next.js web app that opens in any browser.
 
-> **Status: early.** The server compiles on Linux and Windows. On Linux, an automatic test takes a video all the way: chat, plan, approval, edits, export and file check, with stand-ins for the three AI tools. Real footage, real AI chats and graphics cards are **not tested yet**.
+> **Status: early.** The server compiles on Linux and Windows. On Linux, an automatic test takes a video all the way: chat, plan, approval, edits, export and file check, with stand-ins for the AI tools and services. Real footage and real AI chats are **not tested yet**. The graphics card was only tested on one NVIDIA card, in Linux inside Windows.
 
 The rules behind it are in [VISION.md](VISION.md).
 
@@ -17,8 +17,9 @@ The rules behind it are in [VISION.md](VISION.md).
 - **Editing:** a timeline, editing by words, cuts on the beat, punch-ins, speed ramps, music that drops under speech, and FilmCraft's effects.
 - **Graphics:** name banners, callouts, glass cards, counters, bar charts, progress bars, split screens, watermarks and end cards.
 - **Export:** H.264, H.265 or ProRes, on the CPU, or on the GPU when the computer has one that works. Every finished file is checked for faults.
-- **Chat:** tell Claude Code, Codex or Antigravity what you want, in the app. It studies the footage, shows you a plan, edits the timeline once you approve, compares its work and fixes faults. Any other tool can connect through MCP.
-- **Skills:** [a written skill for each of the 121 factors](skills/README.md), which the AI reads before it does that kind of work.
+- **Chat:** the first screen. Say what you want and drop your files in. Claude, OpenAI, Gemini, OpenRouter, Ollama or another service answers with your own key, or Claude Code, Codex or Antigravity with your own account. It shows you a plan, edits the timeline once you approve, compares its work and fixes faults. Any other tool can connect through MCP.
+- **God, the operator:** you never choose a skill. [One skill](skills/god/SKILL.md) works out from your words what the job needs, picks from [a written skill for each of the 121 factors](skills/README.md), runs the stages and checks the quality. You decide what you want; it manages the work.
+- **Editor:** one click from the chat, for changing anything by hand. Drag the borders between the sections to change their size; double-click a border for the normal size.
 
 [docs/VFRAMES-CHECK.md](docs/VFRAMES-CHECK.md) lists what is there and what is missing, factor by factor.
 
@@ -35,15 +36,23 @@ npm run dev
 
 Then open <http://localhost:3012>. `npm run dev` starts the Rust server and the web app together, and Ctrl+C stops both. The first start downloads and builds FilmCraft's engine, which takes a while. Until it is ready, the page says that the server isn't running, then opens the editor by itself.
 
-Optional: `pip install pocket-tts` for the voices.
+Optional: `pip install pocket-tts "tokenizers<1"` for the voices.
 
-For the chat, install at least one of these and sign in to it once in a terminal. The app shows which ones it found.
+### Connect an AI
+
+Open the AI list under the message box and choose **AI settings**. There are two ways:
+
+**With your own key.** Enter a key for Claude, OpenAI, Gemini, OpenRouter or another service. It is saved in `data/ai-services.json` on your computer, is only sent to that service, and is never shown again. You pay the service for what you use. Ollama runs on your own computer and needs no key. For Claude, a sign-in with Anthropic's command line (`ant auth login`, [how to install it](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)) works too, without a key.
+
+**With a program you already use.** Install one of these and sign in to it once in a terminal:
 
 | Tool | Sign in with | What must be installed |
 | --- | --- | --- |
 | Claude Code | `claude auth login` | The `claude` command |
 | Codex | `codex login` | The `codex` command, not only the Codex app |
 | Antigravity | `agy` | The `agy` command, not only the Antigravity app |
+
+**Linux inside Windows (WSL):** works, and is how v-frames is tested on a graphics card. Start it in Linux and open <http://localhost:3012> in your Windows browser.
 
 **Windows with Smart App Control on:** Windows blocks programs that were built on your own computer and aren't signed, and that includes this server. The message is `os error 4551`. Windows has no exception for a single program: you either turn Smart App Control off in Windows Security, which lowers the protection of the whole computer, or run v-frames on another system. Microsoft's [questions and answers](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions) say that recent Windows updates let you turn it on again without reinstalling.
 
@@ -57,7 +66,7 @@ Your videos, projects and exports stay in `data/`, which Git ignores.
 | `web/` | The Next.js and TypeScript editor on port 3012 |
 | `skills/` | One skill for each factor: when, how, starting values, checks and limits |
 | `scripts/` | `npm run dev`, and the check of the skills |
-| `tests/` | Edits and exports real videos through the chat, with stand-ins for the three AI tools |
+| `tests/` | Edits and exports real videos through the chat, with stand-ins for the AI tools and services |
 | `docs/` | The factor list and the checks against it |
 | `research/`, `reference/` | Papers and other people's code, kept on the author's computer and left out of Git |
 
@@ -66,10 +75,12 @@ The rules the server keeps:
 - An edit list is one undo step. If one part fails, nothing changes.
 - An edit based on an old version of the project is refused.
 - The AI's edits wait until a person approves its plan, and only a person can export.
-- The AI gets no file, web or export tools from v-frames.
+- The AI gets no web or export tools from v-frames, and opens no files. A voiceover is the only file it can make.
 - Only this computer can connect.
 
-## AI tools and logins
+## AI tools, keys and logins
+
+What you connect gets your messages, the words spoken in your footage and small pictures from your video. Your files stay on your computer. With a key for Claude, v-frames turns on Anthropic's fallback: if the model declines a request, another Claude model may answer.
 
 v-frames runs the official, unmodified Claude Code, Codex and Antigravity, and each person signs in to them themselves. In the chat they can use only v-frames' editing tools: no files, terminal or web. v-frames never asks for, stores or shares a login.
 

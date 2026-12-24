@@ -38,7 +38,8 @@ const skills = readdirSync(folder, { withFileTypes: true })
       if (new Set(cells).size > 1) bad("a table has rows of different lengths");
     }
     const words = text.split(/\s+/).length;
-    if (words < 250 || words > 1200) bad(`${words} words; keep it between 250 and 1200`);
+    const most = name === "god" ? 3000 : 1200;
+    if (words < 250 || words > most) bad(`${words} words; keep it between 250 and ${most}`);
     return { name, about, factor, title, words };
   })
   .filter(Boolean);
@@ -52,15 +53,15 @@ for (const code of new Set(wanted)) {
 const list = (letter) => skills.filter((s) => s.factor?.startsWith(letter)).map((s) => `| ${s.factor} | [${s.title}](${s.name}/SKILL.md) | ${s.about} |`).join("\n");
 const index = `# Skills
 
-One skill for each factor in [VIDEO-EDITING-FACTORS.md](../docs/VIDEO-EDITING-FACTORS.md), and one with the shared basics. Each skill says when to use a technique, what to look at first, which steps to take, sensible starting values for long and short videos, what separates good work from poor work, how to check it, and what v-frames can't do yet.
+One skill for each factor in [VIDEO-EDITING-FACTORS.md](../docs/VIDEO-EDITING-FACTORS.md), one with the shared basics, and one operator that leads them all. Each factor skill says when to use a technique, what to look at first, which steps to take, sensible starting values for long and short videos, what separates good work from poor work, how to check it, and what v-frames can't do yet.
+
+**[God, the operator](god/SKILL.md)** is the one the person talks to. It sorts the request, chooses the skills the job needs, runs the stages and checks the quality. Every AI in the chat starts with it and with the [working basics](basics/SKILL.md), and reads the others when God calls for them.
 
 The AI tools in the chat find them with \`find_skills\` and read them with \`read_skill\`. People can read them here.
 
 Starting values are places to begin, not laws. Command names are checked against the engine whenever the code is tested. The advice itself is editing experience written down, not measured results: change it when your own videos teach you better.
 
 This page is written by \`node scripts/skills.mjs --write\`. Change the skills, not this page.
-
-Start with [Working basics](basics/SKILL.md).
 
 ## Editing factors
 

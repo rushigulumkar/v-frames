@@ -11,7 +11,7 @@ use filmcraft_engine::{EngineError, Session};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::engine::{Engine, TICKS_PER_SECOND, jpeg, round};
+use crate::engine::{Engine, TICKS_PER_SECOND, change, jpeg, round};
 use crate::error::{AppError, Result};
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -91,6 +91,29 @@ pub fn import(s: &mut Session, path: &Path, kind: Kind) -> Result<Value> {
     Ok(json!({"item": found, "name": name, "kind": kind}))
 }
 
+/// Take one material out of the project, and out of every video that uses it. One undo step brings
+/// all of it back, so the file itself stays where it is.
+pub fn delete(s: &mut Session, item: u64) -> Result<Value> {
+    if !Kind::ALL.iter().any(|kind| items_of(s, *kind).contains(&item)) {
+        return Err(AppError::not_found("This material is not in the project"));
+    }
+    let id = ItemId(item);
+    let name = s.project.item(id).map(|i| i.name.clone()).unwrap_or_default();
+    let label: String = format!("Delete {name}").chars().take(80).collect();
+    change(s, None, &label, |s| {
+        s.edit("Take the material out of every video", |project, _| {
+            let videos: Vec<ItemId> = project.sequences().map(|v| v.id).collect();
+            for video in videos {
+                for track in project.sequence_mut(video).into_iter().flat_map(|v| v.all_tracks_mut()) {
+                    track.items.retain(|clip| clip.item != id);
+                }
+            }
+            Ok(())
+        })?;
+        s.execute("project.delete", json!({"items": [item]}))
+    })
+}
+
 fn bin_id(s: &Session, name: &str) -> Option<u64> {
     let project = filmcraft_engine::commands::inspect_project(s);
     project["root"]["children"].as_array()?.iter().find(|c| c["children"].is_array() && c["name"] == name)?["id"].as_u64()
@@ -120,6 +143,10 @@ impl Engine {
             return Err(AppError::not_found(format!("There is no file at {}", path.display())));
         }
         self.with(move |s| import(s, &path, kind)).await
+    }
+
+    pub async fn delete_material(self: &Arc<Self>, item: u64) -> Result<Value> {
+        self.with(move |s| delete(s, item)).await
     }
 
     /// Where the beats of a piece of music fall, in seconds.

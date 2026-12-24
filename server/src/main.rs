@@ -40,7 +40,7 @@ use tower::ServiceExt;
 use tower_http::cors::CorsLayer;
 use tower_http::services::ServeFile;
 
-use crate::agent::{Agent, Tool};
+use crate::agent::{Agent, Change, Tool};
 use crate::engine::{Edit, EditRequest, Engine, ExportRequest, NewProject};
 use crate::error::{AppError, Result};
 use crate::materials::Kind;
@@ -54,9 +54,7 @@ const WEB_PORT: u16 = 3012;
 struct Shared {
     engine: Arc<Engine>,
     agent: Arc<Agent>,
-    tools: Tools,
-    /// One voice at a time: each one loads its own speech model.
-    speaking: tokio::sync::Mutex<()>,
+    tools: Arc<Tools>,
 }
 
 type App = State<Arc<Shared>>;
@@ -68,11 +66,11 @@ async fn main() -> std::io::Result<()> {
     let data = std::env::var_os("VFRAMES_DATA").map_or_else(|| PathBuf::from("../data"), PathBuf::from);
     std::fs::create_dir_all(&data)?;
     let engine = Engine::open(&std::path::absolute(data)?)?;
+    let tools = Arc::new(Tools::new(engine.clone()));
     let shared = Arc::new(Shared {
         engine: engine.clone(),
-        agent: Agent::new(engine.clone(), PORT),
-        tools: Tools::new(engine.clone()),
-        speaking: tokio::sync::Mutex::default(),
+        agent: Agent::new(engine.clone(), tools.clone(), PORT),
+        tools,
     });
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", PORT)).await?;
     println!("v-frames server is ready. Open http://localhost:{WEB_PORT}");
@@ -117,6 +115,7 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/items/{item}/proxy", post(proxy))
         .route("/api/materials/{kind}", post(upload).layer::<_, Infallible>(DefaultBodyLimit::disable()).layer::<_, Infallible>(from_the_web_app))
         .route("/api/materials/{kind}/from-path", post(from_path))
+        .route("/api/items/{item}/delete", post(delete_material))
         .route("/api/items/{item}/thumb", get(thumb))
         .route("/api/items/{item}/waveform", get(waveform))
         .route("/api/items/{item}/beats", get(beats))
@@ -139,8 +138,10 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/exports", get(reports).post(export))
         .route("/api/exports/{job}/file", get(exported))
         .route("/api/render-devices", get(|| async { Json(hardware::describe().await) }))
-        // the AI tool
+        // the AI
         .route("/api/agents", get(agents))
+        .route("/api/agents/{tool}", post(change_service))
+        .route("/api/agents/{tool}/models", get(models))
         .route("/api/chat", get(history).post(send))
         .route("/api/chat/stop", post(stop))
         .route("/api/chat/new", post(start_again))
@@ -271,6 +272,10 @@ async fn from_path(State(app): App, Path(kind): Path<Kind>, Json(p): Json<FromPa
     Ok(Json(app.engine.add_material(p.path, kind).await?))
 }
 
+async fn delete_material(State(app): App, Path(item): Path<u64>) -> Answer {
+    Ok(Json(app.engine.delete_material(item).await?))
+}
+
 #[derive(Deserialize)]
 struct At {
     t: Option<i64>,
@@ -311,17 +316,9 @@ struct Speak {
 }
 
 async fn speak(State(app): App, Json(r): Json<Speak>) -> Answer {
-    // a project has to be open before minutes of speech are made for it
-    app.engine.notes().await?;
-    let title: String = r.text.split_whitespace().take(5).collect::<Vec<_>>().join(" ");
-    let path = app.engine.material_path(Kind::Voiceover, &format!("{} {title}.wav", voice::name(&r.voice)))?;
-    let _turn = app.speaking.lock().await;
-    voice::speak(&r.text, &r.voice, &path).await?;
-    let mut added = app.engine.add_material(path, Kind::Voiceover).await?;
-    let item = added["item"].as_u64().unwrap_or_default();
-    let made = Source { origin: format!("Pocket TTS, voice {}", voice::name(&r.voice)), licence: "Check the voice's licence before using it in an ad".into(), made_with_ai: true };
-    app.engine.change_notes(move |n| Ok(drop(n.sources.insert(item, made)))).await?;
+    let mut added = mcp::voice_over(&app.engine, &r.text, &r.voice).await?;
     if let Some(time) = r.place {
+        let item = added["item"].as_u64().unwrap_or_default();
         added["placed"] = mcp::run_recipe(&app.engine, None, Recipe::Place { item, onto: None, time: Some(time), exact: false }).await?;
     }
     Ok(Json(added))
@@ -473,6 +470,14 @@ async fn exported(State(app): App, Path(job): Path<u64>, request: Request) -> Re
 
 async fn agents(State(app): App) -> Json<Value> {
     Json(app.agent.available().await)
+}
+
+async fn change_service(State(app): App, Path(tool): Path<Tool>, Json(change): Json<Change>) -> Answer {
+    Ok(Json(app.agent.change_service(tool, change).await?))
+}
+
+async fn models(State(app): App, Path(tool): Path<Tool>) -> Answer {
+    Ok(Json(app.agent.models(tool).await?))
 }
 
 async fn history(State(app): App) -> Answer {

@@ -1,5 +1,6 @@
 // Edits and exports real videos through the chat, from the first message to the finished file.
-// Everything is real except the three AI tools, which tests/pretend-ai.mjs stands in for.
+// Everything is real except the AI: tests/pretend-ai.mjs stands in for the three AI tools, and
+// tests/pretend-service.mjs for the services that need a key.
 // Linux and macOS: node tests/chat.mjs <server program> <folder for the results>
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -7,6 +8,7 @@ import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
+import { pretendService } from "./pretend-service.mjs";
 
 const [program, results] = process.argv.slice(2).map((p) => resolve(p));
 const SERVER = "http://127.0.0.1:3013";
@@ -24,7 +26,8 @@ for (const name of ["claude", "codex", "agy"]) {
   chmodSync(join(bin, name), 0o755);
 }
 writeFileSync(join(bin, "package.json"), '{"type":"module"}');
-const server = spawn(program, { cwd: home, stdio: "inherit", env: { ...process.env, PATH: bin + delimiter + process.env.PATH, VFRAMES_DATA: join(home, "data") } });
+const service = await pretendService();
+const server = spawn(program, { cwd: home, stdio: "inherit", env: { ...process.env, PATH: bin + delimiter + process.env.PATH, VFRAMES_DATA: join(home, "data"), ANTHROPIC_BASE_URL: service.address } });
 let ended = false;
 server.once("exit", () => (ended = true));
 
@@ -63,12 +66,16 @@ const works = (answers) => {
 };
 
 async function exportVideo(name, more = {}) {
-  const { job } = await call("/api/exports", { name, width: 1080, height: 1920, fps: 30, level_sound: true, srt: false, device: "cpu", ...more });
+  const started = Date.now();
+  const { job, device } = await call("/api/exports", { name, width: 1080, height: 1920, fps: 30, level_sound: true, srt: false, device: "cpu", ...more });
   const report = await until(`the export of ${name}`, 400, async () => {
     const failed = (await call("/api/state")).jobs.find((j) => j.id === job && j.finished && !j.result?.path);
     assert.ok(!failed, JSON.stringify(failed));
     return (await call("/api/exports"))[job];
   });
+  assert.equal(device, more.device ?? "cpu");
+  const { result } = (await call("/api/state")).jobs.find((j) => j.id === job);
+  step(`${name}: ${((Date.now() - started) / 1000).toFixed(1)} s with its check. ${JSON.stringify(result)}`);
   const file = Buffer.from(await (await fetch(`${SERVER}/api/exports/${job}/file`)).arrayBuffer());
   writeFileSync(join(results, `${name}.${more.format === "prores" ? "mov" : "mp4"}`), file);
   step(`${name}: ${(file.length / 1e6).toFixed(1)} MB, check says ${report.result}: ${report.findings.map((f) => `${f.level} ${f.about}`).join(", ")}`);
@@ -130,6 +137,7 @@ try {
 
   // ---- Claude Code: a short from a photo and music ----
   await call("/api/projects", { name: "Chat test", width: 1080, height: 1920, fps: 30 });
+  assert.equal((await call("/api/chat")).tool, null, "an empty chat has no AI yet");
   const photo = await upload("image", "photo.png", png(1080, 1920));
   const music = await upload("music", "beat.wav", wav(12));
   step("materials added");
@@ -160,10 +168,10 @@ try {
   assert.equal(sound.item, music);
   works(
     await chat("claude", "Add the graphics", [
+      { tool: "edit", args: { version: "now", label: "End the music with the picture", edits: [{ id: "timeline.trim", params: { clip: sound.clip, edge: "out", delta: Math.round((shot.end - sound.end) * 254016000000) } }] } },
       recipe("lower_third", { title: "Asha Rao", subtitle: "Trail guide", start: 0.5, seconds: 3 }),
       recipe("counter", { from: 0, to: 1250, suffix: " m", start: 1, seconds: 3 }),
       recipe("progress_bar", {}),
-      { tool: "edit", args: { version: "now", label: "End the music with the picture", edits: [{ id: "timeline.trim", params: { clip: sound.clip, edge: "out", delta: Math.round((shot.end - sound.end) * 254016000000) } }] } },
       { tool: "learn_style", args: { rule: "Yellow banners" } },
     ]),
   );
@@ -173,9 +181,13 @@ try {
   await picture("claude-4s", 3.4);
 
   // the written skills are there to read
-  const [skills, skill] = works(await chat("claude", "Read how to do it", [{ tool: "find_skills", args: { job: "name banner" } }, { tool: "read_skill", args: { name: "F37" } }]));
+  const [skills, skill] = works(await chat("claude", "Read how to do it", [{ tool: "find_skills", args: { job: "name banner" } }, { tool: "read_skill", args: { names: ["F37", "f43-safe-areas", "god"] } }]));
   assert.ok(skills.skills.some((s) => s.name === "f37-name-banners"), JSON.stringify(skills));
   assert.match(JSON.stringify(skill), /Lower thirds/);
+
+  // the brief grows with what the person says
+  works(await chat("claude", "It is for Instagram", [{ tool: "save_brief", args: { goal: "Book a walk" } }, { tool: "save_brief", args: { platform: "Instagram Reels" } }]));
+  assert.deepEqual((await call("/api/notes")).brief, { goal: "Book a walk", audience: "", platform: "Instagram Reels", length: "", style: "" });
 
   // an old version is refused, and a group of edits that fails halfway changes nothing
   const before = (await call("/api/state")).version;
@@ -192,6 +204,46 @@ try {
   assert.equal(Object.keys(scopes.parade.traces).length, 3);
   assert.equal((await call("/api/style")).text, "- Yellow banners");
   const short = await exportVideo("short");
+
+  // ---- the services that need a key ----
+  await call("/api/agents/custom", { address: `${service.address}/v1`, key: "not-a-real-key", model: "pretend-1" });
+  await call("/api/agents/claudeapi", { key: "not-a-real-key" });
+  assert.deepEqual((await call("/api/agents/custom/models")).models.map((m) => m.id), ["pretend-1"]);
+  assert.ok(!JSON.stringify(await call("/api/agents")).includes("not-a-real-key"), "a key was sent to the browser");
+  for (const tool of ["custom", "claudeapi"]) {
+    const [, banner] = works(
+      await chat(tool, "Add my name", [
+        { tool: "read_skill", args: { names: ["F37", "F43"] } },
+        recipe("lower_third", { title: tool, subtitle: "Trail guide", start: 3.6, seconds: 1 }),
+        { tool: "look", args: { seconds: [4] } },
+      ]),
+    );
+    assert.ok(banner.added.length > 0, JSON.stringify(banner));
+    const [missing] = await chat(tool, "Look at something that isn't there", [{ tool: "study_material", args: { item: 987654 } }]);
+    assert.equal(missing.isError, true);
+    await call("/api/command", { id: "edit.undo", params: {} });
+  }
+  assert.deepEqual(service.problems, []);
+
+  // ---- delete a material: it leaves the list and every video, and undo brings it back ----
+  const spare = await upload("voiceover", "spare.wav", wav(2));
+  works(await chat("claude", "Use it", [place(spare)]));
+  const uses = async (item) => {
+    const { sequence, project } = await call("/api/state");
+    return [[...sequence.video, ...sequence.audio].flatMap((t) => t.items).filter((c) => c.item === item).length, JSON.stringify(project).includes("spare.wav")];
+  };
+  const [clips] = await uses(spare);
+  assert.ok(clips > 0);
+  await call(`/api/items/${spare}/delete`, {});
+  assert.deepEqual(await uses(spare), [0, false]);
+  await call("/api/command", { id: "edit.undo", params: {} });
+  assert.deepEqual(await uses(spare), [clips, true]);
+  await call(`/api/items/${spare}/delete`, {});
+  const again = await fetch(`${SERVER}/api/items/${spare}/delete`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+  assert.equal(again.status, 404);
+  const kept = (await call("/api/chat")).messages.filter((m) => m.from === "edit");
+  assert.ok(kept.some((m) => m.edit.label === "End the music with the picture"), "the edits are saved with the chat");
+  step("a material was deleted, brought back and deleted again");
 
   // ---- Codex: a second project that uses the first video as footage ----
   await call("/api/projects", { name: "Codex test", width: 1920, height: 1080, fps: 30 });
@@ -221,6 +273,11 @@ try {
   await picture("antigravity-end", 6);
   await exportVideo("landscape", { width: 1920, height: 1080, megabits: 20 });
   await exportVideo("master", { width: 1280, height: 720, format: "prores", level_sound: false });
+  // the same video on the graphics card, where there is one
+  const devices = await call("/api/render-devices");
+  step(`graphics card: ${JSON.stringify(devices.gpu)}`);
+  if (devices.gpuUsable) await exportVideo("landscape-gpu", { width: 1920, height: 1080, megabits: 20, device: "gpu" });
+
   // a vertical copy, and back to the original
   works(await chat("codex", "Make a vertical copy", [recipe("format", { width: 1080, height: 1920, copy: true })]));
   const { videos } = await call("/api/state");
@@ -233,6 +290,7 @@ try {
   assert.equal((await call("/api/scores", { project: "Chat test", stars: 4, why: "" })).average, 4);
   step("all of it works");
 } finally {
+  service.close();
   server.kill("SIGINT");
   await pause(1500);
   if (!ended) server.kill("SIGKILL");

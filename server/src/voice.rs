@@ -20,6 +20,8 @@ const VOICES: &[(&str, &str)] = &[
     ("stuart_bell", "english"), ("vera", "english"),
 ];
 const MAX_CHARS: usize = 5000;
+/// One voice at a time: each one loads its own speech model.
+static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 const TIME_LIMIT: Duration = Duration::from_secs(600);
 
 pub fn list() -> Value {
@@ -46,7 +48,8 @@ pub async fn speak(text: &str, voice: &str, out: &Path) -> Result<()> {
     }
     let (id, language) = VOICES.iter().find(|(id, _)| *id == voice).ok_or_else(|| AppError::bad(format!("There is no voice called {voice}")))?;
     let program = programs::find("pocket-tts")
-        .ok_or_else(|| AppError::bad("Pocket TTS isn't installed. Install it with: pip install pocket-tts"))?;
+        .ok_or_else(|| AppError::bad("Pocket TTS isn't installed. Install it with: pip install pocket-tts \"tokenizers<1\""))?;
+    let _turn = TURN.lock().await;
     let child = Command::new(program)
         // `--text=…` keeps a script that starts with a dash from being read as an option
         .arg("generate")

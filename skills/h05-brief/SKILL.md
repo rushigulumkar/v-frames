@@ -26,7 +26,7 @@ Read the saved brief, the style rules, the materials and the notes in `get_proje
 4. For small gaps choose a sensible answer and say it openly as an assumption.
 5. Turn wishes into something checkable: "modern" becomes "few fonts, calm colours, no bouncing text. Right?"
 6. Name conflicts at once: "The script has 95 seconds of speech, the limit is 30. Shall I keep the first tip only?"
-7. Save the answers with `remember` as "PERSON SAID", and long-term wishes with `learn_style`.
+7. Save the answers with `save_brief`, special conditions with `remember` as "PERSON SAID", and long-term wishes with `learn_style`.
 
 ## Starting values
 
@@ -50,7 +50,7 @@ Repeat the brief in 3 sentences to the person. If they correct you, it wasn't cl
 
 ## Limits today
 
-The person types the brief in the Assistant tab. You can't write into it, only suggest text and save notes.
+The saved brief has five lines: goal, audience, platform, length and style. Everything else goes into the notes. The person can change both.
 
 ## Done when
 

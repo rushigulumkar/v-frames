@@ -1,24 +1,32 @@
-//! The chat: runs the official, unmodified Claude Code, Codex or Antigravity on this computer and
-//! gives it v-frames' own editing tools. The person signs in to each tool themselves; v-frames
-//! never sees or stores a login.
+//! The chat. It gives an AI v-frames' own editing tools and skills, in one of two ways: it runs the
+//! official, unmodified Claude Code, Codex or Antigravity on this computer, where the person signs
+//! in themselves; or it talks to an AI service such as the Claude API with the person's own key.
 
 mod acp;
+mod claude_api;
+mod open_api;
 mod process;
+mod services;
 mod steps;
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
+use anthropic::types::beta::messages::BetaMessageParam;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::oneshot;
 
 use crate::engine::{Engine, clean_name};
 use crate::error::{AppError, Result};
-use crate::{mcp, programs};
+use crate::mcp::{self, Tools};
+use crate::{programs, skills};
 use process::{Program, asks};
+pub use services::Change;
+use services::{Service, Services};
 use steps::Step;
 
 const MAX_TEXT: usize = 20_000;
@@ -35,17 +43,71 @@ pub enum Tool {
     Claude,
     Codex,
     Antigravity,
+    ClaudeApi,
+    Openai,
+    Gemini,
+    Openrouter,
+    Ollama,
+    /// Any other service that speaks OpenAI's Chat Completions.
+    Custom,
 }
 
 impl Tool {
-    const ALL: [Self; 3] = [Self::Claude, Self::Codex, Self::Antigravity];
+    /// The programs on this computer.
+    const APPS: [Self; 3] = [Self::Claude, Self::Codex, Self::Antigravity];
+    /// The services v-frames talks to itself.
+    const SERVICES: [Self; 6] = [Self::ClaudeApi, Self::Openai, Self::Gemini, Self::Openrouter, Self::Ollama, Self::Custom];
 
     fn name(self) -> &'static str {
         match self {
             Self::Claude => "Claude Code",
             Self::Codex => "Codex",
             Self::Antigravity => "Antigravity",
+            Self::ClaudeApi => "Claude",
+            Self::Openai => "OpenAI",
+            Self::Gemini => "Gemini",
+            Self::Openrouter => "OpenRouter",
+            Self::Ollama => "Ollama",
+            Self::Custom => "Your own service",
         }
+    }
+
+    /// Where a known service answers.
+    fn address(self) -> Option<&'static str> {
+        match self {
+            Self::Openai => Some("https://api.openai.com/v1"),
+            Self::Gemini => Some("https://generativelanguage.googleapis.com/v1beta/openai"),
+            Self::Openrouter => Some("https://openrouter.ai/api/v1"),
+            Self::Ollama => Some("http://localhost:11434/v1"),
+            _ => None,
+        }
+    }
+
+    /// Where the person gets a key.
+    fn key_page(self) -> Option<&'static str> {
+        match self {
+            Self::ClaudeApi => Some("https://platform.claude.com/settings/keys"),
+            Self::Openai => Some("https://platform.openai.com/api-keys"),
+            Self::Gemini => Some("https://aistudio.google.com/apikey"),
+            Self::Openrouter => Some("https://openrouter.ai/settings/keys"),
+            _ => None,
+        }
+    }
+
+    fn is_service(self) -> bool {
+        Self::SERVICES.contains(&self)
+    }
+
+    /// What is still missing before this service can answer.
+    fn missing(self, service: &Service) -> Option<&'static str> {
+        if self == Self::Custom && service.address.is_empty() {
+            return Some("address");
+        }
+        let connected = !service.key.is_empty() || matches!(self, Self::Ollama | Self::Custom) || (self == Self::ClaudeApi && claude_api::found_here());
+        if !connected {
+            return Some("key");
+        }
+        service.model.is_empty().then_some("model")
     }
 
     fn program(self) -> Option<PathBuf> {
@@ -53,6 +115,7 @@ impl Tool {
             Self::Claude => "claude",
             Self::Codex => "codex",
             Self::Antigravity => "agy",
+            _ => return None,
         })
     }
 
@@ -62,6 +125,7 @@ impl Tool {
             Self::Claude => "claude auth login",
             Self::Codex => "codex login",
             Self::Antigravity => "agy",
+            _ => "",
         }
     }
 
@@ -73,12 +137,15 @@ impl Tool {
                 Some(answer.and_then(|a| serde_json::from_slice::<Value>(&a.stdout).ok()).is_some_and(|v| v["loggedIn"] == true))
             }
             Self::Codex => Some(asks(program, &["login", "status"]).await.is_some_and(|a| a.status.success())),
-            Self::Antigravity => None,
+            _ => None,
         }
     }
 
     /// Say what to do when the tool's problem is that nobody is signed in.
     fn explain(self, why: &str) -> String {
+        if self.is_service() {
+            return why.to_string();
+        }
         let lower = why.to_lowercase();
         let signed_out = ["authenticat", "log in", "logged in", "login", "oauth", "401", "sign in"].iter().any(|w| lower.contains(w));
         if signed_out {
@@ -105,24 +172,46 @@ struct Chat {
     stop: Option<oneshot::Sender<()>>,
 }
 
+/// What a service has read and answered so far. It only grows, and only by whole rounds, so it
+/// can go on after a stop. It isn't saved: after a restart the AI reads the last messages again.
+#[derive(Default)]
+struct Memory {
+    /// The project, the service and, where it matters, the model it belongs to.
+    of: Option<(String, Tool, String)>,
+    claude: Vec<BetaMessageParam>,
+    other: Vec<Value>,
+}
+
 pub struct Agent {
     engine: Arc<Engine>,
     port: u16,
     chat: Mutex<Chat>,
+    tools: Arc<Tools>,
+    services: Services,
+    memory: tokio::sync::Mutex<Memory>,
+}
+
+/// What answers one message.
+enum With {
+    Program(PathBuf),
+    Service(Service),
 }
 
 /// One message on its way to one tool.
+#[derive(Clone)]
 struct Job {
     project: String,
     tool: Tool,
-    program: PathBuf,
     session: Option<String>,
     text: String,
 }
 
 impl Agent {
-    pub fn new(engine: Arc<Engine>, port: u16) -> Arc<Self> {
-        Arc::new(Self { engine, port, chat: Mutex::default() })
+    pub fn new(engine: Arc<Engine>, tools: Arc<Tools>, port: u16) -> Arc<Self> {
+        let services = Services::open(&engine.folders.data);
+        let agent = Arc::new(Self { engine, port, chat: Mutex::default(), tools, services, memory: tokio::sync::Mutex::default() });
+        tokio::spawn(keep_edits(agent.engine.subscribe(), Arc::downgrade(&agent)));
+        agent
     }
 
     fn chat(&self) -> MutexGuard<'_, Chat> {
@@ -133,7 +222,8 @@ impl Agent {
         format!("http://127.0.0.1:{}/mcp", self.port)
     }
 
-    /// Which AI tools are on this computer, and whether the person is signed in to them.
+    /// Which AI tools are on this computer, which services are connected, and what is missing.
+    /// It says whether a key is saved, never the key.
     pub async fn available(&self) -> Value {
         let look = |tool: Tool| async move {
             let program = tool.program();
@@ -143,9 +233,36 @@ impl Agent {
             };
             json!({"id": tool, "name": tool.name(), "installed": program.is_some(), "signedIn": signed_in, "signIn": tool.sign_in()})
         };
-        let [claude, codex, antigravity] = Tool::ALL;
+        let [claude, codex, antigravity] = Tool::APPS;
         let tools = tokio::join!(look(claude), look(codex), look(antigravity));
-        json!({"address": self.address(), "tools": [tools.0, tools.1, tools.2]})
+        let services: Vec<Value> = Tool::SERVICES
+            .into_iter()
+            .map(|tool| {
+                let service = self.services.get(tool);
+                json!({
+                    "id": tool, "name": tool.name(), "model": service.model, "missing": tool.missing(&service), "keySaved": !service.key.is_empty(),
+                    "address": if tool == Tool::Custom { Some(service.address) } else { None }, "keyPage": tool.key_page(),
+                })
+            })
+            .collect();
+        json!({"address": self.address(), "tools": [tools.0, tools.1, tools.2], "services": services})
+    }
+
+    pub async fn change_service(&self, tool: Tool, change: Change) -> Result<Value> {
+        service_only(tool)?;
+        self.services.change(tool, change)?;
+        Ok(self.available().await)
+    }
+
+    pub async fn models(&self, tool: Tool) -> Result<Value> {
+        service_only(tool)?;
+        let service = self.services.get(tool);
+        let models = match tool.missing(&service) {
+            Some(what @ ("key" | "address")) => return Err(AppError::bad(format!("Add the {what} for {} first", tool.name()))),
+            _ if tool == Tool::ClaudeApi => claude_api::models(&service).await?,
+            _ => open_api::models(tool, &service).await?,
+        };
+        Ok(json!({"models": models}))
     }
 
     fn file(&self, project: &str) -> Option<PathBuf> {
@@ -167,7 +284,9 @@ impl Agent {
     pub async fn history(&self) -> Result<Value> {
         self.follow_project().await?;
         let chat = self.chat();
-        Ok(json!({"messages": chat.saved.messages, "tool": chat.saved.tool, "working": chat.stop.is_some()}))
+        // nobody has chosen an AI for an empty chat yet, so the app keeps the person's last one
+        let tool = (!chat.saved.messages.is_empty()).then_some(chat.saved.tool);
+        Ok(json!({"messages": chat.saved.messages, "tool": tool, "working": chat.stop.is_some()}))
     }
 
     pub async fn start_again(&self) -> Result<Value> {
@@ -179,6 +298,7 @@ impl Agent {
             }
             chat.saved = Saved { tool: chat.saved.tool, ..Saved::default() };
         }
+        *self.memory.lock().await = Memory::default();
         self.save(&project);
         self.history().await
     }
@@ -196,7 +316,15 @@ impl Agent {
         }
         let project = self.follow_project().await?;
         let tool = tool.unwrap_or_else(|| self.chat().saved.tool);
-        let program = tool.program().ok_or_else(|| AppError::bad(format!("{} isn't installed on this computer", tool.name())))?;
+        let with = if tool.is_service() {
+            let service = self.services.get(tool);
+            if let Some(what) = tool.missing(&service) {
+                return Err(AppError::bad(format!("Open AI settings and add the {what} for {} first", tool.name())));
+            }
+            With::Service(service)
+        } else {
+            With::Program(tool.program().ok_or_else(|| AppError::bad(format!("{} isn't installed on this computer", tool.name())))?)
+        };
         let (stop, stopped) = oneshot::channel();
         let (session, earlier) = {
             let mut chat = self.chat();
@@ -208,15 +336,16 @@ impl Agent {
             (chat.saved.sessions.get(&tool).cloned(), earlier(&chat.saved.messages))
         };
         self.add(&project, json!({"from": "you", "text": text}));
-        let text = match session {
-            Some(_) => text,
-            None => first_message(tool, &earlier, &text),
+        let text = match (&with, &session) {
+            // a service gets the rules with every request, and the rest once its memory is looked at
+            (With::Service(_), _) | (_, Some(_)) => text,
+            _ => first_message(tool, &earlier, &text),
         };
         let agent = self.clone();
         tokio::spawn(async move {
-            let job = Job { project, tool, program, session, text };
+            let job = Job { project, tool, session, text };
             let ended = tokio::select! {
-                ended = agent.run(&job) => ended,
+                ended = agent.run(job.clone(), &with, &earlier) => ended,
                 () = tokio::time::sleep(MAX_TIME) => Err(AppError::internal("This took too long, so it was stopped. Look at what is done so far, then tell the assistant how to go on.")),
                 _ = stopped => {
                     agent.add(&job.project, json!({"from": "note", "text": "Stopped"}));
@@ -232,20 +361,45 @@ impl Agent {
         Ok(json!({"working": true}))
     }
 
-    async fn run(&self, job: &Job) -> Result<()> {
-        let mut turn = Turn { agent: self, job, tools: 0 };
+    async fn run(&self, mut job: Job, with: &With, earlier: &str) -> Result<()> {
+        let program = match with {
+            With::Service(service) => {
+                let mut memory = self.memory.lock().await;
+                // Claude's API passes over what another model thought; the others may refuse it
+                let model = if job.tool == Tool::ClaudeApi { String::new() } else { service.model.clone() };
+                let of = Some((job.project.clone(), job.tool, model));
+                if memory.of != of {
+                    *memory = Memory { of, ..Memory::default() };
+                }
+                if memory.claude.is_empty() && memory.other.is_empty() {
+                    job.text = joining(earlier, &job.text);
+                }
+                let mut turn = Turn { agent: self, job: &job, tools: 0 };
+                let ended = match job.tool {
+                    Tool::ClaudeApi => claude_api::talk(&mut turn, service, &mut memory.claude).await,
+                    _ => open_api::talk(&mut turn, service, &mut memory.other).await,
+                };
+                // a refused chat would be refused again, so the next message starts a fresh one
+                if ended.as_ref().is_err_and(|e| e.code == "bad_request") {
+                    *memory = Memory::default();
+                }
+                return ended;
+            }
+            With::Program(program) => program,
+        };
+        let mut turn = Turn { agent: self, job: &job, tools: 0 };
         match job.tool {
-            Tool::Antigravity => acp::talk(&mut turn, &self.address(), &self.engine.folders.agent).await,
-            Tool::Claude => self.read_lines(&mut turn, self.claude(job)?, steps::claude).await,
-            Tool::Codex => self.read_lines(&mut turn, self.codex(job), steps::codex).await,
+            Tool::Claude => self.read_lines(&mut turn, self.claude(&job, program)?, steps::claude).await,
+            Tool::Codex => self.read_lines(&mut turn, self.codex(&job, program), steps::codex).await,
+            _ => acp::talk(&mut turn, program, &self.address(), &self.engine.folders.agent).await,
         }
     }
 
-    fn claude(&self, job: &Job) -> Result<Program> {
+    fn claude(&self, job: &Job, program: &Path) -> Result<Program> {
         let config = self.engine.folders.agent.join("tools.config");
         std::fs::write(&config, json!({"mcpServers": {"vframes": {"type": "http", "url": self.address()}}}).to_string())?;
         let allowed = mcp::TOOLS.iter().map(|t| format!("mcp__vframes__{t}")).collect::<Vec<_>>().join(",");
-        let mut program = Program::new(&job.program, &self.engine.folders.agent);
+        let mut program = Program::new(program, &self.engine.folders.agent);
         program
             .args(["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--strict-mcp-config", "--mcp-config"])
             .arg(config)
@@ -257,8 +411,8 @@ impl Agent {
         Ok(program)
     }
 
-    fn codex(&self, job: &Job) -> Program {
-        let mut program = Program::new(&job.program, &self.engine.folders.agent);
+    fn codex(&self, job: &Job, program: &Path) -> Program {
+        let mut program = Program::new(program, &self.engine.folders.agent);
         program.args(["exec", "--json", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", "--sandbox", "read-only"]);
         let address = format!("mcp_servers.vframes.url={}", self.address());
         for setting in [
@@ -318,6 +472,23 @@ impl Agent {
     }
 }
 
+/// Every edit an AI makes becomes a line in the chat, also when the AI is connected from outside.
+async fn keep_edits(mut events: broadcast::Receiver<Value>, agent: Weak<Agent>) {
+    loop {
+        let event = match events.recv().await {
+            Ok(event) => event,
+            Err(RecvError::Lagged(_)) => continue,
+            Err(RecvError::Closed) => return,
+        };
+        let Some(agent) = agent.upgrade() else { return };
+        if event["type"] == "edited"
+            && let Ok(project) = agent.follow_project().await
+        {
+            agent.add(&project, json!({"from": "edit", "edit": event["edit"]}));
+        }
+    }
+}
+
 /// The answer to one message, shown as it arrives.
 struct Turn<'a> {
     agent: &'a Agent,
@@ -370,11 +541,26 @@ fn earlier(messages: &[Value]) -> String {
     said[said.len().saturating_sub(MAX_EARLIER)..].join("\n")
 }
 
+fn service_only(tool: Tool) -> Result<()> {
+    if tool.is_service() { Ok(()) } else { Err(AppError::bad(format!("{} has no settings here: sign in to it in a terminal", tool.name()))) }
+}
+
+/// The working rules with the skills `god` and `basics`. The same text for every message.
+fn rules() -> &'static str {
+    static RULES: LazyLock<String> = LazyLock::new(|| format!("{}\n\n{}", mcp::GUIDE, skills::operator()));
+    &RULES
+}
+
+/// What was said before, then the message.
+fn joining(earlier: &str, text: &str) -> String {
+    if earlier.is_empty() { text.into() } else { format!("Earlier in this chat:\n{earlier}\n\nThe person says:\n{text}") }
+}
+
 /// The working rules, then what was said before, then the message.
 fn first_message(tool: Tool, earlier: &str, text: &str) -> String {
     let own_tools = if tool == Tool::Antigravity { " Use only the tools of the `vframes` server. Every other tool is refused." } else { "" };
     let before = if earlier.is_empty() { String::new() } else { format!("\n\nEarlier in this chat:\n{earlier}") };
-    format!("{}{own_tools}{before}\n\nThe person says:\n{text}", mcp::GUIDE)
+    format!("{}{own_tools}{before}\n\nThe person says:\n{text}", rules())
 }
 
 #[cfg(test)]

@@ -4,7 +4,7 @@ import { post } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
 import { FORMATS } from "@/lib/values";
 
-export function TopBar({ onProjects, onExport, onCommands }: { onProjects: () => void; onExport: () => void; onCommands: () => void }) {
+export function TopBar({ onChat, onProjects, onExport, onCommands }: { onChat: () => void; onProjects: () => void; onExport: () => void; onCommands: () => void }) {
   const { state, command, recipe, tell, refresh, fail } = useEditor();
   const settings = state?.sequence?.settings;
   if (!state || !settings) return null;
@@ -30,6 +30,9 @@ export function TopBar({ onProjects, onExport, onCommands }: { onProjects: () =>
   return (
     <header className="topbar">
       <strong>v-frames</strong>
+      <button type="button" onClick={onChat}>
+        Chat
+      </button>
       <button type="button" className="quiet project-name" onClick={onProjects} title="Projects">
         {state.project.name}
       </button>
