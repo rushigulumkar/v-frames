@@ -8,6 +8,7 @@ import { Composer, useFiles } from "./Composer";
 import { Conversation } from "./Conversation";
 import { Divider } from "./Divider";
 import { Materials } from "./Materials";
+import { Tokens } from "./Tokens";
 import { Tabs } from "./ui";
 import { Viewer } from "./Viewer";
 import { ViewSwitch, type View } from "./ViewSwitch";
@@ -166,6 +167,7 @@ export function Chat({ onView, onExport }: { onView: (view: View) => void; onExp
             </fieldset>
           )}
         </Composer>
+        {!starting && <Tokens />}
       </main>
 
       {beside && !starting && (

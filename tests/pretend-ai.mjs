@@ -2,8 +2,8 @@
 // Stands in for Claude Code, Codex and Antigravity in tests/chat.mjs. It speaks each tool's real
 // protocol and calls the real editing tools, but it doesn't think: the message says what to call,
 // as `CALL [{"tool": "...", "args": {...}}]`.
-import { readFileSync } from "node:fs";
-import { basename } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 
 const me = basename(process.argv[1]);
@@ -51,14 +51,25 @@ const input = async () => {
 
 if (me === "claude") {
   if (args[0] === "auth") print({ loggedIn: true });
-  else {
+  else if (args.includes("--input-format")) {
+    // what is left on the plan; it must be asked without a message to the AI
+    createInterface({ input: process.stdin }).on("line", (line) => {
+      const { type, request_id, request } = JSON.parse(line);
+      if (type !== "control_request") throw new Error(`a message was sent: ${line}`);
+      const limits = [{ kind: "session", group: "session", percent: 12, resets_at: "2030-01-01T10:20:00+00:00", scope: null }];
+      print({ type: "control_response", response: { subtype: "success", request_id, response: request.subtype === "get_usage" ? { rate_limits: { limits } } : {} } });
+    });
+  } else {
     const { mcpServers } = JSON.parse(readFileSync(args[args.indexOf("--mcp-config") + 1], "utf8"));
     print({ type: "system", subtype: "init", session_id: "claude-1" });
+    const usage = { input_tokens: 10, cache_creation_input_tokens: 30, cache_read_input_tokens: 200, output_tokens: 1 };
+    print({ type: "stream_event", event: { type: "message_start", message: { usage } } });
+    print({ type: "stream_event", event: { type: "message_delta", usage: { output_tokens: 7 } } });
     const said = await work(mcpServers.vframes.url, await input(), (tool, input) =>
       print({ type: "assistant", message: { content: [{ type: "tool_use", name: `mcp__vframes__${tool}`, input }] } }),
     );
     print({ type: "assistant", message: { content: [{ type: "text", text: said }] } });
-    print({ type: "result", is_error: false, result: said });
+    print({ type: "result", is_error: false, result: said, usage: { ...usage, output_tokens: 57 } });
   }
 } else if (me === "codex") {
   if (args[0] === "exec") {
@@ -68,7 +79,11 @@ if (me === "claude") {
       print({ type: "item.started", item: { type: "mcp_tool_call", server: "vframes", tool, arguments: input, status: "in_progress" } }),
     );
     print({ type: "item.completed", item: { type: "agent_message", text: said } });
-    print({ type: "turn.completed", usage: {} });
+    // like the real one, it counts from the start of its chat
+    const file = join(dirname(process.argv[1]), "codex-messages");
+    const count = 1 + (args.includes("resume") && existsSync(file) ? Number(readFileSync(file, "utf8")) : 0);
+    writeFileSync(file, String(count));
+    print({ type: "turn.completed", usage: { input_tokens: 1000 * count, cached_input_tokens: 800 * count, output_tokens: 50 * count } });
   }
 } else {
   let address;

@@ -266,6 +266,14 @@ summary { cursor: pointer; }
 .talk .messages:focus-visible { outline-offset: -2px; }
 .talk .message.you { padding: 10px 14px; border-radius: 14px 14px 3px; }
 .talk .composer { width: min(740px, calc(100% - 32px)); margin: 8px auto 20px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.tokens { display: grid; gap: 3px; padding: 0 12px 10px; font-size: 12px; color: var(--quiet); }
+.tokens p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; margin: 0; }
+.tokens .whats-left { justify-content: flex-start; }
+.assistant .tokens .extra { display: none; }
+.tokens .low b { color: var(--bad); }
+.tokens b { font-weight: 600; color: var(--text); }
+.talk .composer:has(+ .tokens) { margin-bottom: 6px; }
+.talk .tokens { width: min(740px, calc(100% - 32px)); margin: 0 auto; padding: 0 12px 12px; }
 .talk .composer:focus-within { border-color: #6b6b6b; }
 .talk .composer textarea { padding: 2px 4px; border: 0; background: none; outline: none; }
 .talk .composer .row select { border-color: transparent; background: none; color: var(--quiet); }

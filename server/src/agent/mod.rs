@@ -4,6 +4,7 @@
 
 mod acp;
 mod claude_api;
+mod limit;
 mod open_api;
 mod process;
 mod services;
@@ -11,8 +12,9 @@ mod steps;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError, Weak};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anthropic::types::beta::messages::BetaMessageParam;
 use serde::{Deserialize, Serialize};
@@ -27,7 +29,7 @@ use crate::{programs, skills};
 use process::{Program, asks};
 pub use services::Change;
 use services::{Service, Services};
-use steps::Step;
+use steps::{Step, Used};
 
 const MAX_TEXT: usize = 20_000;
 /// One request may use this many tools and this much time. Then it stops and asks the person.
@@ -35,6 +37,8 @@ const MAX_TOOLS: usize = 150;
 const MAX_TIME: Duration = Duration::from_secs(45 * 60);
 /// How much of the chat a tool that joins later gets to read.
 const MAX_EARLIER: usize = 12;
+/// How long what is left on the plan stays true while nobody chats here.
+const LIMIT_AGE: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -162,6 +166,17 @@ struct Saved {
     sessions: BTreeMap<Tool, String>,
     tool: Tool,
     messages: Vec<Value>,
+    /// The tokens of the whole project, also from chats that were deleted, and of the last message.
+    used: Used,
+    last: Used,
+    /// The last total Codex gave, and the chat of its own that it belongs to.
+    codex_total: (String, Used),
+}
+
+impl Saved {
+    fn used(&self) -> Value {
+        json!({"project": self.used, "last": self.last})
+    }
 }
 
 #[derive(Default)]
@@ -189,6 +204,9 @@ pub struct Agent {
     tools: Arc<Tools>,
     services: Services,
     memory: tokio::sync::Mutex<Memory>,
+    /// How many messages were answered, so that what is left is asked again after each one.
+    answered: AtomicU64,
+    limit: tokio::sync::Mutex<Option<(u64, Instant, Value)>>,
 }
 
 /// What answers one message.
@@ -209,7 +227,7 @@ struct Job {
 impl Agent {
     pub fn new(engine: Arc<Engine>, tools: Arc<Tools>, port: u16) -> Arc<Self> {
         let services = Services::open(&engine.folders.data);
-        let agent = Arc::new(Self { engine, port, chat: Mutex::default(), tools, services, memory: tokio::sync::Mutex::default() });
+        let agent = Arc::new(Self { engine, port, chat: Mutex::default(), tools, services, memory: tokio::sync::Mutex::default(), answered: AtomicU64::default(), limit: tokio::sync::Mutex::default() });
         tokio::spawn(keep_edits(agent.engine.subscribe(), Arc::downgrade(&agent)));
         agent
     }
@@ -246,6 +264,27 @@ impl Agent {
             })
             .collect();
         json!({"address": self.address(), "tools": [tools.0, tools.1, tools.2], "services": services})
+    }
+
+    /// What is left on the person's plan. Only Claude Code tells, and it is about their whole
+    /// account, not about one project.
+    pub async fn limit(&self, tool: Tool) -> Value {
+        let program = match tool {
+            Tool::Claude => tool.program(),
+            _ => None,
+        };
+        let Some(program) = program else { return json!({"limits": null}) };
+        let mut known = self.limit.lock().await;
+        let answered = self.answered.load(Ordering::Relaxed);
+        if let Some((after, at, limit)) = &*known
+            && *after == answered
+            && at.elapsed() < LIMIT_AGE
+        {
+            return limit.clone();
+        }
+        let limit = json!({"limits": limit::claude(&program, &self.engine.folders.agent).await});
+        *known = Some((answered, Instant::now(), limit.clone()));
+        limit
     }
 
     pub async fn change_service(&self, tool: Tool, change: Change) -> Result<Value> {
@@ -286,7 +325,7 @@ impl Agent {
         let chat = self.chat();
         // nobody has chosen an AI for an empty chat yet, so the app keeps the person's last one
         let tool = (!chat.saved.messages.is_empty()).then_some(chat.saved.tool);
-        Ok(json!({"messages": chat.saved.messages, "tool": tool, "working": chat.stop.is_some()}))
+        Ok(json!({"messages": chat.saved.messages, "tool": tool, "working": chat.stop.is_some(), "used": chat.saved.used()}))
     }
 
     pub async fn start_again(&self) -> Result<Value> {
@@ -296,7 +335,7 @@ impl Agent {
             if chat.stop.is_some() {
                 return Err(AppError::busy("Stop the current answer first"));
             }
-            chat.saved = Saved { tool: chat.saved.tool, ..Saved::default() };
+            chat.saved = Saved { tool: chat.saved.tool, used: chat.saved.used, ..Saved::default() };
         }
         *self.memory.lock().await = Memory::default();
         self.save(&project);
@@ -333,9 +372,11 @@ impl Agent {
             }
             chat.stop = Some(stop);
             chat.saved.tool = tool;
+            chat.saved.last = Used::default();
             (chat.saved.sessions.get(&tool).cloned(), earlier(&chat.saved.messages))
         };
         self.add(&project, json!({"from": "you", "text": text}));
+        self.show_used();
         let text = match (&with, &session) {
             // a service gets the rules with every request, and the rest once its memory is looked at
             (With::Service(_), _) | (_, Some(_)) => text,
@@ -356,6 +397,7 @@ impl Agent {
                 agent.add(&job.project, json!({"from": "problem", "text": tool.explain(&e.message)}));
             }
             agent.chat().stop = None;
+            agent.answered.fetch_add(1, Ordering::Relaxed);
             agent.engine.announce(json!({"type": "chat", "working": false}));
         });
         Ok(json!({"working": true}))
@@ -374,7 +416,7 @@ impl Agent {
                 if memory.claude.is_empty() && memory.other.is_empty() {
                     job.text = joining(earlier, &job.text);
                 }
-                let mut turn = Turn { agent: self, job: &job, tools: 0 };
+                let mut turn = Turn::new(self, &job);
                 let ended = match job.tool {
                     Tool::ClaudeApi => claude_api::talk(&mut turn, service, &mut memory.claude).await,
                     _ => open_api::talk(&mut turn, service, &mut memory.other).await,
@@ -387,7 +429,7 @@ impl Agent {
             }
             With::Program(program) => program,
         };
-        let mut turn = Turn { agent: self, job: &job, tools: 0 };
+        let mut turn = Turn::new(self, &job);
         match job.tool {
             Tool::Claude => self.read_lines(&mut turn, self.claude(&job, program)?, steps::claude).await,
             Tool::Codex => self.read_lines(&mut turn, self.codex(&job, program), steps::codex).await,
@@ -462,6 +504,14 @@ impl Agent {
         self.engine.announce(json!({"type": "chat", "working": working, "message": message}));
     }
 
+    fn show_used(&self) {
+        let (used, working) = {
+            let chat = self.chat();
+            (chat.saved.used(), chat.stop.is_some())
+        };
+        self.engine.announce(json!({"type": "chat", "working": working, "used": used}));
+    }
+
     fn save(&self, project: &str) {
         let saved = serde_json::to_vec(&self.chat().saved);
         if let (Some(file), Ok(bytes)) = (self.file(project), saved)
@@ -494,9 +544,39 @@ struct Turn<'a> {
     agent: &'a Agent,
     job: &'a Job,
     tools: usize,
+    used: Used,
+    /// How much of the part it is writing now is in `used` already.
+    wrote: u64,
 }
 
-impl Turn<'_> {
+impl<'a> Turn<'a> {
+    fn new(agent: &'a Agent, job: &'a Job) -> Self {
+        Self { agent, job, tools: 0, used: Used::default(), wrote: 0 }
+    }
+
+    /// From now on this message used so much.
+    fn count(&mut self, now: Used) {
+        {
+            let saved = &mut self.agent.chat().saved;
+            saved.used = saved.used.without(self.used) + now;
+            saved.last = now;
+        }
+        self.used = now;
+        self.agent.save(&self.job.project);
+        self.agent.show_used();
+    }
+
+    /// Codex counts from the start of its chat, so what it said last time comes off.
+    fn count_codex(&mut self, total: Used) {
+        let now = {
+            let saved = &mut self.agent.chat().saved;
+            let session = saved.sessions.get(&self.job.tool).cloned().unwrap_or_default();
+            let (of, before) = std::mem::replace(&mut saved.codex_total, (session.clone(), total));
+            if of == session && total.input >= before.input && total.output >= before.output { total.without(before) } else { total }
+        };
+        self.count(now);
+    }
+
     /// Show one step. `true` means the tool has finished its answer.
     fn take(&mut self, step: Step) -> Result<bool> {
         let (agent, project) = (self.agent, self.job.project.as_str());
@@ -518,6 +598,17 @@ impl Turn<'_> {
                     return Err(AppError::internal(format!("It used its tools {MAX_TOOLS} times for one request, so it was stopped. Look at what is done so far, then tell the assistant how to go on.")));
                 }
             }
+            Step::Used(more) => {
+                self.wrote = 0;
+                self.count(self.used + more);
+            }
+            Step::Wrote(all) => {
+                let more = all.saturating_sub(self.wrote);
+                self.wrote = all;
+                self.count(self.used + Used { output: more, ..Used::default() });
+            }
+            Step::UsedInAll(now) => self.count(now),
+            Step::UsedSinceStart(total) => self.count_codex(total),
             Step::Failed(why) => return Err(AppError::internal(why)),
             Step::Done => return Ok(true),
         }

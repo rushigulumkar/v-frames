@@ -2,7 +2,7 @@
 
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError, get, isOffline, post } from "./api";
-import type { Agents, Tool, ChatMessage, CheckReport, Clip, EditReport, Job, Material, Notes, ProjectState } from "./types";
+import type { Agents, Tool, ChatMessage, CheckReport, Clip, EditReport, Job, Limit, Material, Notes, ProjectState, Tokens } from "./types";
 import { materials as listMaterials, snap } from "./values";
 
 export interface Notice {
@@ -18,7 +18,7 @@ type Event =
   | { type: "notes"; notes: Notes }
   | { type: "edited"; edit: EditReport }
   | { type: "checked"; job: number; report: CheckReport }
-  | { type: "chat"; working: boolean; typing?: string; message?: ChatMessage };
+  | { type: "chat"; working: boolean; typing?: string; message?: ChatMessage; used?: Tokens };
 
 export interface EditCommand {
   id: string;
@@ -39,6 +39,8 @@ function useEditorState() {
   const [chat, setChat] = useState<ChatMessage[]>([]);
   const [typing, setTyping] = useState("");
   const [working, setWorking] = useState(false);
+  const [tokens, setTokens] = useState<Tokens | null>(null);
+  const [limits, setLimits] = useState<{ tool: Tool; limits: Limit[] | null } | null>(null);
   const [agents, setAgents] = useState<Agents | null>(null);
   const [picked, setPicked] = useState<Tool | null>(null);
   const version = useRef<string | null>(null);
@@ -85,7 +87,7 @@ function useEditorState() {
       await refresh();
       const [found, talk, checks, ais] = await Promise.all([
         get<Notes>("/api/notes").catch(() => null),
-        get<{ messages: ChatMessage[]; working: boolean; tool?: Tool | null }>("/api/chat").catch(() => ({ messages: [], working: false, tool: undefined })),
+        get<{ messages: ChatMessage[]; working: boolean; tool?: Tool | null; used?: Tokens }>("/api/chat").catch(() => ({ messages: [], working: false, tool: undefined, used: undefined })),
         get<Record<string, CheckReport>>("/api/exports").catch(() => ({})),
         get<Agents>("/api/agents"),
       ]);
@@ -93,6 +95,7 @@ function useEditorState() {
       setNotes(found);
       setChat(talk.messages);
       setWorking(talk.working);
+      setTokens(talk.used ?? null);
       setPicked(talk.tool ?? (localStorage.getItem(LAST_AI) as Tool | null));
       setReports(checks);
     } catch (e) {
@@ -129,6 +132,7 @@ function useEditorState() {
           break;
         case "chat":
           setWorking(event.working);
+          if (event.used) setTokens(event.used);
           if (event.typing) setTyping((t) => t + event.typing);
           if (event.message) {
             const message = event.message;
@@ -199,6 +203,24 @@ function useEditorState() {
     localStorage.setItem(LAST_AI, next);
     setPicked(next);
   }, []);
+
+  // what is left changes with every answer, and also when Claude is used somewhere else
+  useEffect(() => {
+    if (!tool) return;
+    let current = true;
+    const look = () =>
+      get<{ limits: Limit[] | null }>(`/api/agents/${tool}/limit`).then(
+        ({ limits }) => current && setLimits({ tool, limits }),
+        () => {},
+      );
+    void look();
+    window.addEventListener("focus", look);
+    return () => {
+      current = false;
+      window.removeEventListener("focus", look);
+    };
+  }, [tool, working]);
+
   const lookForAgents = useCallback(() => get<Agents>("/api/agents").then(setAgents, fail), [fail]);
 
   /** Send a message to the chosen AI. */
@@ -244,7 +266,7 @@ function useEditorState() {
   const items = useMemo(() => new Map<number, Material>((state ? listMaterials(state) : []).map((m) => [m.item, m])), [state]);
 
   return {
-    state, status, notes, reports, notices, selected, select, playhead, setPlayhead, seek, byAgent, setByAgent, chat, typing, working, ask,
+    state, status, notes, reports, notices, selected, select, playhead, setPlayhead, seek, byAgent, setByAgent, chat, typing, working, tokens, limits, ask,
     agents, setAgents, lookForAgents, ready, tool, setTool,
     clips, items, tell, fail, refresh, readAll, act, edit, recipe, command, switchProject,
   };

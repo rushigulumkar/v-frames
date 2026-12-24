@@ -142,6 +142,7 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/agents", get(agents))
         .route("/api/agents/{tool}", post(change_service))
         .route("/api/agents/{tool}/models", get(models))
+        .route("/api/agents/{tool}/limit", get(limit))
         .route("/api/chat", get(history).post(send))
         .route("/api/chat/stop", post(stop))
         .route("/api/chat/new", post(start_again))
@@ -478,6 +479,10 @@ async fn change_service(State(app): App, Path(tool): Path<Tool>, Json(change): J
 
 async fn models(State(app): App, Path(tool): Path<Tool>) -> Answer {
     Ok(Json(app.agent.models(tool).await?))
+}
+
+async fn limit(State(app): App, Path(tool): Path<Tool>) -> Json<Value> {
+    Json(app.agent.limit(tool).await)
 }
 
 async fn history(State(app): App) -> Answer {

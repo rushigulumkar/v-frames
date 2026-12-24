@@ -11,7 +11,7 @@ use anthropic::{Client, ClientBuilder};
 use serde_json::{Map, Value, json};
 
 use super::services::{Part, Service, parts};
-use super::steps::{Step, label};
+use super::steps::{Step, Used, label};
 use super::{Turn, rules};
 use crate::error::{AppError, Result};
 use crate::mcp;
@@ -110,6 +110,7 @@ pub async fn talk(turn: &mut Turn<'_>, service: &Service, chat: &mut Vec<BetaMes
             }
         }
         let message = stream.final_message().await.map_err(|e| interrupted(&e))?;
+        turn.take(Step::Used(Used::from_claude_api(&serde_json::to_value(&message.usage).unwrap_or_default())))?;
         for step in said(&message, tells_progress(&service.model)) {
             turn.take(step)?;
         }

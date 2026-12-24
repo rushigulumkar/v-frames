@@ -57,6 +57,8 @@ function common(body, send) {
     for (let i = 0; i < step.say.length; i += 400) event({ content: step.say.slice(i, i + 400) });
     event({}, "stop");
   }
+  assert.equal(body.stream_options?.include_usage, true, "the tokens were not asked for");
+  send(null, { choices: [], usage: { prompt_tokens: 1240, prompt_tokens_details: { cached_tokens: 200 }, completion_tokens: 57 } });
 }
 
 function claude(body, send) {
@@ -87,7 +89,8 @@ function claude(body, send) {
       block({ type: "tool_use", id: `toolu_${body.messages.length}_${i}`, name: tool, input: {} }, { type: "input_json_delta", partial_json: text.slice(0, 5) }, { type: "input_json_delta", partial_json: text.slice(5) });
     });
   else block({ type: "text", text: "" }, ...(step.say.match(/[\s\S]{1,400}/g) ?? []).map((text) => ({ type: "text_delta", text })));
-  send("message_delta", { type: "message_delta", delta: { stop_reason: step.use ? "tool_use" : "end_turn", stop_sequence: null }, usage: { output_tokens: 1 } });
+  const part = { input_tokens: 10, cache_creation_input_tokens: 30, cache_read_input_tokens: 200, output_tokens: 7 };
+  send("message_delta", { type: "message_delta", delta: { stop_reason: step.use ? "tool_use" : "end_turn", stop_sequence: null }, usage: { ...part, iterations: [{ type: "compaction", input_tokens: 1000, output_tokens: 50 }, { type: "message", ...part }] } });
   send("message_stop", { type: "message_stop" });
 }
 

@@ -151,6 +151,30 @@ export interface ChatMessage {
   edit?: EditReport;
 }
 
+export interface Used {
+  input: number;
+  /** The part of `input` that the AI had read before. */
+  cached: number;
+  output: number;
+}
+
+/** The tokens of the whole project and of the last message. */
+export interface Tokens {
+  project: Used;
+  last: Used;
+}
+
+/** One limit of the person's plan. It is about their whole account. */
+export interface Limit {
+  kind: string;
+  group: string;
+  /** The model it is for, if it isn't for all of them. */
+  only: string | null;
+  /** In percent. */
+  left: number;
+  resets: string | null;
+}
+
 /** Three programs with their own sign-in, and the services that v-frames talks to directly. */
 export type App = "claude" | "codex" | "antigravity";
 export type ServiceId = "claudeapi" | "openai" | "gemini" | "openrouter" | "ollama" | "custom";

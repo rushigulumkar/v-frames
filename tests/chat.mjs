@@ -46,16 +46,29 @@ async function until(what, seconds, look) {
   assert.fail(`${what} took longer than ${seconds} seconds`);
 }
 
+/** What each stand-in says it used, and whether it was added to the project's total. */
+function checkTokens(tool, before, { project, last }) {
+  const programs = { claude: [240, 200, 57], codex: [1000, 800, 50], antigravity: [0, 0, 0] };
+  // a service counts every round on its own
+  const each = programs[tool] ?? [1240, 200, 57];
+  const rounds = programs[tool] ? 1 : last.input / each[0];
+  assert.ok(Number.isInteger(rounds) && rounds > 0, `${tool}: ${JSON.stringify(last)}`);
+  assert.deepEqual([last.input, last.cached, last.output], each.map((n) => n * rounds), tool);
+  for (const kind of ["input", "cached", "output"]) assert.equal(project[kind], before[kind] + last[kind], `${tool}: ${kind} of the whole project`);
+}
+
 /** Send a chat message that makes the tool do these calls, and read what each call answered. */
 async function chat(tool, words, calls) {
+  const before = (await call("/api/chat")).used;
   await call("/api/chat", { tool, text: `${words}\nCALL ${JSON.stringify(calls)}` });
-  const { messages } = await until(`${tool}'s answer`, 120, async () => {
+  const { messages, used } = await until(`${tool}'s answer`, 120, async () => {
     const now = await call("/api/chat");
     return !now.working && now;
   });
   const last = messages.at(-1);
   assert.equal(last.from, "assistant", JSON.stringify(last));
   assert.equal(last.by, tool);
+  checkTokens(tool, before.project, used);
   const answers = JSON.parse(last.text);
   answers.forEach((a) => step(`${tool}: ${a.tool} ${a.refused ? "refused" : a.isError ? `said no: ${a.text[0]}` : "worked"}`));
   return answers;
@@ -245,8 +258,18 @@ try {
   assert.ok(kept.some((m) => m.edit.label === "End the music with the picture"), "the edits are saved with the chat");
   step("a material was deleted, brought back and deleted again");
 
+  // ---- a new chat forgets the words, but the project keeps its token count ----
+  const counted = (await call("/api/chat")).used.project;
+  const fresh = await call("/api/chat/new", {});
+  assert.deepEqual([fresh.messages, fresh.used], [[], { project: counted, last: { input: 0, cached: 0, output: 0 } }]);
+  const left = { kind: "session", group: "session", only: null, left: 88, resets: "2030-01-01T10:20:00+00:00" };
+  assert.deepEqual(await call("/api/agents/claude/limit"), { limits: [left] });
+  assert.deepEqual(await call("/api/agents/codex/limit"), { limits: null });
+  step(`the project used ${counted.input} input and ${counted.output} output tokens`);
+
   // ---- Codex: a second project that uses the first video as footage ----
   await call("/api/projects", { name: "Codex test", width: 1920, height: 1080, fps: 30 });
+  assert.equal((await call("/api/chat")).used.project.input, 0, "a new project starts at 0");
   const footage = await upload("video", "short.mp4", short);
   const made = works(
     await chat("codex", "Make a landscape video", [

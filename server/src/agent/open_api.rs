@@ -8,7 +8,7 @@ use std::time::Duration;
 use serde_json::{Map, Value, json};
 
 use super::services::{Part, Service, parts};
-use super::steps::{Step, label};
+use super::steps::{Step, Used, label};
 use super::{Tool, Turn, rules};
 use crate::error::{AppError, Result};
 use crate::mcp;
@@ -203,6 +203,9 @@ async fn respond(turn: &mut Turn<'_>, line: &Line<'_>, chat: &mut Vec<Value>) ->
     let mut output: Vec<Value> = Vec::new();
     loop {
         let Some(mut event) = events.next().await? else { return Err(cut_off()) };
+        if event["response"]["usage"].is_object() && matches!(event["type"].as_str(), Some("response.completed" | "response.incomplete" | "response.failed")) {
+            turn.take(Step::Used(Used::from_openai(&event["response"]["usage"])))?;
+        }
         match event["type"].as_str().unwrap_or_default() {
             "response.output_text.delta" => {
                 turn.take(Step::Typing(event["delta"].as_str().unwrap_or_default().into()))?;
@@ -256,7 +259,7 @@ fn complete_request(model: &str, chat: &[Value]) -> Value {
         .collect();
     let mut messages = vec![json!({"role": "system", "content": rules()})];
     messages.extend_from_slice(chat);
-    json!({"model": model, "messages": messages, "tools": tools, "stream": true})
+    json!({"model": model, "messages": messages, "tools": tools, "stream": true, "stream_options": {"include_usage": true}})
 }
 
 /// An answer that is still arriving.
@@ -354,16 +357,30 @@ impl Draft {
 }
 
 async fn complete(turn: &mut Turn<'_>, line: &Line<'_>, chat: &mut Vec<Value>) -> Result<bool> {
-    let mut events = line.stream("chat/completions", &complete_request(&line.service.model, chat)).await?;
+    let mut request = complete_request(&line.service.model, chat);
+    let mut events = match line.stream("chat/completions", &request).await {
+        // some services don't know how to count while they stream
+        Err(e) if e.message.contains("stream_options") => {
+            request.as_object_mut().map(|r| r.remove("stream_options"));
+            line.stream("chat/completions", &request).await?
+        }
+        events => events?,
+    };
     let mut draft = Draft::default();
+    // some services repeat the count with every piece, so only the last one counts
+    let mut used = Used::default();
     while let Some(event) = events.next().await? {
         if !event["error"].is_null() {
             return Err(AppError::internal(format!("{} reported a problem: {}", line.tool.name(), line.why(&event.to_string()))));
+        }
+        if event["usage"].is_object() {
+            used = Used::from_openai(&event["usage"]);
         }
         if let Some(text) = draft.take(&event) {
             turn.take(Step::Typing(text))?;
         }
     }
+    turn.take(Step::Used(used))?;
     match draft.end.as_str() {
         "" | "length" => return Err(cut_off()),
         "content_filter" => return Err(AppError::bad(format!("{} declined this request. Ask for it in another way.", line.tool.name()))),

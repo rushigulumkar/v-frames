@@ -5,6 +5,7 @@ import { post } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
 import { Composer, useFiles } from "./Composer";
 import { Conversation } from "./Conversation";
+import { Tokens } from "./Tokens";
 
 /** The same chat, as a panel in the editor. */
 export function Assistant() {
@@ -23,10 +24,11 @@ export function Assistant() {
         }}
       />
       <Composer files={files} text={text} setText={setText} placeholder="Make a 30-second short from the best parts">
-        <button type="button" className="quiet" disabled={working || !chat.length} onClick={() => confirm("Start a new chat? This conversation is deleted. Your video stays as it is.") && post("/api/chat/new").then(readAll, fail)}>
+        <button type="button" className="quiet" disabled={working || !chat.length} onClick={() => confirm("Start a new chat? This conversation is deleted. Your video and its token count stay as they are.") && post("/api/chat/new").then(readAll, fail)}>
           New chat
         </button>
       </Composer>
+      <Tokens />
     </div>
   );
 }
