@@ -146,22 +146,30 @@ pub fn codex(event: &Value) -> Vec<Step> {
     }
 }
 
-/// One `session/update` from an Agent Client Protocol tool such as Antigravity.
+/// One `session/update` from Antigravity.
 pub fn acp(update: &Value) -> Vec<Step> {
     match update["sessionUpdate"].as_str().unwrap_or_default() {
         "agent_message_chunk" => string(&update["content"]["text"]).map(Step::Typing).into_iter().collect(),
-        "tool_call" => {
-            let title = update["title"].as_str().unwrap_or_default();
-            let tool = crate::mcp::TOOLS.iter().find(|t| names(title, t)).map_or(title, |t| *t);
-            vec![Step::Uses { tool: tool.into(), label: string(&update["rawInput"]["label"]) }]
+        "tool_call" => acp_tool(update).map(|(tool, input)| Step::Uses { tool: tool.into(), label: label(tool, input) }).into_iter().collect(),
+        // it counts from the start of this message
+        "usage_update" => {
+            let usage = &update["_meta"]["antigravity"]["turnUsage"];
+            let [new, stored, cached, output] = ["inputTokens", "cachedWriteTokens", "cachedReadTokens", "outputTokens"].map(|k| usage[k].as_u64().unwrap_or_default());
+            usage.is_object().then_some(Step::UsedInAll(Used { input: new + stored + cached, cached, output })).into_iter().collect()
         }
         _ => vec![],
     }
 }
 
-/// Whether `text` has `word` as a whole name: `vframes/edit` names `edit`, `editor` doesn't.
-pub fn names(text: &str, word: &str) -> bool {
-    text.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').any(|part| part == word || part.ends_with(&format!("__{word}")) || part == format!("vframes_{word}"))
+/// Which of v-frames' tools a `tool_call` uses, and with what. Antigravity calls them through
+/// one tool for every server, or directly.
+pub fn acp_tool(call: &Value) -> Option<(&str, &Value)> {
+    let input = &call["rawInput"];
+    let (tool, input) = match call["name"].as_str()? {
+        "call_mcp_tool" if input["ServerName"] == "vframes" => (input["ToolName"].as_str()?, &input["Arguments"]),
+        name => (name.strip_prefix("mcp_vframes_")?, input),
+    };
+    crate::mcp::TOOLS.contains(&tool).then_some((tool, input))
 }
 
 #[cfg(test)]
@@ -216,10 +224,19 @@ mod tests {
 
     #[test]
     fn antigravity_steps_name_our_tools() {
-        let call = |title: &str| acp(&json!({"sessionUpdate": "tool_call", "title": title}));
-        for title in ["vframes/get_project", "mcp__vframes__get_project", "vframes_get_project", "get_project (vframes MCP server)"] {
-            assert_eq!(call(title), [Step::Uses { tool: "get_project".into(), label: None }], "{title}");
-        }
-        assert_eq!(call("Run editor"), [Step::Uses { tool: "Run editor".into(), label: None }]);
+        let call = |name: &str, input: Value| acp(&json!({"sessionUpdate": "tool_call", "name": name, "title": "MCP Tool edit", "kind": "execute", "rawInput": input}));
+        let edit = || [Step::Uses { tool: "edit".into(), label: Some("Trim".into()) }];
+        assert_eq!(call("call_mcp_tool", json!({"ServerName": "vframes", "ToolName": "edit", "Arguments": {"label": "Trim"}})), edit());
+        assert_eq!(call("mcp_vframes_edit", json!({"label": "Trim", "toolSummary": "Trim it"})), edit());
+        assert_eq!(call("manage_task", json!({"Action": "list"})), []);
+        assert_eq!(acp(&json!({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Hi"}})), [Step::Typing("Hi".into())]);
+    }
+
+    #[test]
+    fn antigravity_counts_reused_tokens_apart() {
+        let usage = json!({"inputTokens": 2280, "outputTokens": 20, "cachedReadTokens": 9268, "cachedWriteTokens": 0, "thoughtTokens": 18, "totalTokens": 11568});
+        let update = json!({"sessionUpdate": "usage_update", "used": 11568, "size": 1048576, "_meta": {"antigravity": {"turnUsage": usage}}});
+        assert_eq!(acp(&update), [Step::UsedInAll(Used { input: 11548, cached: 9268, output: 20 })]);
+        assert_eq!(acp(&json!({"sessionUpdate": "usage_update", "used": 0, "size": 1048576})), []);
     }
 }

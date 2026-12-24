@@ -50,7 +50,7 @@ Open the AI list under the message box and choose **AI settings**. There are two
 | --- | --- | --- |
 | Claude Code | `claude auth login` | The `claude` command |
 | Codex | `codex login` | The `codex` command, not only the Codex app |
-| Antigravity | `agy` | The `agy` command, not only the Antigravity app |
+| Antigravity | `agy login --no-browser` | The `agy` command, not only the Antigravity app |
 
 **Linux inside Windows (WSL):** works, and is how v-frames is tested on a graphics card. Start it in Linux and open <http://localhost:3012> in your Windows browser.
 

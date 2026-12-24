@@ -128,12 +128,12 @@ impl Tool {
         match self {
             Self::Claude => "claude auth login",
             Self::Codex => "codex login",
-            Self::Antigravity => "agy",
+            Self::Antigravity => "agy login --no-browser",
             _ => "",
         }
     }
 
-    /// Whether the person is signed in. Antigravity has no way to ask, so it answers nothing.
+    /// Whether the person is signed in.
     async fn signed_in(self, program: &PathBuf) -> Option<bool> {
         match self {
             Self::Claude => {
@@ -141,6 +141,7 @@ impl Tool {
                 Some(answer.and_then(|a| serde_json::from_slice::<Value>(&a.stdout).ok()).is_some_and(|v| v["loggedIn"] == true))
             }
             Self::Codex => Some(asks(program, &["login", "status"]).await.is_some_and(|a| a.status.success())),
+            Self::Antigravity => Some(asks(program, &["login", "--status"]).await.is_some_and(|a| a.status.success())),
             _ => None,
         }
     }
@@ -206,7 +207,8 @@ pub struct Agent {
     memory: tokio::sync::Mutex<Memory>,
     /// How many messages were answered, so that what is left is asked again after each one.
     answered: AtomicU64,
-    limit: tokio::sync::Mutex<Option<(u64, Instant, Value)>>,
+    /// What was left on the plans of Claude Code and Antigravity when v-frames last asked.
+    limits: [tokio::sync::Mutex<Option<(u64, Instant, Value)>>; 2],
 }
 
 /// What answers one message.
@@ -227,7 +229,7 @@ struct Job {
 impl Agent {
     pub fn new(engine: Arc<Engine>, tools: Arc<Tools>, port: u16) -> Arc<Self> {
         let services = Services::open(&engine.folders.data);
-        let agent = Arc::new(Self { engine, port, chat: Mutex::default(), tools, services, memory: tokio::sync::Mutex::default(), answered: AtomicU64::default(), limit: tokio::sync::Mutex::default() });
+        let agent = Arc::new(Self { engine, port, chat: Mutex::default(), tools, services, memory: tokio::sync::Mutex::default(), answered: AtomicU64::default(), limits: Default::default() });
         tokio::spawn(keep_edits(agent.engine.subscribe(), Arc::downgrade(&agent)));
         agent
     }
@@ -266,15 +268,16 @@ impl Agent {
         json!({"address": self.address(), "tools": [tools.0, tools.1, tools.2], "services": services})
     }
 
-    /// What is left on the person's plan. Only Claude Code tells, and it is about their whole
-    /// account, not about one project.
+    /// What is left on the person's plan. Claude Code and Antigravity tell, and it is about their
+    /// whole account, not about one project.
     pub async fn limit(&self, tool: Tool) -> Value {
-        let program = match tool {
-            Tool::Claude => tool.program(),
-            _ => None,
+        let known = match tool {
+            Tool::Claude => &self.limits[0],
+            Tool::Antigravity => &self.limits[1],
+            _ => return json!({"limits": null}),
         };
-        let Some(program) = program else { return json!({"limits": null}) };
-        let mut known = self.limit.lock().await;
+        let Some(program) = tool.program() else { return json!({"limits": null}) };
+        let mut known = known.lock().await;
         let answered = self.answered.load(Ordering::Relaxed);
         if let Some((after, at, limit)) = &*known
             && *after == answered
@@ -282,7 +285,11 @@ impl Agent {
         {
             return limit.clone();
         }
-        let limit = json!({"limits": limit::claude(&program, &self.engine.folders.agent).await});
+        let limits = match tool {
+            Tool::Claude => limit::claude(&program, &self.engine.folders.agent).await,
+            _ => limit::antigravity(&program).await,
+        };
+        let limit = json!({"limits": limits});
         *known = Some((answered, Instant::now(), limit.clone()));
         limit
     }
@@ -649,7 +656,7 @@ fn joining(earlier: &str, text: &str) -> String {
 
 /// The working rules, then what was said before, then the message.
 fn first_message(tool: Tool, earlier: &str, text: &str) -> String {
-    let own_tools = if tool == Tool::Antigravity { " Use only the tools of the `vframes` server. Every other tool is refused." } else { "" };
+    let own_tools = if tool == Tool::Antigravity { " Your tools are the ones of the `vframes` server." } else { "" };
     let before = if earlier.is_empty() { String::new() } else { format!("\n\nEarlier in this chat:\n{earlier}") };
     format!("{}{own_tools}{before}\n\nThe person says:\n{text}", rules())
 }

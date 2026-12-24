@@ -61,8 +61,13 @@ fn plain(program: &Path) -> Command {
 
 /// Ask a program a short question.
 pub async fn asks(program: &Path, args: &[&str]) -> Option<Output> {
+    asks_within(15, program, args).await
+}
+
+/// The same for a question that needs more time.
+pub async fn asks_within(seconds: u64, program: &Path, args: &[&str]) -> Option<Output> {
     let asked = plain(program).args(args).stdin(Stdio::null()).output();
-    tokio::time::timeout(Duration::from_secs(15), asked).await.ok()?.ok()
+    tokio::time::timeout(Duration::from_secs(seconds), asked).await.ok()?.ok()
 }
 
 pub struct Running {

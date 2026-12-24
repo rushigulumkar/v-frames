@@ -32,6 +32,7 @@ export function Tokens() {
   const { project, last } = tokens;
   const name = ready.find((r) => r.id === tool)?.name;
   const known = limits?.tool === tool ? limits : null;
+  const plan = tool === "claude" ? "Claude" : tool === "antigravity" ? "Antigravity" : null;
   return (
     <div className="tokens">
       {project.input + project.output > 0 ? (
@@ -46,12 +47,12 @@ export function Tokens() {
           )}
         </p>
       ) : (
-        <p>{tool === "antigravity" ? "Antigravity doesn’t say how many tokens it uses" : "Tokens in this project: none counted yet"}</p>
+        <p>Tokens in this project: none counted yet</p>
       )}
-      {!known && tool === "claude" && <p>Your whole Claude plan: looking…</p>}
+      {!known && plan && <p>Your whole {plan} plan: looking…</p>}
       {known?.limits && (
-        <p className="whats-left" title="Every project shares this, and so does Claude everywhere else you use it. Claude gives it in percent, not in tokens.">
-          <span>Your whole Claude plan</span>
+        <p className="whats-left" title={`Every project shares this, and so does ${plan} everywhere else you use it. ${plan} gives it in percent, not in tokens.`}>
+          <span>Your whole {plan} plan</span>
           {known.limits.map((limit) => (
             <Left key={limit.kind + limit.only} limit={limit} />
           ))}

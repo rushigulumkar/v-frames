@@ -1,5 +1,9 @@
 //! The Agent Client Protocol (version 1), which Antigravity speaks with `agy acp`.
 //! v-frames is the client: it offers no files and no terminal, only its own editing tools.
+//!
+//! Refusing Antigravity's own tools is not enough, because it reads and writes files in its folder
+//! without asking. So it runs as an agent that has no tools of its own. If it can't find that agent
+//! it quietly runs with all of them, so every use of a tool is checked as well.
 
 use std::path::Path;
 
@@ -7,16 +11,20 @@ use serde_json::{Value, json};
 
 use super::Turn;
 use super::process::{Program, Running};
-use super::steps::{self, Step, names};
+use super::steps::{self, Step};
 use crate::error::{AppError, Result};
 use crate::mcp;
+
+/// The name of the agent and of the server with v-frames' tools.
+const OURS: &str = "vframes";
 
 /// What a tool answers when nobody is signed in.
 const SIGNED_OUT: i64 = -32000;
 
 pub async fn talk(turn: &mut Turn<'_>, program: &Path, tools: &str, folder: &Path) -> Result<()> {
+    write_agent(folder)?;
     let mut program = Program::new(program, folder);
-    program.args(["acp"]);
+    program.args(["acp", "--agent", OURS]);
     let mut talk = Talk { running: program.start()?, last: 0, answer: String::new() };
     let hello = talk
         .ask(turn, "initialize", json!({
@@ -25,7 +33,7 @@ pub async fn talk(turn: &mut Turn<'_>, program: &Path, tools: &str, folder: &Pat
             "clientInfo": {"name": "v-frames", "title": "v-frames", "version": env!("CARGO_PKG_VERSION")},
         }), false)
         .await?;
-    let place = json!({"cwd": folder, "mcpServers": [{"type": "http", "name": "vframes", "url": tools, "headers": []}]});
+    let place = json!({"cwd": folder, "mcpServers": [{"type": "http", "name": OURS, "url": tools, "headers": []}]});
     let session = talk.session(turn, &hello["agentCapabilities"], place).await?;
     let message = json!({"sessionId": session, "prompt": [{"type": "text", "text": turn.job.text}]});
     let ended = talk.ask(turn, "session/prompt", message, true).await?;
@@ -81,7 +89,13 @@ impl Talk {
             };
             match message["method"].as_str() {
                 Some("session/update") if show => {
-                    for step in steps::acp(&message["params"]["update"]) {
+                    let update = &message["params"]["update"];
+                    if update["sessionUpdate"] == "tool_call" && !is_ours(update) {
+                        // leaving here ends the program
+                        let what = update["name"].as_str().or(update["title"].as_str()).unwrap_or("unknown");
+                        return Err(AppError::internal(format!("Antigravity started to use a tool that isn't one of v-frames' own ({what}), so v-frames stopped it")));
+                    }
+                    for step in steps::acp(update) {
                         match step {
                             Step::Typing(text) => {
                                 self.answer.push_str(&text);
@@ -124,6 +138,19 @@ impl Talk {
     }
 }
 
+/// The agent Antigravity runs as: no tools of its own, only the server's. It can't open the file
+/// where Antigravity keeps what each tool takes, so that is written here.
+fn write_agent(folder: &Path) -> Result<()> {
+    let tools: String = mcp::list().iter().map(|t| format!("\n## {}\n\n{}\n\nTakes: {}\n", t["name"].as_str().unwrap_or_default(), t["description"].as_str().unwrap_or_default(), t["inputSchema"])).collect();
+    let folder = folder.join(".agents").join("agents");
+    std::fs::create_dir_all(&folder)?;
+    std::fs::write(
+        folder.join(format!("{OURS}.md")),
+        format!("---\nname: {OURS}\ndescription: Edits the video that is open in v-frames.\ntools: []\nexcludeDefaultComponents: true\nmainAgent: true\nsubagent: false\n---\n\nYou edit the video that is open in v-frames. These are your tools, on the server `{OURS}`.\n{tools}"),
+    )?;
+    Ok(())
+}
+
 /// Antigravity asks before it uses a tool. v-frames says yes to its own tools and no to every
 /// other one, such as running commands or changing files.
 fn decide(request: &Value) -> Value {
@@ -135,32 +162,51 @@ fn decide(request: &Value) -> Value {
     wanted.map_or_else(|| json!({"outcome": "cancelled"}), |id| json!({"outcome": "selected", "optionId": id}))
 }
 
+/// Whether a use of a tool stays inside v-frames. The server itself has only the editing tools.
 fn is_ours(call: &Value) -> bool {
-    let title = call["title"].as_str().unwrap_or_default();
-    let changes_the_computer = ["execute", "edit", "delete", "move", "read", "fetch", "search"].iter().any(|kind| call["kind"] == *kind);
-    !changes_the_computer && title.contains("vframes") && mcp::TOOLS.iter().any(|tool| names(title, tool))
+    match call["name"].as_str().unwrap_or_default() {
+        "call_mcp_tool" | "read_resource" => call["rawInput"]["ServerName"] == OURS,
+        // what every agent has: a list of what servers offer, and of its own waiting calls
+        "list_resources" | "manage_task" => true,
+        _ => steps::acp_tool(call).is_some(),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn asked(title: &str, kind: &str) -> Value {
-        decide(&json!({"toolCall": {"title": title, "kind": kind}, "options": [
+    fn asked(name: &str, input: Value) -> Value {
+        decide(&json!({"toolCall": {"name": name, "title": "MCP Tool edit", "kind": "execute", "rawInput": input}, "options": [
             {"optionId": "always", "kind": "allow_always"}, {"optionId": "yes", "kind": "allow_once"}, {"optionId": "no", "kind": "reject_once"},
         ]}))
     }
 
     #[test]
     fn only_our_own_tools_are_allowed() {
-        assert_eq!(asked("vframes/edit", "other")["optionId"], "yes");
-        for (title, kind) in [("rm -rf vframes/edit", "execute"), ("Write vframes.txt", "edit"), ("other/edit", "other"), ("vframes/export", "other")] {
-            assert_eq!(asked(title, kind)["optionId"], "no", "{title}");
+        assert_eq!(asked("call_mcp_tool", json!({"ServerName": "vframes", "ToolName": "edit", "Arguments": {}}))["optionId"], "yes");
+        assert_eq!(asked("mcp_vframes_edit", json!({}))["optionId"], "yes");
+        let other = json!({"ServerName": "other", "ToolName": "edit", "Arguments": {}});
+        for (name, input) in [("call_mcp_tool", other.clone()), ("read_resource", other), ("mcp_other_edit", json!({})), ("mcp_vframes_export", json!({})), ("run_command", json!({"CommandLine": "vframes edit"})), ("read_file", json!({})), ("", json!({}))] {
+            assert_eq!(asked(name, input)["optionId"], "no", "{name}");
         }
     }
 
     #[test]
     fn without_a_way_to_say_no_the_request_is_cancelled() {
-        assert_eq!(decide(&json!({"toolCall": {"title": "Run a command"}, "options": []})), json!({"outcome": "cancelled"}));
+        assert_eq!(decide(&json!({"toolCall": {"name": "run_command"}, "options": []})), json!({"outcome": "cancelled"}));
+    }
+
+    #[test]
+    fn the_agent_has_no_tools_of_its_own() {
+        let folder = std::env::temp_dir().join(format!("vframes-agent-{}", std::process::id()));
+        write_agent(&folder).unwrap();
+        let text = std::fs::read_to_string(folder.join(".agents/agents/vframes.md")).unwrap();
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert!(text.starts_with("---\nname: vframes\n"));
+        assert!(text.contains("\ntools: []\nexcludeDefaultComponents: true\n"));
+        for tool in mcp::TOOLS {
+            assert!(text.contains(&format!("\n## {tool}\n")), "{tool}");
+        }
     }
 }

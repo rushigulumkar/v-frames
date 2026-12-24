@@ -48,7 +48,7 @@ async function until(what, seconds, look) {
 
 /** What each stand-in says it used, and whether it was added to the project's total. */
 function checkTokens(tool, before, { project, last }) {
-  const programs = { claude: [240, 200, 57], codex: [1000, 800, 50], antigravity: [0, 0, 0] };
+  const programs = { claude: [240, 200, 57], codex: [1000, 800, 50], antigravity: [1000, 700, 60] };
   // a service counts every round on its own
   const each = programs[tool] ?? [1240, 200, 57];
   const rounds = programs[tool] ? 1 : last.input / each[0];
@@ -146,7 +146,7 @@ const upload = async (kind, name, bytes) => (await call(`/api/materials/${kind}?
 try {
   await until("the server's start", 60, () => fetch(`${SERVER}/api/health`).then((r) => r.ok, () => false));
   const { tools } = await call("/api/agents");
-  assert.deepEqual(tools.map((t) => [t.id, t.installed, t.signedIn]), [["claude", true, true], ["codex", true, true], ["antigravity", true, null]]);
+  assert.deepEqual(tools.map((t) => [t.id, t.installed, t.signedIn]), [["claude", true, true], ["codex", true, true], ["antigravity", true, true]]);
 
   // ---- Claude Code: a short from a photo and music ----
   await call("/api/projects", { name: "Chat test", width: 1080, height: 1920, fps: 30 });
@@ -265,6 +265,8 @@ try {
   const left = { kind: "session", group: "session", only: null, left: 88, resets: "2030-01-01T10:20:00+00:00" };
   assert.deepEqual(await call("/api/agents/claude/limit"), { limits: [left] });
   assert.deepEqual(await call("/api/agents/codex/limit"), { limits: null });
+  const week = { kind: "weekly", group: "weekly", only: null, left: 75, resets: "2030-01-05T10:20:00Z" };
+  assert.deepEqual(await call("/api/agents/antigravity/limit"), { limits: [{ ...left, left: 50, resets: "2030-01-01T10:20:00Z" }, week] });
   step(`the project used ${counted.input} input and ${counted.output} output tokens`);
 
   // ---- Codex: a second project that uses the first video as footage ----
@@ -286,12 +288,18 @@ try {
   await picture("codex-3s", 3);
 
   // ---- Antigravity joins the same project ----
-  const [command, ...ours] = await chat("antigravity", "Finish it", [
-    { tool: "run_command" },
+  await call("/api/chat", { tool: "antigravity", text: `Run it\nCALL ${JSON.stringify([{ tool: "run_command" }, recipe("end_card", { title: "Never", seconds: 2 })])}` });
+  const stopped = await until("Antigravity to be stopped", 30, async () => {
+    const now = await call("/api/chat");
+    return !now.working && now.messages;
+  });
+  assert.equal(stopped.at(-1).from, "problem", JSON.stringify(stopped.at(-1)));
+  assert.match(stopped.at(-1).text, /run_command.*v-frames stopped it/);
+  step("antigravity: stopped when it started a tool of its own");
+  const ours = await chat("antigravity", "Finish it", [
     recipe("end_card", { title: "Follow for more", subtitle: "New trail every week", seconds: 2 }),
     { tool: "check_edit" },
   ]);
-  assert.equal(command.refused, true, "Antigravity was allowed to run a command");
   works(ours);
   await picture("antigravity-end", 6);
   await exportVideo("landscape", { width: 1920, height: 1080, megabits: 20 });
