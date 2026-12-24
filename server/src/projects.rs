@@ -70,8 +70,18 @@ impl Engine {
         ]
     }
 
+    /// The project with this name, as the folder of projects has it. What was asked for never
+    /// becomes part of a path itself.
     fn known(&self, name: &str) -> Result<String> {
-        clean_name(name).filter(|n| self.project_file(n).is_file()).ok_or_else(|| AppError::not_found(format!("There is no project called {name}")))
+        let wanted = clean_name(name);
+        self.projects()?.into_iter().find(|p| Some(p) == wanted.as_ref()).ok_or_else(|| AppError::not_found(format!("There is no project called {name}")))
+    }
+
+    /// The folder of a deleted project that can still come back.
+    fn deleted(&self, id: u64) -> Result<PathBuf> {
+        let folder = self.deleted_folder();
+        let found = numbers(&folder, "").into_iter().find(|n| *n == id).map(|n| folder.join(n.to_string()));
+        found.filter(|f| f.join("about.json").is_file()).ok_or_else(|| AppError::not_found("This project was already deleted for good"))
     }
 
     /// A name no project has yet, on every system: Windows and Mac see no difference between
@@ -154,7 +164,7 @@ impl Engine {
     }
 
     pub async fn bring_back(self: &Arc<Self>, id: u64) -> Result<String> {
-        let folder = self.deleted_folder().join(id.to_string());
+        let folder = self.deleted(id)?;
         let about: Deleted = files::read(&folder.join("about.json")).ok_or_else(|| AppError::not_found("This project was already deleted for good"))?;
         let name = self.free_name(&clean_name(&about.name).unwrap_or_else(|| "Project".into()))?;
         let engine = self.clone();
@@ -170,11 +180,7 @@ impl Engine {
     }
 
     pub fn delete_for_good(&self, id: u64) -> Result<()> {
-        let folder = self.deleted_folder().join(id.to_string());
-        if !folder.join("about.json").is_file() {
-            return Err(AppError::not_found("This project was already deleted for good"));
-        }
-        Ok(std::fs::remove_dir_all(folder)?)
+        Ok(std::fs::remove_dir_all(self.deleted(id)?)?)
     }
 
     // ---- earlier versions ----
@@ -250,8 +256,10 @@ impl Engine {
     /// this can be taken back too.
     pub async fn go_back(self: &Arc<Self>, name: &str, id: u64) -> Result<Value> {
         let name = self.known(name)?;
-        let kept = self.versions_folder(&name).join(format!("{id}.fcproj"));
-        let bytes = std::fs::read(&kept).map_err(|_| AppError::not_found("This version is not there any more"))?;
+        let folder = self.versions_folder(&name);
+        let gone = || AppError::not_found("This version is not there any more");
+        let kept = numbers(&folder, ".fcproj").into_iter().find(|n| *n == id).map(|n| folder.join(format!("{n}.fcproj"))).ok_or_else(gone)?;
+        let bytes = std::fs::read(&kept).map_err(|_| gone())?;
         let notes = std::fs::read(kept.with_extension("notes.json")).ok();
         let engine = self.clone();
         let opened = self
@@ -435,7 +443,9 @@ mod tests {
         let id = engine.deleted_projects()[0]["id"].as_u64().unwrap();
         engine.delete_for_good(id).unwrap();
         assert!(engine.delete_for_good(id).is_err() && engine.bring_back(id).await.is_err());
-        assert!(engine.delete_project("../projects/Reel").await.is_err());
+        for outside in ["../projects/Reel", "..", "/Reel/../x", ""] {
+            assert!(engine.delete_project(outside).await.is_err() && engine.versions(outside).is_err() && engine.go_back(outside, 1).await.is_err(), "{outside}");
+        }
         assert_eq!(engine.projects().unwrap(), ["Reel"]);
         engine.close();
         std::fs::remove_dir_all(&data).unwrap();
