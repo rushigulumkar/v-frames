@@ -16,6 +16,7 @@ import { TopBar } from "./TopBar";
 import { Transcript } from "./Transcript";
 import { Notices, Tabs } from "./ui";
 import { Viewer } from "./Viewer";
+import type { View } from "./ViewSwitch";
 
 export function Studio() {
   return (
@@ -26,7 +27,6 @@ export function Studio() {
 }
 
 type Dialog = "projects" | "export" | "commands" | null;
-type View = "chat" | "editor";
 const VIEW = "v-frames.view";
 
 function Workspace() {
@@ -58,7 +58,7 @@ function Workspace() {
   if (view === "chat" || !state.sequence)
     return (
       <>
-        <Chat onEditor={() => open("editor")} onExport={() => setDialog("export")} />
+        <Chat onView={open} onExport={() => setDialog("export")} />
         {dialog === "export" && <ExportDialog onClose={() => setDialog(null)} />}
         <Notices />
       </>
@@ -66,7 +66,7 @@ function Workspace() {
 
   return (
     <div className="studio" data-phone={phone}>
-      <TopBar onChat={() => open("chat")} onProjects={() => setDialog("projects")} onExport={() => setDialog("export")} onCommands={() => setDialog("commands")} />
+      <TopBar onView={open} onProjects={() => setDialog("projects")} onExport={() => setDialog("export")} onCommands={() => setDialog("commands")} />
       <aside className="library" aria-label="Library">
         <Library />
         <Divider name="library" label="Width of the library" edge="right" rest=".viewer" normal={300} />

@@ -42,6 +42,7 @@ function useEditorState() {
   const [agents, setAgents] = useState<Agents | null>(null);
   const [picked, setPicked] = useState<Tool | null>(null);
   const version = useRef<string | null>(null);
+  const path = useRef<string | null>(null);
   const reading = useRef<Promise<void> | null>(null);
   const noticeId = useRef(0);
 
@@ -61,6 +62,7 @@ function useEditorState() {
 
   const show = useCallback((next: ProjectState) => {
     version.current = next.version;
+    path.current = next.project.path ?? null;
     setState(next);
     setStatus("ready");
     const alive = new Set([...(next.sequence?.video ?? []), ...(next.sequence?.audio ?? [])].flatMap((t) => t.items.map((c) => c.clip)));
@@ -106,7 +108,11 @@ function useEditorState() {
           void readAll();
           break;
         case "changed":
-          if (event.version !== version.current) refresh().catch(fail);
+          if (event.version !== version.current) {
+            // another window may have opened a different project, which has its own chat and notes
+            const before = path.current;
+            refresh().then(() => (path.current === before ? undefined : readAll()), fail);
+          }
           else setState((s) => s && { ...s, dirty: event.dirty, jobs: event.jobs });
           break;
         case "note":

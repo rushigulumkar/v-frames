@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import { get } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
 import { FORMATS } from "@/lib/values";
-import { BriefForm } from "./Assistant";
 import { Composer, useFiles } from "./Composer";
 import { Conversation } from "./Conversation";
 import { Divider } from "./Divider";
 import { Materials } from "./Materials";
 import { Tabs } from "./ui";
 import { Viewer } from "./Viewer";
+import { ViewSwitch, type View } from "./ViewSwitch";
 
 const EXAMPLES = [
   "Cut my talking video into a 30-second reel with captions",
@@ -19,7 +19,7 @@ const EXAMPLES = [
 ];
 
 /** The main screen: say what you want, and the AI edits the video. */
-export function Chat({ onEditor, onExport }: { onEditor: () => void; onExport: () => void }) {
+export function Chat({ onView, onExport }: { onView: (view: View) => void; onExport: () => void }) {
   const { state, chat, working, clips, seek, switchProject, command, fail } = useEditor();
   const files = useFiles();
   const [text, setText] = useState("");
@@ -27,7 +27,7 @@ export function Chat({ onEditor, onExport }: { onEditor: () => void; onExport: (
   const [asked, setAsked] = useState(false);
   const [tall, setTall] = useState(true);
   const [beside, setBeside] = useState(() => window.innerWidth > 1100);
-  const [tab, setTab] = useState<"video" | "files" | "brief">("video");
+  const [tab, setTab] = useState<"video" | "files">("video");
   /** Only matters on a narrow screen, where the list lies over the chat. */
   const [list, setList] = useState(false);
   const [over, setOver] = useState(false);
@@ -58,8 +58,29 @@ export function Chat({ onEditor, onExport }: { onEditor: () => void; onExport: (
 
   return (
     <div className="chat-app" data-list={list || undefined} data-beside={(beside && !starting) || undefined}>
-      <nav className="videos" aria-label="Your videos">
+      <header className="topbar">
         <strong>v-frames</strong>
+        <ViewSwitch view="chat" onView={onView} ready={!starting} />
+        <button type="button" className="quiet narrow" aria-expanded={list} onClick={() => setList(true)}>
+          Videos
+        </button>
+        {!starting && (
+          <>
+            <h1>{project}</h1>
+            <span className="grow" />
+            <button type="button" className="quiet" disabled={!state?.undo || working} title={state?.undo ? `Undo ${state.undo}` : undefined} onClick={() => void command("edit.undo")}>
+              Undo
+            </button>
+            <button type="button" className="quiet" aria-pressed={beside} onClick={() => setBeside(!beside)}>
+              Preview
+            </button>
+            <button type="button" className="primary" disabled={!state?.sequence?.duration} onClick={onExport}>
+              Export
+            </button>
+          </>
+        )}
+      </header>
+      <nav className="videos" aria-label="Your videos">
         <button
           type="button"
           disabled={working}
@@ -100,29 +121,6 @@ export function Chat({ onEditor, onExport }: { onEditor: () => void; onExport: (
           files.add([...e.dataTransfer.files]);
         }}
       >
-        <header>
-          <button type="button" className="quiet narrow" aria-expanded={list} onClick={() => setList(true)}>
-            Videos
-          </button>
-          {!starting && (
-            <>
-              <h1>{project}</h1>
-              <span className="grow" />
-              <button type="button" className="quiet" disabled={!state?.undo || working} title={state?.undo ? `Undo ${state.undo}` : undefined} onClick={() => void command("edit.undo")}>
-                Undo
-              </button>
-              <button type="button" className="quiet" aria-pressed={beside} onClick={() => setBeside(!beside)}>
-                Preview
-              </button>
-              <button type="button" className="quiet" onClick={onEditor}>
-                Editor
-              </button>
-              <button type="button" className="primary" disabled={!state?.sequence?.duration} onClick={onExport}>
-                Export
-              </button>
-            </>
-          )}
-        </header>
         {starting ? (
           <div className="start">
             <h2>What video do you want to make?</h2>
@@ -171,7 +169,7 @@ export function Chat({ onEditor, onExport }: { onEditor: () => void; onExport: (
       </main>
 
       {beside && !starting && (
-        <aside className="beside" aria-label="Preview, files and brief">
+        <aside className="beside" aria-label="Preview and files">
           <Tabs
             label="Beside the chat"
             value={tab}
@@ -179,18 +177,12 @@ export function Chat({ onEditor, onExport }: { onEditor: () => void; onExport: (
             tabs={[
               ["video", "Video"],
               ["files", "Files"],
-              ["brief", "Brief"],
             ]}
           />
           {tab === "video" && <Viewer />}
           {tab === "files" && (
             <div className="panel">
               <Materials />
-            </div>
-          )}
-          {tab === "brief" && (
-            <div className="panel">
-              <BriefForm />
             </div>
           )}
           <button type="button" className="narrow" onClick={() => setBeside(false)}>
