@@ -4,6 +4,7 @@ mod agent;
 mod captions;
 mod check;
 mod design;
+mod dictate;
 mod engine;
 mod error;
 mod files;
@@ -25,7 +26,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::body::Body;
+use axum::body::{Body, Bytes};
 use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
@@ -53,6 +54,10 @@ use crate::recipes::Recipe;
 const PORT: u16 = 3013;
 const WEB_PORT: u16 = 3012;
 
+/// Pictures are big: their memory is kept for the next one.
+#[global_allocator]
+static MEMORY: vframes_memory::Keeping = vframes_memory::Keeping;
+
 struct Shared {
     engine: Arc<Engine>,
     agent: Arc<Agent>,
@@ -78,6 +83,12 @@ async fn main() -> std::io::Result<()> {
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", PORT)).await?;
     println!("v-frames server is ready. Open http://localhost:{WEB_PORT}");
     let work = tokio::spawn(engine.clone().run());
+    tokio::spawn(async {
+        loop {
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            vframes_memory::release_unused();
+        }
+    });
     let web = axum::serve(listener, router(shared.clone())).with_graceful_shutdown(async {
         let _ = tokio::signal::ctrl_c().await;
     });
@@ -116,7 +127,7 @@ fn router(shared: Arc<Shared>) -> Router {
         // materials
         .route("/api/luts", get(luts).post(add_lut).layer::<_, Infallible>(DefaultBodyLimit::max(64 * 1024 * 1024)))
         .route("/api/items/{item}/proxy", post(proxy))
-        .route("/api/materials/{kind}", post(upload).layer::<_, Infallible>(DefaultBodyLimit::disable()).layer::<_, Infallible>(from_the_web_app))
+        .route("/api/materials/{kind}", post(upload).layer::<_, Infallible>(DefaultBodyLimit::disable()).layer::<_, Infallible>(from_the_web_app.clone()))
         .route("/api/materials/{kind}/from-path", post(from_path))
         .route("/api/items/{item}/delete", post(delete_material))
         .route("/api/items/{item}/thumb", get(thumb))
@@ -128,6 +139,7 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/voices/speak", post(speak))
         .route("/api/transcript", get(transcript).post(transcribe))
         .route("/api/captions", post(caption))
+        .route("/api/dictate", get(can_dictate).post(dictate).layer::<_, Infallible>(DefaultBodyLimit::max(dictate::MOST_BYTES)).layer::<_, Infallible>(from_the_web_app))
         // editing
         .route("/api/commands", get(commands))
         .route("/api/command", post(command))
@@ -352,6 +364,19 @@ async fn transcribe(State(app): App, Json(r): Json<Transcribe>) -> Answer {
         request["model"] = json!(model);
     }
     Ok(Json(app.engine.with(move |s| Ok(s.execute("transcript.generate", request)?)).await?))
+}
+
+async fn can_dictate(State(app): App) -> Answer {
+    Ok(Json(dictate::describe(speech_model(&app).await?)))
+}
+
+/// Turn a recording from the microphone into text for the message box.
+async fn dictate(State(app): App, sound: Bytes) -> Answer {
+    Ok(Json(dictate::write_down(speech_model(&app).await?, &sound).await?))
+}
+
+async fn speech_model(app: &Shared) -> Result<String> {
+    app.engine.with(|s| Ok(s.prefs.media_analysis.whisper_model.clone())).await
 }
 
 /// Waveform, colour circle and histogram of one moment, for the graphs beside the player.

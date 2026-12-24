@@ -204,6 +204,11 @@ impl ExportRenderer {
         }
     }
 
+    /// Whether all renderers draw with one compositor (see [`crate::shared`]).
+    pub fn shares_card(&self) -> bool {
+        matches!(self.card, Card::Shared(..))
+    }
+
     /// One frame as `render(..)` followed by `Image::over_black_rgba8` would make it (opaque
     /// 8-bit sRGB RGBA at the render size), for an export that needs nothing else done to the
     /// picture: composited and encoded on the GPU, without the float frame. `None` when this

@@ -56,6 +56,7 @@ const OP_BOKEH: u32 = 34u;
 const OP_BOKEH_UP: u32 = 35u;
 const OP_THREE_WAY: u32 = 36u;
 const OP_NOISE: u32 = 37u;
+const OP_TURBULENCE: u32 = 38u;
 
 // 64-bit unsigned integers as (low, high) words, for `effects::hash3`.
 fn mul32(a: u32, b: u32) -> vec2<u32> {
@@ -93,6 +94,101 @@ fn hash3(x: u32, y: u32, z: vec2<u32>) -> f32 {
     h = mul64(h, vec2(0x1CE4E5B9u, 0xBF58476Du));
     h = xorshift64(h, 29u);
     return f32(h.y >> 8u) / 16777216.0;
+}
+
+// A lattice coordinate as a 64-bit integer (`i64 as u64`).
+fn wide(v: i32) -> vec2<u32> {
+    return vec2(u32(v), select(0u, 0xffffffffu, v < 0));
+}
+
+// `vfx::hash_u` % 12: the gradient of a lattice point. `sh` is the seed's part of the hash.
+fn gradient_of(p: vec3<i32>, sh: vec2<u32>) -> u32 {
+    var h = sh ^ mul64(wide(p.x), vec2(0x7F4A7C15u, 0x9E3779B9u));
+    h ^= mul64(wide(p.y), vec2(0x27D4EB4Fu, 0xC2B2AE3Du));
+    h ^= mul64(wide(p.z), vec2(0x9E3779F9u, 0x165667B1u));
+    h = xorshift64(h, 31u);
+    h = mul64(h, vec2(0x1CE4E5B9u, 0xBF58476Du));
+    h = xorshift64(h, 29u);
+    h = mul64(h, vec2(0x133111EBu, 0x94D049BBu));
+    h.x ^= h.y;
+    // 2^32 % 12 = 4
+    return ((h.y % 12u) * 4u + h.x % 12u) % 12u;
+}
+
+// `vfx::grad3`
+fn grad3(g: u32, d: vec3<f32>) -> f32 {
+    let pair = select(select(d.yz, d.xz, g < 8u), d.xy, g < 4u);
+    return select(pair.x, -pair.x, (g & 1u) == 1u) + select(pair.y, -pair.y, (g & 2u) == 2u);
+}
+
+// `vfx::noise3`
+fn noise3(p: vec3<f32>, sh: vec2<u32>) -> f32 {
+    let cell = floor(p);
+    let d = p - cell;
+    let i = vec3<i32>(cell);
+    let f = d * d * d * (d * (d * 6.0 - 15.0) + 10.0);
+    var g: array<f32, 8>;
+    for (var k = 0; k < 8; k++) {
+        let c = vec3(k & 1, (k >> 1u) & 1, k >> 2u);
+        g[k] = grad3(gradient_of(i + c, sh), d - vec3<f32>(c));
+    }
+    let a = vec4(g[0], g[2], g[4], g[6]);
+    let b = vec4(g[1], g[3], g[5], g[7]);
+    let x = a + (b - a) * f.x;
+    let y = x.xz + (x.yw - x.xz) * f.y;
+    return (y.x + (y.y - y.x) * f.z) * 0.9;
+}
+
+// `vfx::fbm`
+fn fbm(p: vec3<f32>, octaves: f32, seed: vec2<u32>) -> f32 {
+    var sum = 0.0;
+    var amp = 1.0;
+    var freq = 1.0;
+    var norm = 0.0;
+    for (var i = 0u; i < 10u && f32(i) < octaves; i++) {
+        let k = min(octaves - f32(i), 1.0);
+        let sh = mul64(add64(seed, i), vec2(0x165667C5u, 0x27D4EB2Fu));
+        sum += noise3(p * freq + vec3(0.0, 0.0, f32(i) * 17.13), sh) * amp * k;
+        norm += amp * k;
+        amp *= 0.5;
+        freq *= 2.0;
+    }
+    return sum / max(norm, 1e-6);
+}
+
+// `vfx::distort::turbulence`: how far the noise moves the pixel at `pc`.
+fn turbulence(pc: vec2<f32>) -> vec2<f32> {
+    let kind = u.i1.z;
+    let at = pc / u.p0.y + u.p0.zw;
+    let slope = kind == 1u || kind == 2u || kind == 4u || kind == 5u;
+    let two = kind == 0u || kind == 3u;
+    let count = select(select(1u, 2u, two), 4u, slope);
+    var n: array<f32, 4>;
+    for (var i = 0u; i < count; i++) {
+        var q = at;
+        var ch = 0.0;
+        if slope {
+            let e = select(0.05, -0.05, (i & 1u) == 1u);
+            q += select(vec2(0.0, e), vec2(e, 0.0), i < 2u);
+        } else {
+            ch = f32(i);
+        }
+        n[i] = fbm(vec3(q.x + u.p1.y + ch * 31.7, q.y + u.p1.z, u.p1.w + ch * 3.1), u.p1.x, u.i1.xy);
+    }
+    if slope {
+        let g = vec2(n[0] - n[1], n[2] - n[3]) / 0.1 * 0.3;
+        return select(vec2(-g.y, g.x), g, kind == 1u || kind == 4u);
+    }
+    if two {
+        return vec2(n[0], n[1]);
+    }
+    return vec2(select(n[0], 0.0, kind == 6u), select(n[0], 0.0, kind == 7u));
+}
+
+// How free a pixel `d` from the edge of a side `len` is to move.
+fn unpinned(d: f32, len: f32) -> f32 {
+    let t = clamp((d - 1.0) / (max(len * 0.1, 2.0) - 1.0), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
 }
 
 fn size() -> vec2<i32> {
@@ -826,6 +922,21 @@ fn pixel(op: u32, p: vec2<i32>) -> vec4<f32> {
                 c = clamp(c, vec3(0.0), vec3(1.0));
             }
             return vec4(dec(c) * a, a);
+        }
+        case OP_TURBULENCE: {
+            let len = vec2<f32>(s);
+            let near = min(pc, len - pc);
+            let kx = unpinned(near.x, len.x);
+            let ky = unpinned(near.y, len.y);
+            var k = 1.0;
+            switch u.i1.w {
+                case 1u: { k = min(kx, ky); }
+                case 2u: { k = kx; }
+                case 3u: { k = ky; }
+                default: {}
+            }
+            let q = pc - turbulence(pc) * u.p0.x * k;
+            return sample_bilinear(q.x, q.y);
         }
         case OP_VIGNETTE: {
             let o = ld(p);

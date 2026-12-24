@@ -6,6 +6,7 @@ import { useEditor } from "@/lib/editor";
 import type { Kind, Tool } from "@/lib/types";
 import { guessKind, KINDS } from "@/lib/values";
 import { AiDialog } from "./AiDialog";
+import { Dictate } from "./Dictate";
 
 interface Attached {
   id: number;
@@ -174,6 +175,7 @@ export function Composer({ files, text, setText, placeholder, prepare, children 
               <option value="settings">AI settings…</option>
             </select>
           )}
+          <Dictate onText={(said) => setText(text.trim() ? `${text.trimEnd()} ${said}` : said)} />
           {working ? (
             <button type="button" className="primary round" aria-label="Stop" title="Stop" onClick={() => post("/api/chat/stop").catch(fail)}>
               <svg viewBox="0 0 16 16" aria-hidden="true">

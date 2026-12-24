@@ -49,6 +49,7 @@ jobs:
           key: ${{ matrix.os }}-${{ hashFiles('server/Cargo.lock') }}-${{ github.run_id }}
           restore-keys: ${{ matrix.os }}-${{ hashFiles('server/Cargo.lock') }}-
       - run: cargo test --locked
+      - run: cargo test --release --manifest-path memory/Cargo.toml --target-dir target
       # chat, edit and export real videos; only the AI tools themselves are stand-ins
       - if: matrix.os == 'ubuntu-latest'
         run: cargo build --locked && node ../tests/chat.mjs target/debug/vframes-server ../results

@@ -194,6 +194,13 @@ impl Canvas {
     }
 }
 
+/// [`blend::composite_at`] with a picture from [`still`].
+fn composite_kept(dst: &mut Image, picture: &VideoFrame, x: i32, y: i32, opacity: f32, mode: Blend) {
+    if let PixelData::RgbaF32(px) = &picture.data {
+        blend::composite_pixels(dst, px, (picture.width as usize, picture.height as usize), (x, y), opacity, mode);
+    }
+}
+
 /// The linear image of a frame after `n`×`n` decimation.
 fn frame_image(frame: &VideoFrame, n: usize) -> Image {
     let (w, h, px) = frame.to_linear_f32_decimated(n);
@@ -213,6 +220,9 @@ pub(crate) enum Layer {
     /// The only part of the layer that is not transparent: a rectangle with its top-left corner at
     /// (`x`, `y`) of the output (the rest of the layer has alpha 0, which mixes nothing in).
     Region { image: Image, x: usize, y: usize, opacity: f32, blend: Blend },
+    /// Like `Region`, with a picture that others use too: premultiplied linear f32. It may begin
+    /// outside the output.
+    Kept { picture: Arc<VideoFrame>, x: i32, y: i32, opacity: f32, blend: Blend },
     /// An opaque 8-bit video frame that is the size of the output after `n`×`n` decimation, not
     /// converted yet.
     Frame { frame: Arc<VideoFrame>, n: usize, opacity: f32, blend: Blend },
@@ -224,6 +234,11 @@ impl Layer {
         match self {
             Layer::Full { image, opacity, blend, .. } => (image, opacity, blend),
             Layer::Frame { frame, n, opacity, blend } => (frame_image(&frame, n), opacity, blend),
+            Layer::Kept { picture, x, y, opacity, blend } => {
+                let mut full = Image::new(w, h);
+                composite_kept(&mut full, &picture, x, y, 1.0, Blend::Normal);
+                (full, opacity, blend)
+            }
             Layer::Region { image, x, y, opacity, blend } => {
                 let mut full = Image::new(w, h);
                 // the part of the rectangle that lies inside the output
@@ -323,6 +338,7 @@ fn seq_canvas(project: &Project, seq: &Sequence, t: Tick, opts: RenderOptions, s
                 blend::composite_at(canvas.get(), &image, x, y, opacity, bl);
                 pool::recycle_f32(image.px);
             }
+            Some(Layer::Kept { picture, x, y, opacity, blend: bl }) => composite_kept(canvas.get(), &picture, x, y, opacity, bl),
             Some(Layer::Frame { frame, n, opacity, blend: bl }) => {
                 if canvas.is_empty() && opacity == 1.0 && bl == Blend::Normal && frame.decimated_size(n) == (w, h) {
                     canvas.set_frame(frame, n);
@@ -383,6 +399,9 @@ fn adjustment_layer(project: &Project, seq: &Sequence, item: &TrackItem, t: Tick
         }
     }
     let (op, bl) = opacity_blend(item, mt);
+    if op == 1.0 && !item.has_opacity_masks() && adjustment_covers_output(seq, item, project, mt, opts.scale, w, h) {
+        return (adj, bl);
+    }
     // Adjustment layer opacity (and opacity masks, in sequence pixels) weigh adjusted against original.
     let mut weight = Image::filled(w, h, [op; 4]);
     mask::apply_opacity_masks(&mut weight, item, mt, opts.scale);
@@ -622,10 +641,10 @@ pub(crate) fn item_layer_ex(
     if matches!(pi.kind, ItemKind::Graphic { .. }) && !(item.has_opacity_masks() || opts.effects && item.has_standard_effects()) {
         // vectors straight to the output: no resampling, crisp at any Motion scale
         let m = Affine::scale(opts.scale as f64, opts.scale as f64).then_apply(&motion);
-        let mut canvas = Image::new(w, h);
-        graphic_clip::render_graphic(item, mt, src_size, &m, &mut canvas);
-        let (op, bl) = opacity_blend(item, mt);
-        return Some(Layer::Full { image: canvas, opacity: op, blend: bl, opaque: false });
+        let (opacity, blend) = opacity_blend(item, mt);
+        // only the part it covers, kept while it stays the same
+        let (picture, x, y) = still::graphic(item, mt, src_size, &m, (w, h), false).pop()?;
+        return Some(Layer::Kept { picture, x, y, opacity, blend });
     }
     // plain media: nothing but the frame itself reaches the output
     let plain_media = matches!(pi.kind, ItemKind::Media(_) | ItemKind::Subclip { .. })

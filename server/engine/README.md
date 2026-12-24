@@ -16,12 +16,18 @@ Exports of videos made of text and shapes hardly used the graphics card: it wait
 | --- | --- | --- |
 | Text and shapes that stand still are drawn once and kept. How much is kept follows the computer's memory, up to 768 MB | `render/src/still.rs` (new), `graphic_clip.rs`, `plan.rs` | They were drawn again for every frame |
 | Graphics with effects or opacity masks, and nested sequences, are placed by the card | `render/src/plan.rs`, `still.rs` | One of them sent the whole frame to the CPU |
-| The noise effect runs on the card | `gpu/src/fx.rs`, `fx.wgsl`, `render/src/gpufx.rs`, `vfx/color.rs` | One noise layer sent the whole frame to the CPU |
+| The noise and turbulent displace effects run on the card | `gpu/src/fx.rs`, `fx.wgsl`, `render/src/gpufx.rs`, `vfx/color.rs` | One layer with either sent the whole frame to the CPU |
 | Effects use 16-bit pictures where 32-bit ones can't be drawn to | `gpu/src/fx.rs` | Through OpenGL the card's effects were switched off |
 | Finished frames are packed on the card before they are read back | `gpu/src/pack.rs` (new) | Through OpenGL, reading a 4K frame took 40 ms instead of 3 ms |
 | Through OpenGL, all renderers share one thread and one store of pictures | `gpu/src/shared.rs` (new), `export_renderer.rs`, `lib.rs` | They only waited for each other, sent every picture to the card up to four times, and one that waited 6 seconds stopped the whole program |
 | Pictures kept on the card are limited by size too, and no longer keep a second copy in the computer's memory | `gpu/src/lib.rs` | Full 4K layers could fill both |
 | Each drawing thread takes the next frame as soon as it is done | `export/src/job.rs` | All threads waited for the slowest frame of every group |
+| A frame goes to the card in one piece, in textures and buffers that are used again | `gpu/src/lib.rs`, `buffers.rs` (new), `composite.wgsl` | Five deliveries for each frame, with new textures and buffers every time, took longer than drawing did. In WSL, making buffers could also stop the graphics driver for good |
+| As many frames are prepared at once as there are threads, when they share the card | `export/src/pipeline.rs`, `registry.rs` | Four at a time kept the card waiting |
+| On the CPU, graphics that don't change are kept too, and only the area they cover is drawn | `render/src/lib.rs`, `blend.rs` | Every one of them was a full frame of work, however small |
+| On the CPU, turbulent displace works its noise out on a grid, and noise looks its colour curves up | `render/src/vfx/distort.rs`, `vfx.rs`, `gpufx.rs` | The same sums were done for every pixel. The largest difference measured is 1/40 pixel |
+
+`../memory` belongs to this too: it keeps big blocks of memory for the next picture. A 4K export spent more than half of its processor time on getting new ones.
 
 OpenGL is what Linux inside Windows (WSL) offers. On Vulkan, Metal and Direct3D all of these apply except the 16-bit pictures, the packing and the sharing.
 

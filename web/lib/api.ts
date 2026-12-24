@@ -48,6 +48,9 @@ export const post = <T>(path: string, body: unknown = {}) =>
 /** A small file, passed on by the web app. */
 export const sendFile = <T>(path: string, file: File) => call<T>(path, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: file });
 
+/** Speech from the microphone, straight to the Rust server: long ones take longer than Next.js waits. */
+export const dictate = (sound: Int16Array<ArrayBuffer>) => call<{ text: string }>(`${SERVER}/api/dictate`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: sound });
+
 /** Uploads with progress, which `fetch` can't report. */
 export function upload<T>(path: string, file: File, onProgress: (part: number) => void): Promise<T> {
   return new Promise((resolve, reject) => {

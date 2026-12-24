@@ -48,6 +48,10 @@ impl FrameRenderer for Renderer {
         self.0.caps()
     }
 
+    fn shares_card(&self) -> bool {
+        self.0.shares_card()
+    }
+
     fn render_rgba8(&mut self, project: &Project, seq: ItemId, t: Tick, opts: RenderOptions, sources: &dyn SourceProvider) -> Option<(usize, usize, Vec<u8>)> {
         self.0.render_rgba8(project, seq, t, opts, sources)
     }
@@ -58,6 +62,7 @@ pub fn register() {
     filmcraft_platform::register();
     if let Some(memory) = filmcraft_platform::memory::total_physical_memory() {
         filmcraft_render::still::set_keep_bytes(kept_pictures(memory));
+        vframes_memory::keep(kept_blocks(memory));
     }
     // The engine announces NVIDIA's constant quality only on Windows, though its Linux encoder has it too
     #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
@@ -73,15 +78,22 @@ fn kept_pictures(memory: u64) -> usize {
     (memory / 24).clamp(128 << 20, 768 << 20) as usize
 }
 
+/// How much memory that was used for one picture may be kept for the next.
+fn kept_blocks(memory: u64) -> usize {
+    (memory / 12).clamp(128 << 20, 2 << 30) as usize
+}
+
 /// How many threads an export may use, so that a big picture fits the memory that is free now. Each
-/// thread draws a frame of its own and needs about 32 bytes for every pixel of it. 0 is all of them.
+/// thread draws a frame of its own and needs about 48 bytes for every pixel of it. 0 is all of them.
 pub fn threads(width: u32, height: u32) -> u32 {
     // only Linux tells the engine what is free; Windows and Mac move memory to the disk when it's short
-    filmcraft_platform::memory::available_physical_memory().map_or(0, |free| threads_for(width, height, free))
+    let memory = filmcraft_platform::memory::total_physical_memory().unwrap_or_default();
+    let kept = (kept_pictures(memory) + kept_blocks(memory)) as u64;
+    filmcraft_platform::memory::available_physical_memory().map_or(0, |free| threads_for(width, height, free.saturating_sub(kept)))
 }
 
 fn threads_for(width: u32, height: u32, free: u64) -> u32 {
-    let frame = u64::from(width) * u64::from(height) * 32;
+    let frame = u64::from(width) * u64::from(height) * 48;
     // sound, decoded video and the rest of the computer need some too
     let left = free.saturating_sub(1536 << 20);
     u32::try_from(left / frame.max(1)).unwrap_or(u32::MAX).max(2)
@@ -187,7 +199,7 @@ mod tests {
     #[test]
     fn big_pictures_use_fewer_threads_when_memory_is_short() {
         assert!(threads_for(1080, 1920, 4 << 30) > 16);
-        assert_eq!(threads_for(2160, 3840, 4 << 30), 10);
+        assert_eq!(threads_for(2160, 3840, 4 << 30), 6);
         assert_eq!(threads_for(2160, 3840, 1 << 30), 2);
     }
 
@@ -246,6 +258,15 @@ mod tests {
         let layer = design::adjustment(&mut s, 0, 2.0).unwrap();
         s.execute("effects.apply", json!({"clips": [layer], "effect": "noise"})).unwrap();
         s.execute("effects.setParam", json!({"clip": layer, "effect": "noise", "param": "amount", "value": 8.0})).unwrap();
+        // every kind of wobble for a sixth of the video each, with the edges held in every way
+        for (i, kind) in [0, 1, 5, 6, 7, 8].into_iter().enumerate() {
+            let part = design::adjustment(&mut s, i as i64 * TICKS_PER_SECOND / 3, 1.0 / 3.0).unwrap();
+            let mut run = |command: &str, options: Value| s.execute(command, options).unwrap_or_else(|e| panic!("{command}: {e}"));
+            run("effects.apply", json!({"clips": [part], "effect": "turbulent_displace"}));
+            for (param, value) in [("displacement", json!(kind)), ("amount", json!(30.0)), ("size", json!(45.0)), ("complexity", json!(2.4)), ("evolution", json!(-70.0 + 50.0 * i as f64)), ("seed", json!(i)), ("pinning", json!(i % 4))] {
+                run("effects.setParam", json!({"clip": part, "effect": "turbulent_displace", "param": param, "value": value}));
+            }
+        }
         s
     }
 

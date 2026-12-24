@@ -249,16 +249,24 @@ pub fn composite(dst: &mut Image, src: &Image, opacity: f32, mode: Blend) {
 /// the rectangle is visited; its pixels are mixed exactly as [`composite`] mixes them (the dissolve
 /// pattern follows the pixel's place in `dst`). The part of the rectangle outside `dst` is ignored.
 pub fn composite_at(dst: &mut Image, src: &Image, x0: usize, y0: usize, opacity: f32, mode: Blend) {
-    let (cw, ch) = (src.w.min(dst.w.saturating_sub(x0)), src.h.min(dst.h.saturating_sub(y0)));
-    if cw == 0 || ch == 0 || src.px.len() != src.w * src.h * 4 {
+    composite_pixels(dst, &src.px, (src.w, src.h), (x0 as i32, y0 as i32), opacity, mode);
+}
+
+/// [`composite_at`] for pixels that are not in an [`Image`], and that may begin left of `dst` or
+/// above it: only the part inside is drawn.
+pub(crate) fn composite_pixels(dst: &mut Image, src: &[f32], (w, h): (usize, usize), (x, y): (i32, i32), opacity: f32, mode: Blend) {
+    let (x0, y0) = (x.max(0) as usize, y.max(0) as usize);
+    let (left, above) = (x.min(0).unsigned_abs() as usize, y.min(0).unsigned_abs() as usize);
+    let (cw, ch) = (w.saturating_sub(left).min(dst.w.saturating_sub(x0)), h.saturating_sub(above).min(dst.h.saturating_sub(y0)));
+    if cw == 0 || ch == 0 || src.len() != w * h * 4 {
         return;
     }
     let dw = dst.w;
-    dst.px.par_chunks_mut(dw * 4).skip(y0).take(ch).zip(src.px.par_chunks(src.w * 4)).enumerate().for_each(|(ry, (d, s))| {
+    dst.px.par_chunks_mut(dw * 4).skip(y0).take(ch).zip(src.par_chunks(w * 4).skip(above)).enumerate().for_each(|(ry, (d, s))| {
         let y = y0 + ry;
         for rx in 0..cw {
             let x = x0 + rx;
-            let (i, j) = (x * 4, rx * 4);
+            let (i, j) = (x * 4, (left + rx) * 4);
             let mut sp = [s[j] * opacity, s[j + 1] * opacity, s[j + 2] * opacity, s[j + 3] * opacity];
             let sa = sp[3];
             if sa <= 0.0 {

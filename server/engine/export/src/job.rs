@@ -392,7 +392,8 @@ impl Exporter {
             f0,
             f1,
             next: f0,
-            batch: rayon::current_num_threads().clamp(2, 16) as i64,
+            // two for each thread, so that few of them wait for the last frame of a batch
+            batch: (rayon::current_num_threads() * 2).clamp(2, 32) as i64,
             overlap: true,
             budget: IN_FLIGHT_BUDGET,
             ahead: None,

@@ -51,8 +51,9 @@ fn vs(@builtin(vertex_index) vi: u32) -> VOut {
     return out;
 }
 
-fn load4(t: texture_2d<f32>, p: vec2<f32>) -> vec4<f32> {
-    let d = vec2<i32>(textureDimensions(t));
+// `size`: of the picture, whose texture can be larger.
+fn load4(t: texture_2d<f32>, p: vec2<f32>, size: vec2<f32>) -> vec4<f32> {
+    let d = min(vec2<i32>(textureDimensions(t)), max(vec2<i32>(size), vec2(1)));
     var q = p - 0.5;
     let rq = round(q);
     if abs(q.x - rq.x) < 1e-4 { q.x = rq.x; }
@@ -198,20 +199,20 @@ fn sample(p: vec2<f32>) -> vec4<f32> {
     let kind = u32(u.p0.y);
     if kind == 0u {
         // rgba8 sRGB texture: loads are already linear, straight alpha
-        let c = load4(tex0, p);
+        let c = load4(tex0, p, u.src.xy);
         return vec4(c.rgb * c.a, c.a);
     }
     if kind == 1u {
-        return load4(tex0, p);
+        return load4(tex0, p, u.src.xy);
     }
     let cs = u.p2.z;
-    let yc = load4(tex0, p).r * cs;
+    let yc = load4(tex0, p, u.src.xy).r * cs;
     let cp = p * u.src.zw / u.src.xy;
-    let chroma = load4(tex1, cp);
+    let chroma = load4(tex1, cp, u.src.zw);
     let cb = chroma.r * cs;
     var cr = chroma.g * cs;
     if kind == 2u {
-        cr = load4(tex2, cp).r * cs;
+        cr = load4(tex2, cp, u.src.zw).r * cs;
     }
     let y = (yc - u.p1.x) / u.p1.y;
     let b = (cb - u.p1.z) / u.p1.w;
@@ -223,7 +224,7 @@ fn sample(p: vec2<f32>) -> vec4<f32> {
     // straight alpha from the alpha plane (full resolution, like luma), premultiplied here
     var a = 1.0;
     if u.p3.y > 0.0 {
-        a = clamp(load4(tex3, p).r * u.p3.y, 0.0, 1.0);
+        a = clamp(load4(tex3, p, u.src.xy).r * u.p3.y, 0.0, 1.0);
     }
     var lin = to_linear(vec3(R, G, B));
     if u.q0.x > 0.5 { lin = managed(vec3(R, G, B)); }

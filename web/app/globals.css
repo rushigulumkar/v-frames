@@ -202,7 +202,7 @@ progress { width: 100%; }
 .working { min-height: 20px; color: var(--quiet); font-size: 13px; }
 .working:not(:empty)::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--bright); animation: breathe 1.4s ease-in-out infinite alternate; }
 @keyframes breathe { from { opacity: 0.2; } }
-@media (prefers-reduced-motion: reduce) { .working::before { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .working::before, .composer .recording svg { animation: none !important; } }
 .message.you { align-self: flex-end; max-width: 88%; padding: 8px 11px; border-radius: 10px 10px 2px; background: var(--raised); }
 .message.problem, .danger { color: var(--bad); }
 .sure { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -215,6 +215,8 @@ progress { width: 100%; }
 .composer select { flex: 0 1 auto; width: auto; min-width: 60px; max-width: 260px; text-overflow: ellipsis; }
 .composer .round { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; }
 .composer .round svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.composer .recording { display: flex; align-items: center; gap: 7px; width: auto; padding: 0 12px; border-radius: 17px; border-color: var(--bad); color: var(--bad); font-variant-numeric: tabular-nums; }
+.composer .recording svg { animation: breathe 0.9s ease-in-out infinite alternate; }
 .assistant > .composer .row { flex-wrap: wrap; }
 .assistant > .composer .grow { display: none; }
 .assistant > .composer .row > select { flex: 1 1 110px; max-width: none; }

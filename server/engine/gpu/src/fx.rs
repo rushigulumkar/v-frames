@@ -60,6 +60,7 @@ const OP_BOKEH: u32 = 34;
 const OP_BOKEH_UP: u32 = 35;
 const OP_THREE_WAY: u32 = 36;
 const OP_NOISE: u32 = 37;
+const OP_TURBULENCE: u32 = 38;
 
 type Target = (wgpu::Texture, wgpu::TextureView);
 
@@ -261,6 +262,12 @@ fn steps(op: &FxOp, w: u32, h: u32) -> Vec<Step> {
         FxOp::Noise { amount, grain, colored, clip, seed } => {
             if *amount > 0.0 {
                 out.push(step(OP_NOISE, [*seed as u32, (*seed >> 32) as u32, *colored as u32, *clip as u32], &[*amount, *grain]));
+            }
+        }
+        FxOp::Turbulence(t) => {
+            if t.amount.abs() >= 1e-4 {
+                let ([ox, oy], [ex, ey, ez]) = (t.offset, t.evolution);
+                out.push(step(OP_TURBULENCE, [t.seed as u32, (t.seed >> 32) as u32, t.kind, t.pin], &[t.amount, t.size, ox, oy, t.octaves, ex, ey, ez]));
             }
         }
         FxOp::Vignette { amount, midpoint, roundness, feather, target } => {
@@ -484,6 +491,7 @@ impl FxStage {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
+        (numbers, mut travel): (&mut crate::buffers::Numbers, Option<&mut crate::buffers::Travel>),
         fx: &LayerFx,
         source_bg: wgpu::BindGroup,
         dummy: &wgpu::TextureView,
@@ -514,25 +522,13 @@ impl FxStage {
                 (_, _, Some(k)) => k,
                 _ => dummy,
             };
-            let mut bytes = Vec::with_capacity(128);
-            for v in [s.code, w, h, 0].iter().chain(&s.i1) {
-                bytes.extend_from_slice(&v.to_le_bytes());
-            }
-            for v in &s.p {
-                bytes.extend_from_slice(&v.to_le_bytes());
-            }
-            let buf = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("fx-u"),
-                size: bytes.len() as u64,
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
-            queue.write_buffer(&buf, 0, &bytes);
+            let values = [s.code, w, h, 0].into_iter().chain(s.i1).map(|v| v.to_le_bytes()).chain(s.p.iter().map(|v| v.to_le_bytes()));
+            let slot = numbers.slot(device, queue, travel.as_deref_mut(), values);
             let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("fx"),
                 layout: &self.bgl,
                 entries: &[
-                    wgpu::BindGroupEntry { binding: 0, resource: buf.as_entire_binding() },
+                    wgpu::BindGroupEntry { binding: 0, resource: slot.binding() },
                     wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(views.get(cur)?) },
                     wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(views.get(dst)?) },
                     wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(aux) },

@@ -104,6 +104,8 @@ Code: `materials.rs`, `notes.rs`.
 | --- | --- | --- |
 | `POST /api/chat` | `{text, tool?}`; tools: `claude`, `codex`, `antigravity`, `claudeapi` and the other services | `{working: true}`. The answer arrives through `/api/events` |
 | `GET /api/chat` | – | `{messages, tool, working, used}`; `used` counts this project's tokens |
+| `GET /api/dictate` | – | `{ready, model: {id, name, size}, most_seconds}` |
+| `POST /api/dictate` | Sound as 16-bit samples, 16,000 a second, one channel | `{text, language}`. The words go to the message box; the sound is not kept |
 | `POST /api/chat/stop`, `/api/chat/new` | – | Stops the answer; starts an empty chat |
 | `GET /api/agents` | – | Which AIs are ready. It says whether a key is saved, never the key |
 | `POST /api/agents/{service}` | `{key?, model?, address?}` | The same list |

@@ -53,6 +53,12 @@ async function tryIn(engine, address) {
     await page.reload();
     await page.getByRole("heading", { name: project }).waitFor();
     await page.screenshot({ path: join(results, `${name}-chat.png`) });
+    // these computers have no speech model, so dictation offers to get one. Some of the engines can't record.
+    await page.getByRole("button", { name: "Dictate" }).click();
+    const offer = page.getByRole("dialog", { name: "Speak instead of type" });
+    await offer.or(page.getByText("This browser can’t record sound")).first().waitFor({ timeout: 15_000 });
+    if (await offer.isVisible()) await page.keyboard.press("Escape");
+    await offer.waitFor({ state: "hidden" });
 
     await page.getByRole("group", { name: "Screen" }).getByRole("button", { name: "Editor" }).click();
     await page.locator(".studio").waitFor();

@@ -8,6 +8,7 @@ use super::{
     Affine, FxCtx, Image, Tick, Vec2, affine_warp, blend_simple, bv, chv, clip_progress, cv, ease, fbm, fv, lin, noise1, offv, over, place, pv, smoothstep,
 };
 use crate::effects::{warp, warp_opt};
+use crate::gpufx::Turbulence;
 
 /// 3×3 projective matrix, row-major, mapping (x, y, 1).
 pub(crate) type H3 = [f64; 9];
@@ -117,39 +118,57 @@ pub fn spherize(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
 /// Turbulent Displace: fractal-noise displacement (turbulent, bulge, twist, directional), with
 /// evolution, cycling and edge pinning.
 pub fn turbulent_displace(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
+    turbulence(img, &turbulence_at(e, cx, img.w, img.h));
+}
+
+/// The effect's parameters at a time, for a `w`×`h` working image.
+pub(crate) fn turbulence_at(e: &EffectInstance, cx: &FxCtx, w: usize, h: usize) -> Turbulence {
     let kind = chv(e, "displacement");
-    let amount = fv(e, "amount", cx) * cx.px_scale;
-    if amount.abs() < 1e-4 {
-        return;
-    }
     let size = (fv(e, "size", cx) * cx.px_scale).max(0.5);
-    let off = pv(e, "offset", cx, img);
-    let (ox, oy) = (((off.x - img.w as f64 / 2.0) / size as f64) as f32, ((off.y - img.h as f64 / 2.0) / size as f64) as f32);
-    let mut cplx = fv(e, "complexity", cx).clamp(1.0, 10.0);
+    let off = super::pv_in(e, "offset", cx, w, h);
+    let mut octaves = fv(e, "complexity", cx).clamp(1.0, 10.0);
     if (3..=5).contains(&kind) {
-        cplx = (cplx * 0.5).max(1.0);
+        octaves = (octaves * 0.5).max(1.0);
     }
-    let seed = fv(e, "seed", cx).max(0.0) as u64;
     let evo = fv(e, "evolution", cx) / 360.0;
-    let (ex, ey, ez) = if bv(e, "cycle") {
+    let evolution = if bv(e, "cycle") {
         let revs = fv(e, "cycle_revs", cx).max(1.0);
         let th = (evo.rem_euclid(revs) / revs) * std::f32::consts::TAU;
-        (th.cos() * 0.8, th.sin() * 0.8, 0.0)
+        [th.cos() * 0.8, th.sin() * 0.8, 0.0]
     } else {
-        (0.0, 0.0, evo)
+        [0.0, 0.0, evo]
     };
-    let pin = chv(e, "pinning");
-    let (w, h) = (img.w as f32, img.h as f32);
-    let n = |x: f32, y: f32, ch: f32| fbm(x + ex + ch * 31.7, y + ey, ez + ch * 3.1, cplx, seed);
-    warp(img, |x, y| {
-        let (u, v) = (x as f32 / size + ox, y as f32 / size + oy);
-        let (dx, dy) = match kind {
+    Turbulence {
+        kind,
+        amount: fv(e, "amount", cx) * cx.px_scale,
+        size,
+        offset: [((off.x - w as f64 / 2.0) / size as f64) as f32, ((off.y - h as f64 / 2.0) / size as f64) as f32],
+        octaves,
+        evolution,
+        seed: fv(e, "seed", cx).max(0.0) as u64,
+        pin: chv(e, "pinning"),
+    }
+}
+
+/// Moves every pixel by the noise; `gpu/src/fx.wgsl` does the same on the card.
+pub(crate) fn turbulence(img: &mut Image, t: &Turbulence) {
+    if t.amount.abs() < 1e-4 {
+        return;
+    }
+    let (w, h) = (img.w, img.h);
+    let [ox, oy] = t.offset;
+    let [ex, ey, ez] = t.evolution;
+    let n = |x: f32, y: f32, ch: f32| fbm(x + ex + ch * 31.7, y + ey, ez + ch * 3.1, t.octaves, t.seed);
+    // how far the noise moves the point (px, py), before pinning
+    let moved = |px: f32, py: f32| {
+        let (u, v) = (px / t.size + ox, py / t.size + oy);
+        let (dx, dy) = match t.kind {
             0 | 3 => (n(u, v, 0.0), n(u, v, 1.0)),
             1 | 4 | 2 | 5 => {
                 let eps = 0.05;
                 let gx = (n(u + eps, v, 0.0) - n(u - eps, v, 0.0)) / (2.0 * eps);
                 let gy = (n(u, v + eps, 0.0) - n(u, v - eps, 0.0)) / (2.0 * eps);
-                if kind == 1 || kind == 4 { (gx * 0.3, gy * 0.3) } else { (-gy * 0.3, gx * 0.3) }
+                if t.kind == 1 || t.kind == 4 { (gx * 0.3, gy * 0.3) } else { (-gy * 0.3, gx * 0.3) }
             }
             6 => (0.0, n(u, v, 0.0)),
             7 => (n(u, v, 0.0), 0.0),
@@ -158,25 +177,49 @@ pub fn turbulent_displace(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                 (q, q)
             }
         };
-        let (px, py) = (x as f32, y as f32);
-        let edge = |d: f32, len: f32| smoothstep(1.0, (len * 0.1).max(2.0), d);
-        let (kx, ky) = match pin {
-            1 => {
-                let k = edge(px.min(w - px), w).min(edge(py.min(h - py), h));
-                (k, k)
-            }
-            2 => {
-                let k = edge(px.min(w - px), w);
-                (k, k)
-            }
-            3 => {
-                let k = edge(py.min(h - py), h);
-                (k, k)
-            }
-            _ => (1.0, 1.0),
-        };
-        (x - (dx * amount * kx) as f64, y - (dy * amount * ky) as f64)
+        [dx * t.amount, dy * t.amount]
+    };
+    // The noise is smooth, so it is worked out on a grid and filled in between: a grid of 1 is
+    // every pixel.
+    let step = turbulence_step(t);
+    let (gw, gh) = (w.div_ceil(step) + 1, h.div_ceil(step) + 1);
+    let mut grid = vec![[0.0f32; 2]; gw * gh];
+    grid.par_chunks_mut(gw).enumerate().for_each(|(y, row)| {
+        for (x, g) in row.iter_mut().enumerate() {
+            *g = moved((x * step) as f32 + 0.5, (y * step) as f32 + 0.5);
+        }
     });
+    let (fw, fh, inverse) = (w as f32, h as f32, 1.0 / step as f32);
+    let src = img.clone();
+    img.px.par_chunks_mut(w * 4).enumerate().for_each(|(y, row)| {
+        let py = y as f32 + 0.5;
+        let (top, below) = (&grid[y / step * gw..][..gw], &grid[(y / step + 1) * gw..][..gw]);
+        let fy = (y % step) as f32 * inverse;
+        for (x, out) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let px = x as f32 + 0.5;
+            let (g, fx) = (x / step, (x % step) as f32 * inverse);
+            let mix = |a: f32, b: f32, k: f32| a + (b - a) * k;
+            let at = |c: usize| mix(mix(top[g][c], top[g + 1][c], fx), mix(below[g][c], below[g + 1][c], fx), fy);
+            let edge = |d: f32, len: f32| smoothstep(1.0, (len * 0.1).max(2.0), d);
+            let k = match t.pin {
+                1 => edge(px.min(fw - px), fw).min(edge(py.min(fh - py), fh)),
+                2 => edge(px.min(fw - px), fw),
+                3 => edge(py.min(fh - py), fh),
+                _ => 1.0,
+            };
+            *out = src.sample_bilinear(px - at(0) * k, py - at(1) * k);
+        }
+    });
+}
+
+/// The widest grid that puts no pixel more than about 1/30 of a pixel off. Between two points
+/// `s` pixels apart, a curve is at most s²/8 times its second derivative away from a straight line;
+/// for this noise that is `bend` per square cell, and each octave has half the cell and half the weight.
+fn turbulence_step(t: &Turbulence) -> usize {
+    // the slope of the noise (kinds that push along it) bends twice as fast with every octave
+    let bend = if matches!(t.kind, 1 | 2 | 4 | 5) { 20.0 * (2.0 * t.octaves.ceil()).exp2() } else { 10.0 * t.octaves.ceil().exp2() };
+    let bend = bend * t.amount.abs() / (t.size * t.size);
+    ((8.0 / 30.0 / bend).sqrt() as usize).clamp(1, 16)
 }
 
 /// 3D Rotate: rotates the layer about its centre in 3-D (X, then Y, then Z) with perspective.

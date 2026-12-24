@@ -5,7 +5,7 @@ Checked 2026-12-24. Factor IDs match [VIDEO-EDITING-FACTORS.md](VIDEO-EDITING-FA
 **How far to trust this:** a "Yes" means the feature is written and connected from the screen to the engine.
 
 - **Tested by machine:** the server compiles and passes its own tests on Linux, Windows and macOS. On each of them a test also starts v-frames as a new user would, makes a project, adds a title and plays it in Chromium, Firefox and WebKit. On Linux a test also runs the whole way through the real server: chat, plan, approval, edits, refused edits, and three finished exports with their checks. It uses a drawn picture and made-up music, and stand-ins for the three AI tools and for two kinds of AI service: Claude's own format, and the one most other services share.
-- **Tested by hand:** exports on one NVIDIA card, in Linux inside Windows; real chats with Claude Code and Antigravity; a made-up voice, turned into text and then into captions; a server that crashed during an export, and started again.
+- **Tested by hand:** exports on one NVIDIA card, in Linux inside Windows; real chats with Claude Code and Antigravity; a made-up voice, turned into text and then into captions; the same voice through a pretend microphone into the chat box, in Chrome; a server that crashed during an export, and started again.
 - **Not tested:** real filmed footage, a real chat with Codex or with any service that needs a key, speech to text on a recorded voice, OpenAI's Responses format, a graphics card in Windows, and most single effects. A person has not scored a finished video yet.
 - The screens were checked in a browser against a small stand-in for the server.
 
@@ -54,6 +54,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | The finished file and its check | `GET /api/exports`, `/api/exports/{job}/file`, `/api/exports/files`, `/api/exports/files/{name}` | Export |
 | Brief, plan and approval, file sources | `/api/notes` | Chat, Assistant, Materials |
 | Chat with an AI service or an AI tool | `/api/chat` | Chat, Assistant |
+| Speak instead of type | `GET` and `POST /api/dictate` | Chat: the microphone button |
 | Which AIs are ready, and keys, models and addresses for the services | `/api/agents`, `/api/agents/{service}`, `/api/agents/{service}/models` | AI settings |
 | What v-frames learned about your taste | `/api/taste` | Chat: Your taste |
 | Check of the whole edit | `GET /api/review` | Export |

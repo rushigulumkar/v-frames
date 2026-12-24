@@ -43,6 +43,7 @@ pub mod export_renderer;
 pub mod fx;
 pub mod lut;
 pub mod mask;
+mod buffers;
 mod pack;
 mod shared;
 mod transition;
@@ -123,6 +124,15 @@ pub struct GpuCompositor {
     /// The faster read-back through OpenGL (None where the ordinary copy is used).
     pack: Option<pack::PackStage>,
     uploads: HashMap<UploadKey, Uploaded>,
+    /// Textures of pictures no longer needed, for pictures to come: through OpenGL making and
+    /// freeing them took a quarter of the time on the card's thread.
+    spare: Vec<wgpu::Texture>,
+    /// The frame's commands so far. They go to the card together, since each time costs
+    /// milliseconds in some drivers.
+    commands: Vec<wgpu::CommandBuffer>,
+    numbers: buffers::Numbers,
+    /// Through OpenGL only; wgpu does the same itself where buffers are cheap.
+    travel: Option<buffers::Travel>,
     /// The keys of `uploads`, for renderers that convert pictures before their turn on the card.
     uploaded: Arc<Mutex<HashSet<UploadKey>>>,
     clock: u64,
@@ -623,6 +633,10 @@ impl GpuCompositor {
             cpu_transitions: 0,
             gpu_adjustments: 0,
             cpu_adjustments: 0,
+            spare: Vec::new(),
+            commands: Vec::new(),
+            numbers: buffers::Numbers::new(device),
+            travel: (device.adapter_info().backend == wgpu::Backend::Gl).then(Default::default),
             upload_hits: 0,
             plane_uploads: 0,
             readbacks: Default::default(),
@@ -665,25 +679,62 @@ impl GpuCompositor {
         v
     }
 
-    fn plane_texture(&mut self, w: u32, h: u32, format: wgpu::TextureFormat, bytes: &[u8], bpp: u32) -> wgpu::TextureView {
-        let t = self.device.create_texture(&wgpu::TextureDescriptor {
+    /// Hand the frame's commands to the card, `last` after them.
+    fn submit(&mut self, last: Option<wgpu::CommandBuffer>) -> wgpu::SubmissionIndex {
+        let first = self.numbers.finish(&self.device, &self.queue, self.travel.as_mut());
+        let submission = self.queue.submit(first.into_iter().chain(self.commands.drain(..)).chain(last));
+        if let Some(travel) = &mut self.travel {
+            travel.submitted();
+        }
+        submission
+    }
+
+    /// Begin a frame: its pictures all stay on the card until it is drawn.
+    fn start_frame(&mut self) {
+        // (left over when the last one failed half way; its textures may get new pictures now)
+        if !self.commands.is_empty() {
+            self.submit(None);
+        }
+        self.numbers.start_frame();
+        self.frame_start = self.clock + 1;
+    }
+
+    /// A texture for a `w`×`h` plane, which it can be larger than: moving graphics change their
+    /// size a little with every frame, and could not use each other's otherwise.
+    fn texture_for(&mut self, w: u32, h: u32, format: wgpu::TextureFormat) -> wgpu::Texture {
+        let max = self.device.limits().max_texture_dimension_2d;
+        let graphic = matches!(format, wgpu::TextureFormat::Rgba16Float | wgpu::TextureFormat::Rgba8UnormSrgb);
+        let side = |n: u32| if graphic { n.max(1).next_multiple_of(128).min(max).max(n) } else { n };
+        let (width, height) = (side(w), side(h));
+        if let Some(i) = self.spare.iter().position(|t| (t.width(), t.height(), t.format()) == (width, height, format)) {
+            return self.spare.swap_remove(i);
+        }
+        self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("filmcraft-plane"),
-            size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
-        });
+        })
+    }
+
+    fn plane_texture(&mut self, w: u32, h: u32, format: wgpu::TextureFormat, bytes: &[u8], bpp: u32) -> wgpu::TextureView {
+        let t = self.texture_for(w, h, format);
+        self.plane_uploads += 1;
+        self.uploaded_bytes += bytes.len() as u64;
+        if let Some(commands) = self.travel.as_mut().and_then(|travel| travel.picture(&self.device, &t, (w, h), bytes, bpp)) {
+            self.commands.push(commands);
+            return t.create_view(&Default::default());
+        }
         self.queue.write_texture(
             wgpu::TexelCopyTextureInfo { texture: &t, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
             bytes,
             wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * bpp), rows_per_image: Some(h) },
             wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
         );
-        self.plane_uploads += 1;
-        self.uploaded_bytes += bytes.len() as u64;
         t.create_view(&Default::default())
     }
 
@@ -834,6 +885,19 @@ impl GpuCompositor {
         key
     }
 
+    /// Drop an upload, keeping its textures for others.
+    fn forget(&mut self, key: &UploadKey) {
+        const SPARE: usize = 16;
+        const SPARE_BYTES: u64 = 256 << 20;
+        // (a decoder's own textures are not ours to write to)
+        let Some(up) = self.uploads.remove(key).filter(|up| up.kind != 3) else { return };
+        self.spare.extend(up.views.iter().map(|v| v.texture()).filter(|t| *t != self.dummy.texture()).cloned());
+        let bytes = |t: &wgpu::Texture| u64::from(t.width()) * u64::from(t.height()) * u64::from(t.format().block_copy_size(None).unwrap_or(8));
+        while self.spare.len() > SPARE || self.spare.iter().map(bytes).sum::<u64>() > SPARE_BYTES {
+            self.spare.remove(0);
+        }
+    }
+
     /// Keep the most recent uploads (enough for several stacked layers + playback lookahead).
     fn evict_uploads(&mut self) {
         // Full-canvas layers that change every frame are 66 MB each at 4K: count bytes too, but
@@ -842,7 +906,7 @@ impl GpuCompositor {
         const KEEP: usize = 96;
         let gone: Vec<UploadKey> = self.uploads.iter().filter(|(_, u)| u.last_used < self.frame_start && !u.pixels.in_use()).map(|(k, _)| *k).collect();
         for k in gone {
-            self.uploads.remove(&k);
+            self.forget(&k);
             self.note_uploaded(|known| {
                 known.remove(&k);
             });
@@ -859,7 +923,7 @@ impl GpuCompositor {
                     break;
                 }
                 held -= bytes(&k);
-                self.uploads.remove(&k);
+                self.forget(&k);
                 self.note_uploaded(|known| {
                     known.remove(&k);
                 });
@@ -987,16 +1051,8 @@ impl GpuCompositor {
         u
     }
 
-    fn uniform_buffer(&self, u: &[f32; UNIFORM_FLOATS]) -> wgpu::Buffer {
-        let bytes: Vec<u8> = u.iter().flat_map(|v| v.to_le_bytes()).collect();
-        let buf = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("layer-u"),
-            size: bytes.len() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        self.queue.write_buffer(&buf, 0, &bytes);
-        buf
+    fn numbers_for(&mut self, u: &[f32; UNIFORM_FLOATS]) -> buffers::Slot {
+        self.numbers.slot(&self.device, &self.queue, self.travel.as_mut(), u.iter().map(|v| v.to_le_bytes()))
     }
 
     /// Composite a plan; returns the output view (sRGB, over black) and its size.
@@ -1007,8 +1063,10 @@ impl GpuCompositor {
     /// [`composite`](Self::composite) with texel conversions already done by [`prepare`] (the
     /// result is identical; only the upload work on this thread differs).
     pub fn composite_prepared(&mut self, plan: &FramePlan, prep: Option<&PreparedPlan>) -> (wgpu::TextureView, (u32, u32)) {
-        self.frame_start = self.clock + 1;
-        self.render_plan(plan, prep, true, true)
+        self.start_frame();
+        let drawn = self.render_plan(plan, prep, true, true);
+        self.submit(None);
+        drawn
     }
 
     fn render_plan(&mut self, plan: &FramePlan, prep: Option<&PreparedPlan>, clear: bool, resolve: bool) -> (wgpu::TextureView, (u32, u32)) {
@@ -1093,12 +1151,12 @@ impl GpuCompositor {
                 Some(lfx) => {
                     // the source drawn onto the working image (box-decimated by n, as the CPU decodes)
                     let su = Self::fx_source_uniforms(&src, &l.frame, lfx);
-                    let sbuf = self.uniform_buffer(&su);
+                    let sbuf = self.numbers_for(&su);
                     let sbg = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                         label: Some("fx-source"),
                         layout: &self.layer_bgl,
                         entries: &[
-                            wgpu::BindGroupEntry { binding: 0, resource: sbuf.as_entire_binding() },
+                            wgpu::BindGroupEntry { binding: 0, resource: sbuf.binding() },
                             wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&views[0]) },
                             wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&views[1]) },
                             wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&views[2]) },
@@ -1106,7 +1164,7 @@ impl GpuCompositor {
                         ],
                     });
                     match self.fx.as_mut() {
-                        Some(f) => f.job(&self.device, &self.queue, lfx, sbg, &self.dummy),
+                        Some(f) => f.job(&self.device, &self.queue, (&mut self.numbers, self.travel.as_mut()), lfx, sbg, &self.dummy),
                         None => None,
                     }
                 }
@@ -1138,9 +1196,9 @@ impl GpuCompositor {
                 }
             };
             jobs.push(job);
-            let buf = self.uniform_buffer(&u);
+            let buf = self.numbers_for(&u);
             let mut entries = vec![
-                wgpu::BindGroupEntry { binding: 0, resource: buf.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 0, resource: buf.binding() },
                 wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&tex[0]) },
                 wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&tex[1]) },
                 wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&tex[2]) },
@@ -1235,7 +1293,7 @@ impl GpuCompositor {
             pass.set_bind_group(0, &final_bg, &[]);
             pass.draw(0..3, 0..1);
         }
-        self.queue.submit([enc.finish()]);
+        self.commands.push(enc.finish());
         (if resolve { out_view } else { accum_view }, (w, h))
     }
 
@@ -1294,6 +1352,8 @@ impl GpuCompositor {
                         Some(Self::target(&self.device, &mut self.transition_result, dims.0, dims.1, ACCUM_FORMAT, wgpu::TextureUsages::empty()))
                     };
                     let target = result.as_ref().map_or((&canvas, wgpu::LoadOp::Load), |view| (view, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)));
+                    // (it submits its own commands, after writing to a buffer it uses each time)
+                    self.submit(None);
                     self.transition.draw((&self.device, &self.queue), target, [&views[0], &views[1]], dims, effect, (*progress, *scale));
                     if let Some(result) = result {
                         self.blend_transition_result(&canvas, &result, dims, *blend);
@@ -1333,9 +1393,9 @@ impl GpuCompositor {
             color: filmcraft_color::ColorInfo::SRGB_FULL,
             input: None,
         };
-        let buf = self.uniform_buffer(&Self::uniforms(&rgba, &filmcraft_geom::Affine::IDENTITY, 1.0, blend, (w, h)));
+        let buf = self.numbers_for(&Self::uniforms(&rgba, &filmcraft_geom::Affine::IDENTITY, 1.0, blend, (w, h)));
         let mut entries = vec![
-            wgpu::BindGroupEntry { binding: 0, resource: buf.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 0, resource: buf.binding() },
             wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(result) },
             wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&self.dummy) },
             wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&self.dummy) },
@@ -1357,7 +1417,7 @@ impl GpuCompositor {
             pass.set_bind_group(0, &bind, &[]);
             pass.draw(0..6, 0..1);
         }
-        self.queue.submit([enc.finish()]);
+        self.commands.push(enc.finish());
     }
 
     /// What this device runs, for planning its frames ([`filmcraft_render::plan::plan_frame`]):
@@ -1385,12 +1445,12 @@ impl GpuCompositor {
         let mut su = Self::uniforms(&rgba, &identity, 1.0, Blend::Normal, (w, h));
         // (the effect source draw's integer decimation: the canvas is the working image)
         su[26] = 1.0;
-        let sbuf = self.uniform_buffer(&su);
+        let sbuf = self.numbers_for(&su);
         let sbg = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("adjust-source"),
             layout: &self.layer_bgl,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: sbuf.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 0, resource: sbuf.binding() },
                 wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(canvas) },
                 wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&self.dummy) },
                 wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&self.dummy) },
@@ -1398,13 +1458,13 @@ impl GpuCompositor {
             ],
         });
         let lfx = filmcraft_render::plan::LayerFx { size: (w, h), decimation: 1, turns: 0, ops: ops.to_vec() };
-        let job = self.fx.as_mut()?.job(&self.device, &self.queue, &lfx, sbg, &self.dummy)?;
-        let buf = self.uniform_buffer(&Self::uniforms(&rgba, &identity, 1.0, Blend::Normal, (w, h)));
+        let job = self.fx.as_mut()?.job(&self.device, &self.queue, (&mut self.numbers, self.travel.as_mut()), &lfx, sbg, &self.dummy)?;
+        let buf = self.numbers_for(&Self::uniforms(&rgba, &identity, 1.0, Blend::Normal, (w, h)));
         let bg = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("adjust-result"),
             layout: &self.layer_bgl,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: buf.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 0, resource: buf.binding() },
                 wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&job.result) },
                 wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&self.dummy) },
                 wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&self.dummy) },
@@ -1420,7 +1480,7 @@ impl GpuCompositor {
             pass.set_bind_group(0, &bg, &[]);
             pass.draw(0..6, 0..1);
         }
-        self.queue.submit([enc.finish()]);
+        self.commands.push(enc.finish());
         Some(())
     }
 
@@ -1430,11 +1490,11 @@ impl GpuCompositor {
     /// None on a failed read-back.
     pub fn render_export_prepared(&mut self, plan: &FramePlan, prep: Option<&PreparedPlan>) -> Option<(u32, u32, Vec<f32>)> {
         let t = std::time::Instant::now();
-        self.frame_start = self.clock + 1;
+        self.start_frame();
         self.render_plan(plan, prep, true, false);
         let mut enc = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("filmcraft-composite-export") });
         let size = self.copy_accumulator(&mut enc)?;
-        let submission = self.queue.submit([enc.finish()]);
+        let submission = self.submit(Some(enc.finish()));
         export_renderer::timing::add_submit(t.elapsed());
         self.map_accumulator(size, submission)
     }
@@ -1443,18 +1503,18 @@ impl GpuCompositor {
     /// applied, read back as linear premultiplied RGBA f32 (what `LayerFx` ops produce on the
     /// CPU from the same frame). None when the working image does not fit in a texture.
     pub fn effect_image(&mut self, frame: &VideoFrame, fx: &filmcraft_render::plan::LayerFx) -> Option<(u32, u32, Vec<f32>)> {
-        self.frame_start = self.clock + 1;
+        self.start_frame();
         let key = self.upload(frame, None);
         let src = self.src_info(frame, key)?;
         let views = self.uploads.get(&key)?.views.clone();
         let (w, h) = (fx.size.0.max(1), fx.size.1.max(1));
         let su = Self::fx_source_uniforms(&src, frame, fx);
-        let sbuf = self.uniform_buffer(&su);
+        let sbuf = self.numbers_for(&su);
         let sbg = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("fx-source"),
             layout: &self.layer_bgl,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: sbuf.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 0, resource: sbuf.binding() },
                 wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&views[0]) },
                 wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&views[1]) },
                 wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&views[2]) },
@@ -1463,7 +1523,7 @@ impl GpuCompositor {
         });
         let stage = self.fx.as_mut()?;
         stage.begin_frame();
-        let Some(job) = stage.job(&self.device, &self.queue, fx, sbg, &self.dummy) else {
+        let Some(job) = stage.job(&self.device, &self.queue, (&mut self.numbers, self.travel.as_mut()), fx, sbg, &self.dummy) else {
             stage.end_frame();
             return None;
         };
@@ -1481,8 +1541,8 @@ impl GpuCompositor {
             wgpu::TexelCopyBufferInfo { buffer: &buf, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: Some(h) } },
             wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
         );
-        let submission = self.queue.submit([enc.finish()]);
         stage.end_frame();
+        let submission = self.submit(Some(enc.finish()));
         let slice = buf.slice(..);
         let (tx, rx) = std::sync::mpsc::channel();
         slice.map_async(wgpu::MapMode::Read, move |r| {
@@ -1510,7 +1570,7 @@ impl GpuCompositor {
     pub fn read_accumulator(&mut self) -> Option<(u32, u32, Vec<f32>)> {
         let mut enc = self.device.create_command_encoder(&Default::default());
         let size = self.copy_accumulator(&mut enc)?;
-        let submission = self.queue.submit([enc.finish()]);
+        let submission = self.submit(Some(enc.finish()));
         self.map_accumulator(size, submission)
     }
 
@@ -1595,12 +1655,12 @@ impl GpuCompositor {
     /// [`render_export_prepared`]: Self::render_export_prepared
     pub fn render_export_rgba8_prepared(&mut self, plan: &FramePlan, prep: Option<&PreparedPlan>) -> Option<(u32, u32, Vec<u8>)> {
         let t = std::time::Instant::now();
-        self.frame_start = self.clock + 1;
+        self.start_frame();
         self.render_plan(plan, prep, true, false);
         let mut enc = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("filmcraft-composite-export-rgba8") });
         self.resolve_export_rgba8(&mut enc)?;
         let size = self.copy_output(&mut enc)?;
-        let submission = self.queue.submit([enc.finish()]);
+        let submission = self.submit(Some(enc.finish()));
         export_renderer::timing::add_submit(t.elapsed());
         self.map_output(size, submission)
     }
@@ -1610,12 +1670,12 @@ impl GpuCompositor {
     /// the next frame is drawn. Give the result back with [`reuse`](Self::reuse).
     fn render_export_rgba8_mapped(&mut self, plan: &FramePlan, prep: &PreparedPlan) -> Option<MappedOutput> {
         let t = std::time::Instant::now();
-        self.frame_start = self.clock + 1;
+        self.start_frame();
         self.render_plan(plan, Some(prep), true, false);
         let mut enc = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("filmcraft-composite-export-rgba8") });
         self.resolve_export_rgba8(&mut enc)?;
         let (w, h, row) = self.copy_output(&mut enc)?;
-        let submission = self.queue.submit([enc.finish()]);
+        let submission = self.submit(Some(enc.finish()));
         export_renderer::timing::add_submit(t.elapsed());
         let t = std::time::Instant::now();
         let (buffer, capacity) = self.output_readback_buf.take()?;
@@ -1641,12 +1701,12 @@ impl GpuCompositor {
     /// place of a readback. A later render gets its own output texture.
     fn render_export_rgba8_texture(&mut self, plan: &FramePlan, prep: Option<&PreparedPlan>) -> Option<wgpu::Texture> {
         let t = std::time::Instant::now();
-        self.frame_start = self.clock + 1;
+        self.start_frame();
         self.render_plan(plan, prep, true, false);
         let mut enc = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("filmcraft-composite-export-rgba8") });
         self.resolve_export_rgba8(&mut enc)?;
         let (texture, _, _) = self.output.take()?;
-        self.queue.submit([enc.finish()]);
+        self.submit(Some(enc.finish()));
         export_renderer::timing::add_submit(t.elapsed());
         Some(texture)
     }

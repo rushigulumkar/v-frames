@@ -196,6 +196,11 @@ pub trait FrameRenderer: Send {
         })
     }
 
+    /// Whether all renderers draw with one compositor, so another one costs next to nothing.
+    fn shares_card(&self) -> bool {
+        false
+    }
+
     /// Return the finished RGBA8 picture on the rendering device when this renderer supports
     /// passing it to a hardware encoder. A frame the renderer had to render on the CPU anyway comes
     /// back as [`GpuRgba8Render::Host`]. `None` keeps the standard export rendering route, and only

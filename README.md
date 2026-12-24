@@ -12,7 +12,7 @@ The rules behind it are in [VISION.md](VISION.md).
 
 - **Materials:** raw videos, images, reference videos, voiceovers, music and sound effects, each kept apart.
 - **Shapes:** 9:16 for short videos and 16:9 for long ones, in Full HD or 4K.
-- **Voice:** text to speech, and speech to text for captions.
+- **Voice:** text to speech, speech to text for captions, and a microphone button in the chat to speak instead of type. All of it runs on your computer.
 - **Captions:** whole lines, or a few words at a time with the spoken word in colour.
 - **Editing:** a timeline, editing by words, cuts on the beat, punch-ins, speed ramps, music that drops under speech, and effects.
 - **Graphics:** name banners, callouts, glass cards, counters, bar charts, progress bars, split screens, watermarks and end cards.

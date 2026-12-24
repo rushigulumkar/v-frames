@@ -247,14 +247,13 @@ impl Pipeline {
         } else {
             // Four renderers: as fast as one per worker (measured on 16 threads, where more only
             // contend for memory bandwidth in the read-back), with a quarter of the GPU memory.
-            let count = rayon::current_num_threads().clamp(2, 4);
-            let mut list = Vec::with_capacity(count);
-            for _ in 0..count {
-                if let Some(r) = take_frame_renderer() {
-                    list.push(r);
-                } else {
-                    break;
-                }
+            // Renderers that share one store of pictures cost no memory of the card, so then every
+            // worker gets one: preparing a frame's text and shapes is the CPU's work.
+            let threads = rayon::current_num_threads();
+            let mut list: Vec<Box<dyn FrameRenderer>> = Vec::new();
+            while list.len() < if list.first().is_some_and(|r| r.shares_card()) { threads.max(2) } else { threads.clamp(2, 4) } {
+                let Some(r) = take_frame_renderer() else { break };
+                list.push(r);
             }
             RendererPool::new(list)
         };
