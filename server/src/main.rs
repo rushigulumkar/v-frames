@@ -3,6 +3,7 @@
 mod agent;
 mod captions;
 mod check;
+mod clean_voice;
 mod design;
 mod dictate;
 mod disk;
@@ -13,13 +14,16 @@ mod footage;
 mod hardware;
 mod materials;
 mod mcp;
+mod models;
 mod notes;
 mod policy;
 mod programs;
 mod projects;
 mod recipes;
 mod review;
+mod scene;
 mod scores;
+mod seeing;
 mod skills;
 mod sounds;
 mod taste;
@@ -163,6 +167,10 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/audio", get(audio))
         .route("/api/scopes", get(scopes))
         .route("/api/review", get(review_edit))
+        // models on this computer
+        .route("/api/models", get(|State(app): App| async move { Json(app.engine.models()) }))
+        .route("/api/models/{id}", post(get_model))
+        .route("/api/looking/stop", post(|| async { seeing::stop(); Json(json!({"stopped": true})) }))
         // finishing
         .route("/api/exports", get(reports).post(export))
         .route("/api/exports/{job}/file", get(exported))
@@ -556,6 +564,13 @@ struct Video {
 
 async fn recipe(State(app): App, Json(r): Json<RecipeRequest>) -> Answer {
     Ok(Json(mcp::run_recipe(&app.engine, r.version, r.recipe).await?))
+}
+
+/// The person pressed Download. No AI tool can.
+async fn get_model(State(app): App, Path(id): Path<String>) -> Answer {
+    let models = app.engine.get_model(&id).await?;
+    app.engine.look_ahead();
+    Ok(Json(models))
 }
 
 #[derive(Deserialize)]

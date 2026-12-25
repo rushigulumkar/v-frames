@@ -22,15 +22,16 @@ The words are clear, and the voice still sounds human.
 
 ## Steps
 
-1. Work in this order: hum, noise, echo, S sounds. Then equaliser, then compression.
-2. Hum: `dehummer` with `freq` 50 Hz or 60 Hz, depending on the country's mains power.
-3. Constant noise: `denoise` with a low `amount`.
-4. Echo: `dereverb` with a low `amount`. It is the most damaging one.
-5. S sounds: `deesser` with `frequency` around 5000 to 8000 and a careful `reduction`.
-6. Clicks: `declicker`. General help: `speech_enhance` with `mix` below 100, so some of the original stays.
-7. Or use the simple switches: `essentialSound.setType` "dialogue", then `essentialSound.set` with keys such as "repair.noise.on" and "repair.noise.amount". Use one way only.
-8. Give room tone the same treatment (F12).
-9. Single noises between words: cut them out and fill with room tone.
+1. Wind, traffic, fans, a room full of noise: recipe `clean_voice` with `clips` and `percent`. It makes a cleaned copy and puts it in the clip's place; the original stays in the materials. The steps below are for finer work and small faults.
+2. Work in this order: hum, noise, echo, S sounds. Then equaliser, then compression.
+3. Hum: `dehummer` with `freq` 50 Hz or 60 Hz, depending on the country's mains power.
+4. Constant noise: `denoise` with a low `amount`.
+5. Echo: `dereverb` with a low `amount`. It is the most damaging one.
+6. S sounds: `deesser` with `frequency` around 5000 to 8000 and a careful `reduction`.
+7. Clicks: `declicker`. General help: `speech_enhance` with `mix` below 100, so some of the original stays.
+8. Or use the simple switches: `essentialSound.setType` "dialogue", then `essentialSound.set` with keys such as "repair.noise.on" and "repair.noise.amount". Use one way only.
+9. Give room tone the same treatment (F12).
+10. Single noises between words: cut them out and fill with room tone.
 
 ## Starting values
 
@@ -40,6 +41,7 @@ The words are clear, and the voice still sounds human.
 | `dereverb` `amount` | 10 to 30 | 15 to 40 |
 | `deesser` `reduction` | 3 to 6 dB | 4 to 8 dB |
 | `speech_enhance` `mix` | 40 to 70 | 50 to 80 |
+| `percent` of `clean_voice` | 70 to 100 | 80 to 100 |
 
 ## What separates good from poor
 
@@ -54,7 +56,7 @@ The words are clear, and the voice still sounds human.
 
 ## Limits today
 
-There is no AI separation of a voice from music or a crowd. Strong wind and overlapping voices can't be repaired here.
+`clean_voice` keeps voices. It can't tell two people apart, takes out music as well, and can't bring back words that the noise covered. The person downloads its model once, in Effects under "Person, depth and voice".
 
 ## Done when
 

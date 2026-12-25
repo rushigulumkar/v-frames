@@ -17,14 +17,19 @@ pub use blur::{KERNEL_REACH, bokeh_kernel};
 mod color;
 pub(crate) use color::cdl;
 pub(crate) mod distort;
+mod film;
 mod immersive;
 mod lights;
+mod people;
+mod repair;
 mod stylize;
 mod temporal;
 mod text;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod vframes_tests;
 
 use std::sync::Arc;
 
@@ -49,6 +54,10 @@ pub trait FxEnv: Sync {
     fn source_frame(&self, dt: f64, scale: f32) -> Option<Image>;
     /// Video track `index` (0 = V1) rendered alone at this time, output-sized.
     fn track(&self, index: usize) -> Option<Image>;
+    /// What a model saw in the clip's footage `dt` seconds from now.
+    fn map(&self, _kind: crate::maps::Kind, _dt: f64) -> Option<Arc<crate::maps::Plane>> {
+        None
+    }
     /// Maps working-layer pixels to output pixels (Motion included).
     fn layer_to_output(&self) -> Affine;
     /// Clip duration on the timeline, in seconds.
@@ -105,7 +114,7 @@ fn resize(img: Image, w: usize, h: usize) -> Image {
 
 /// Effects that read other frames (skipped when rendering another frame for one of them).
 pub fn is_temporal(id: &str) -> bool {
-    matches!(id, "posterize_time" | "echo" | "warp_stabilizer" | "auto_reframe")
+    matches!(id, "posterize_time" | "echo" | "warp_stabilizer" | "auto_reframe" | "rolling_shutter" | "time_denoise" | "band_flicker")
 }
 
 /// Whether `item` has an enabled Auto Reframe on the sequence's aspect, with no mask. Rendering with
@@ -156,6 +165,10 @@ impl FxEnv for ItemEnv<'_> {
         }
         let o = RenderOptions { captions: false, working_output: true, depth: self.opts.depth + 1, ..self.opts };
         Some(crate::render_seq_tracks(self.project, self.seq, self.t, o, self.sources, Some(index)))
+    }
+    fn map(&self, kind: crate::maps::Kind, dt: f64) -> Option<Arc<crate::maps::Plane>> {
+        let footage = crate::maps::footage(self.project, self.item.item)?;
+        crate::maps::plane(footage, kind, self.item.source_time_at(self.t + Tick::from_seconds_f64(dt)).seconds())
     }
     fn layer_to_output(&self) -> Affine {
         self.layer_to_output
@@ -608,6 +621,20 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) -> bool {
         "echo" => temporal::echo(img, e, cx),
         "warp_stabilizer" => temporal::warp_stabilizer(img, e, cx),
         "auto_reframe" => temporal::auto_reframe(img, e, cx),
+        // Person & Depth, Film Look and Repair: added by v-frames
+        "person_cutout" => people::person_cutout(img, e, cx),
+        "portrait_blur" => people::portrait_blur(img, e, cx),
+        "depth_focus" => people::depth_focus(img, e, cx),
+        "depth_haze" => people::depth_haze(img, e, cx),
+        "depth_parallax" => people::depth_parallax(img, e, cx),
+        "light_wrap" => people::light_wrap(img, e, cx),
+        "halation" => film::halation(img, e, cx),
+        "film_density" => film::film_density(img, e, cx),
+        "film_grain" => film::film_grain(img, e, cx),
+        "fringe_repair" => repair::fringe_repair(img, e, cx),
+        "rolling_shutter" => repair::rolling_shutter(img, e, cx),
+        "time_denoise" => repair::time_denoise(img, e, cx),
+        "band_flicker" => repair::band_flicker(img, e, cx),
         // Text
         "simple_text" => text::simple_text(img, e, cx),
         "metadata_burnin" => text::metadata_burnin(img, e, cx),

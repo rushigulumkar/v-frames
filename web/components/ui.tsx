@@ -1,18 +1,41 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { post } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
 
 /** Short messages. An open dialog covers the page, so it shows them too. */
 export function Notices() {
   const { notices } = useEditor();
   return (
-    <div className="notices" role="status">
-      {notices.map((n) => (
-        <p key={n.id} data-problem={n.problem || undefined}>
-          {n.text}
-        </p>
-      ))}
+    <div className="notices">
+      <Looking />
+      <div role="status">
+        {notices.map((n) => (
+          <p key={n.id} data-problem={n.problem || undefined}>
+            {n.text}
+          </p>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** How far the look at the footage is. */
+function Looking() {
+  const { looking, fail } = useEditor();
+  if (!looking) return null;
+  return (
+    <div className="looking">
+      <label>
+        {looking.what}
+        <progress value={looking.done} />
+      </label>
+      {looking.canStop && (
+        <Action className="quiet" onPress={() => post("/api/looking/stop", {}).catch(fail)}>
+          Stop
+        </Action>
+      )}
     </div>
   );
 }

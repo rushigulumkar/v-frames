@@ -23,13 +23,14 @@ The subject looks filmed in that place, not glued on.
 
 ## Steps
 
-1. Match the subject to the background: `exposure`, `temperature`, black level (F62). This is most of the effect.
-2. Match sharpness: blur the background slightly, or sharpen it less than the subject.
-3. Soften the subject's edge a little with `feather` or the key's `soften`.
-4. Manual wrap: put a copy of the background on the track above the subject, apply a wide `gaussian_blur`, and set `opacity` → `blend` to "Screen" with low strength.
-5. Limit this copy to a thin band along the bright side of the subject with a mask: narrow, with a wide `feather`.
-6. Add a contact shadow where the subject touches the ground: a dark, blurred ellipse with "Multiply".
-7. Put the same light grain over everything, so both layers share one texture (F67).
+1. Recipe `remove_background` (F27) adds a light wrap by itself when it places a new background. By hand: `light_wrap` on the subject's clip, with `background` set to the background's track.
+2. Match the subject to the background: `exposure`, `temperature`, black level (F62). This is most of the effect.
+3. Match sharpness: blur the background slightly, or sharpen it less than the subject.
+4. Soften the subject's edge a little with `feather` or the key's `soften`.
+5. Manual wrap: put a copy of the background on the track above the subject, apply a wide `gaussian_blur`, and set `opacity` → `blend` to "Screen" with low strength.
+6. Limit this copy to a thin band along the bright side of the subject with a mask: narrow, with a wide `feather`.
+7. Add a contact shadow where the subject touches the ground: a dark, blurred ellipse with "Multiply".
+8. Put the same light grain over everything, so both layers share one texture (F67).
 
 ## Starting values
 
@@ -39,6 +40,8 @@ The subject looks filmed in that place, not glued on.
 | `opacity` of the copy | 10 to 25 | 12 to 30 |
 | `blurriness` at 1080 | 30 to 80 | 30 to 80 |
 | Contact shadow `opacity` | 25 to 45 | 25 to 45 |
+| `light_wrap` `amount` | 25 to 60 | 25 to 60 |
+| `light_wrap` `width` at 1080 | 10 to 25 px | 12 to 30 px |
 
 ## What separates good from poor
 
@@ -52,7 +55,7 @@ The subject looks filmed in that place, not glued on.
 
 ## Limits today
 
-There is no light-wrap effect and no automatic cutout (F27). The manual version suits short, still shots. Say so before promising it.
+`light_wrap` needs a subject with transparency: a cutout, a key or a supplied file. It doesn't make a contact shadow and doesn't relight the subject.
 
 ## Done when
 

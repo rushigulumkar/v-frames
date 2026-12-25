@@ -8,6 +8,7 @@ use crate::design;
 use crate::engine::{self, TICKS_PER_SECOND};
 use crate::error::{AppError, Result};
 use crate::materials::{self, Kind};
+use crate::scene;
 use crate::sounds;
 
 pub type Step<T> = std::result::Result<T, EngineError>;
@@ -84,12 +85,86 @@ pub enum Recipe {
     Deflicker { clip: u64 },
     /// A whoosh, pop, click, hit, riser or bell that lands exactly on a moment.
     SoundEffect(sounds::Effects),
+    /// Keep only the person. With a material or a colour, that becomes the new background;
+    /// without, the tracks below show.
+    RemoveBackground { clip: u64, behind: Option<u64>, color: Option<String> },
+    /// A copy of only the person on the top track, so text or pictures in between are behind them.
+    BehindPerson { clip: u64 },
+    BlurBackground {
+        clip: u64,
+        #[serde(default = "half")]
+        percent: f64,
+    },
+    /// Focus on one place after filming, or move the focus from one place to another.
+    Focus {
+        clip: u64,
+        /// Across and down in the video, from 0 to 1. Without it, the main face.
+        at: Option<[f64; 2]>,
+        then: Option<[f64; 2]>,
+        /// When the focus begins to move, in seconds of the video, and for how long.
+        start: Option<f64>,
+        seconds: Option<f64>,
+        #[serde(default = "half")]
+        percent: f64,
+        /// Found by the server: how near the two places are.
+        #[serde(skip)]
+        near: [f64; 2],
+    },
+    /// Fog that gets thicker with distance.
+    Haze {
+        clip: u64,
+        #[serde(default = "quarter")]
+        percent: f64,
+        #[serde(skip)]
+        near: f64,
+    },
+    /// Near things move more than far ones, so a still picture gets some depth.
+    Parallax {
+        clip: u64,
+        #[serde(default = "a_little")]
+        percent: f64,
+        #[serde(default)]
+        circle: bool,
+    },
+    /// Move the picture so the main face stays well placed, such as in a vertical video.
+    FollowFace {
+        clip: u64,
+        /// Closer by this much, which gives room to move.
+        #[serde(default)]
+        percent: f64,
+        #[serde(skip)]
+        found: Vec<(i64, [f64; 2])>,
+    },
+    /// Keep the voice and take away wind, traffic, fans and echo.
+    CleanVoice {
+        clips: Vec<u64>,
+        #[serde(default = "all")]
+        percent: f64,
+        #[serde(skip)]
+        cleaned: Vec<(u64, u64)>,
+    },
     /// Fill the gaps on A1 with the sound of the empty room.
     RoomTone {
         /// Found by the server: the recording and where its quiet second begins.
         #[serde(skip)]
         from: Option<(u64, f64)>,
     },
+}
+
+const fn half() -> f64 {
+    45.0
+}
+
+const fn quarter() -> f64 {
+    25.0
+}
+
+const fn a_little() -> f64 {
+    2.5
+}
+
+const fn all() -> f64 {
+    100.0
 }
 
 #[derive(Clone, Debug)]
@@ -99,7 +174,7 @@ pub struct Clip {
     pub start: i64,
     pub length: i64,
     source: i64,
-    scale: f64,
+    pub scale: f64,
     linked: bool,
     pub track: usize,
 }
@@ -188,6 +263,25 @@ pub fn run(s: &mut Session, version: Option<&str>, recipe: Recipe) -> Result<Val
             let (item, second) = from.ok_or_else(|| AppError::bad("No part of this recording is quiet enough to use as room tone"))?;
             engine::change(s, version, "Fill gaps with room tone", |s| design::room_tone(s, item, second))
         }
+        recipe @ (Recipe::RemoveBackground { .. } | Recipe::BehindPerson { .. }) => engine::change(s, version, "Cut out the person", |s| scene::run(s, &recipe)),
+        recipe @ Recipe::BlurBackground { percent, .. } => {
+            within(percent, 1.0, 100.0, "The blur")?;
+            engine::change(s, version, "Blur the background", |s| scene::run(s, &recipe))
+        }
+        recipe @ Recipe::Focus { percent, .. } => {
+            within(percent, 1.0, 100.0, "The blur")?;
+            engine::change(s, version, "Change the focus", |s| scene::run(s, &recipe))
+        }
+        recipe @ Recipe::Haze { percent, .. } => {
+            within(percent, 1.0, 100.0, "The haze")?;
+            engine::change(s, version, "Add haze", |s| scene::run(s, &recipe))
+        }
+        recipe @ Recipe::Parallax { percent, .. } => {
+            within(percent, 0.2, 10.0, "The movement")?;
+            engine::change(s, version, "Add depth to the movement", |s| scene::run(s, &recipe))
+        }
+        recipe @ Recipe::FollowFace { .. } => engine::change(s, version, "Keep the face in the frame", |s| scene::run(s, &recipe)),
+        recipe @ Recipe::CleanVoice { .. } => engine::change(s, version, "Clean the voice", |s| scene::run(s, &recipe)),
         Recipe::Group { clips: ids, name } => engine::change(s, version, "Group clips", |s| {
             if ids.is_empty() {
                 return Err(refuse("Choose the clips to group"));

@@ -21,12 +21,13 @@ Colours have weight, like dye in glass, and nothing glows like plastic.
 
 ## Steps
 
-1. Begin with `vibrance` in `lumetri`. It raises weak colours more than strong ones, and is kinder to skin than `saturation`.
-2. For density, make colours darker as they get stronger: lower the brightness of the strong colours with `hue_vs_luma`, for example blue and green slightly darker.
-3. Reduce the strongest colours a little with `sat_vs_sat`, so they don't clip.
-4. Take colour out of the very dark and very bright parts with `luma_vs_sat`. Neutral blacks and whites make the middle look richer.
-5. Protect skin: check the face after each step. If it turns orange, use `hsl` selection (F64) and go back a little.
-6. Judge the whole scene, not one pretty frame.
+1. Quick way: `film_density` with `amount`. Strong colours get darker instead of brighter, and `protect` keeps skin as it is. Go on below only for finer control.
+2. Begin with `vibrance` in `lumetri`. It raises weak colours more than strong ones, and is kinder to skin than `saturation`.
+3. For density, make colours darker as they get stronger: lower the brightness of the strong colours with `hue_vs_luma`, for example blue and green slightly darker.
+4. Reduce the strongest colours a little with `sat_vs_sat`, so they don't clip.
+5. Take colour out of the very dark and very bright parts with `luma_vs_sat`. Neutral blacks and whites make the middle look richer.
+6. Protect skin: check the face after each step. If it turns orange, use `hsl` selection (F64) and go back a little.
+7. Judge the whole scene, not one pretty frame.
 
 ## Starting values
 
@@ -36,6 +37,7 @@ Colours have weight, like dye in glass, and nothing glows like plastic.
 | `saturation` | 95 to 110 | 98 to 115 |
 | Darkening of strong colours | 5 to 15% | 5 to 12% |
 | Colour in black and white areas | Reduce by 20 to 50% | Reduce by 20 to 40% |
+| `film_density` `amount` | 15 to 40 | 20 to 50 |
 
 ## What separates good from poor
 
@@ -50,7 +52,7 @@ Colours have weight, like dye in glass, and nothing glows like plastic.
 
 ## Limits today
 
-There is no single density control. The curve settings above come close, and they are written as points, so change them in small steps and look every time.
+`film_density` treats all colours alike. For one colour, use the curves above; they are written as points, so change them in small steps and look every time.
 
 ## Done when
 

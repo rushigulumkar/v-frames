@@ -1,0 +1,29 @@
+# filmcraft-project, changed for v-frames. See ../README.md for what changed and why.
+[package]
+name = "filmcraft-project"
+description = "FilmCraft document model: projects, bins, clips, sequences, tracks, effects, keyframes, markers"
+version = "0.21.1"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+repository = "https://github.com/storytold/filmcraft"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lib]
+doctest = false
+
+[dependencies]
+filmcraft-time = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-geom = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-color = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-media = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+url = "2.5.8"
+thiserror = "2"
+
+[dev-dependencies]
+proptest = "1"

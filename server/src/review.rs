@@ -114,8 +114,13 @@ pub fn run(s: &mut Session, notes: &Notes) -> Result<Value> {
     for credit in &credits {
         add("look", "Credit", format!("Write this in the description of the post: {credit}"), None);
     }
-    let worst = ["fail", "look"].into_iter().find(|level| found.iter().any(|f| f["level"] == *level)).unwrap_or("pass");
-    Ok(json!({"result": worst, "findings": found, "credits": credits}))
+    let found = json!(found);
+    Ok(json!({"result": worst(&found), "findings": found, "credits": credits}))
+}
+
+/// The level of the most serious finding.
+pub fn worst(found: &Value) -> &'static str {
+    ["fail", "look"].into_iter().find(|level| found.as_array().into_iter().flatten().any(|f| f["level"] == *level)).unwrap_or("pass")
 }
 
 fn shown(sequence: &Value, high: f64) -> Vec<Shown> {

@@ -113,7 +113,7 @@ v-frames stands on other people's work. Thank you to all of them.
 
 | Project | What for | Licence |
 | --- | --- | --- |
-| [FilmCraft](https://github.com/storytold/filmcraft) and its [craft-libs](https://github.com/storytold/craft-libs), by the ArtCraft team and contributors | The editing engine: timeline, effects, drawing, sound, reading and exporting video. Used at commit `323d3456cd12bc3e4134421c413b636dd5064d9b`. Its drawing and export code is changed here for faster exports; [server/engine](server/engine/README.md) lists the changes | MIT or Apache-2.0 |
+| [FilmCraft](https://github.com/storytold/filmcraft) and its [craft-libs](https://github.com/storytold/craft-libs), by the ArtCraft team and contributors | The editing engine: timeline, effects, drawing, sound, reading and exporting video. Used at commit `323d3456cd12bc3e4134421c413b636dd5064d9b`. Its drawing and export code is changed here for faster exports, with effects added; [server/engine](server/engine/README.md) lists the changes | MIT or Apache-2.0 |
 | [Tokio](https://tokio.rs), [axum](https://github.com/tokio-rs/axum), [tower-http](https://github.com/tower-rs/tower-http) | The server | MIT |
 | [Rust](https://www.rust-lang.org), [Serde](https://serde.rs), [reqwest](https://github.com/seanmonstar/reqwest), [image](https://github.com/image-rs/image) | The server | MIT or Apache-2.0 |
 | [wgpu](https://wgpu.rs) | Drawing on the graphics card | MIT or Apache-2.0 |
@@ -127,6 +127,11 @@ These bring smaller libraries of their own. [THIRD-PARTY-NOTICES.txt](THIRD-PART
 
 - [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) by Kyutai, for voices. The program is under MIT, and the [speech model](https://huggingface.co/kyutai/pocket-tts) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its makers forbid imitating a real person without their consent, and passing speech off as a real recording.
 - The [recordings behind the voices](https://huggingface.co/kyutai/tts-voices): Alba MacKenna; the CSTR VCTK Corpus, University of Edinburgh; and the CML-TTS dataset, all CC BY 4.0. Others were given to everyone under CC0, by volunteers and by readers of LibriVox. v-frames leaves out four voices of Pocket TTS that may not be used for business or whose licence isn't stated.
+- Models that look and listen, all run on your own computer. The first three are downloaded only when you ask for them:
+  - Finding people: [MODNet](https://github.com/ZHKKKe/MODNet) by Zhanghan Ke and others, and [PP-HumanSeg](https://github.com/opencv/opencv_zoo) by PaddlePaddle, both Apache-2.0.
+  - Depth: [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2), Apache-2.0. Its larger versions may not be used for business, so v-frames doesn't offer them.
+  - Cleaning a voice: [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet) by Hendrik Schröter, MIT or Apache-2.0.
+  - Finding faces: [YuNet](https://github.com/opencv/opencv_zoo) by Shiqi Yu and others, MIT. It comes with v-frames, in [server/models/face](server/models/face).
 - [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), the typeface of the web app, under the SIL Open Font License 1.1. Next.js fetches it from Google Fonts while building and serves it from your computer.
 - [Whisper](https://github.com/openai/whisper) by OpenAI, for speech to text: MIT, and its models Apache-2.0 or MIT.
 - Claude Code by Anthropic, Codex by OpenAI and Antigravity by Google, for the chat.

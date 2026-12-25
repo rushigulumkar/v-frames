@@ -622,7 +622,7 @@ filmcraft-platform 0.21.1
 
 filmcraft-project 0.21.1
     MIT OR Apache-2.0
-
+    https://github.com/storytold/filmcraft
 filmcraft-render 0.21.1
     MIT OR Apache-2.0
     https://github.com/storytold/filmcraft
@@ -1190,6 +1190,9 @@ ppv-lite86 0.2.21
 presser 0.3.1
     MIT OR Apache-2.0
     https://crates.io/crates/presser/0.3.1
+primal-check 0.3.4
+    MIT OR Apache-2.0
+    https://crates.io/crates/primal-check/0.3.4
 proc-macro-crate 3.5.0
     MIT OR Apache-2.0
     https://crates.io/crates/proc-macro-crate/3.5.0
@@ -1292,6 +1295,9 @@ read-fonts 0.43.3
 read-fonts 0.44.0
     MIT OR Apache-2.0
     https://crates.io/crates/read-fonts/0.44.0
+realfft 3.5.1
+    MIT
+    https://crates.io/crates/realfft/3.5.1
 reborrow 0.5.5
     MIT
     https://crates.io/crates/reborrow/0.5.5
@@ -1325,6 +1331,33 @@ ring 0.17.14
 roxmltree 0.21.3
     MIT OR Apache-2.0
     https://crates.io/crates/roxmltree/0.21.3
+rten 0.28.0
+    MIT OR Apache-2.0
+    https://crates.io/crates/rten/0.28.0
+rten-base 0.28.0
+    MIT OR Apache-2.0
+    https://crates.io/crates/rten-base/0.28.0
+rten-gemm 0.28.0
+    MIT OR Apache-2.0
+    https://crates.io/crates/rten-gemm/0.28.0
+rten-onnx 0.28.0
+    MIT OR Apache-2.0
+    https://crates.io/crates/rten-onnx/0.28.0
+rten-parallel 0.28.0
+    MIT OR Apache-2.0
+    https://crates.io/crates/rten-parallel/0.28.0
+rten-shape-inference 0.28.0
+    MIT OR Apache-2.0
+    https://crates.io/crates/rten-shape-inference/0.28.0
+rten-simd 0.28.0
+    MIT OR Apache-2.0
+    https://crates.io/crates/rten-simd/0.28.0
+rten-tensor 0.28.0
+    MIT OR Apache-2.0
+    https://crates.io/crates/rten-tensor/0.28.0
+rten-vecmath 0.28.0
+    MIT OR Apache-2.0
+    https://crates.io/crates/rten-vecmath/0.28.0
 rustc-hash 1.1.0
     Apache-2.0/MIT
     https://crates.io/crates/rustc-hash/1.1.0
@@ -1334,6 +1367,9 @@ rustc-hash 2.1.5
 rustc_version 0.4.1
     MIT OR Apache-2.0
     https://crates.io/crates/rustc_version/0.4.1
+rustfft 6.4.1
+    MIT OR Apache-2.0
+    https://crates.io/crates/rustfft/6.4.1
 rustix 1.1.7
     Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
     https://crates.io/crates/rustix/1.1.7
@@ -1466,6 +1502,9 @@ stable_deref_trait 1.2.1
 static_assertions 1.1.0
     MIT OR Apache-2.0
     https://crates.io/crates/static_assertions/1.1.0
+strength_reduce 0.2.4
+    MIT OR Apache-2.0
+    https://crates.io/crates/strength_reduce/0.2.4
 strsim 0.11.1
     MIT
     https://crates.io/crates/strsim/0.11.1
@@ -1661,12 +1700,18 @@ tracing 0.1.45
 tracing-core 0.1.37
     MIT
     https://crates.io/crates/tracing-core/0.1.37
+transpose 0.2.3
+    MIT OR Apache-2.0
+    https://crates.io/crates/transpose/0.2.3
 try-lock 0.2.5
     MIT
     https://crates.io/crates/try-lock/0.2.5
 typed-path 0.13.0
     MIT OR Apache-2.0
     https://crates.io/crates/typed-path/0.13.0
+typeid 1.0.3
+    MIT OR Apache-2.0
+    https://crates.io/crates/typeid/1.0.3
 typenum 1.20.1
     MIT OR Apache-2.0
     https://crates.io/crates/typenum/1.20.1
@@ -2329,7 +2374,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-adler2 2.0.1, allocator-api2 0.2.22, anyhow 1.0.105, atomic-waker 1.1.2, daachorse 3.0.3, dary_heap 0.3.9, displaydoc 0.2.7, fastrand 2.5.0, glow 0.17.0, hermit-abi 0.5.3, itoa 1.0.19, khronos-egl 6.0.0, lazy_static 1.5.1, linux-raw-sys 0.12.1, minimal-lexical 0.2.1, monostate 0.1.18, monostate-impl 0.1.18, once_cell 1.21.4, paste 1.0.15, pastey 0.1.1, pastey 0.2.3, pin-project-lite 0.2.19, portable-atomic 1.15.0, portable-atomic-util 0.2.8, proc-macro-crate 3.5.0, proc-macro2 1.0.107, quote 1.0.47, raw-window-metal 1.1.0, rustc-hash 1.1.0, rustc-hash 2.1.5, rustix 1.1.7, rustversion 1.0.23, semver 1.0.28, send_wrapper 0.6.0, seq-macro 0.3.6, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.157, serde_path_to_error 0.1.20, simd_cesu8 1.2.1, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.24, thiserror-impl 1.0.69, thiserror-impl 2.0.24, tinyvec 1.13.3, typed-path 0.13.0, unicode-ident 1.0.27, utf8-zero 0.8.1, wasi 0.11.1+wasi-snapshot-preview1, wasip2 1.0.4+wasi-0.2.12, winnow 1.0.5, wit-bindgen 0.57.1, zmij 1.0.23
+adler2 2.0.1, allocator-api2 0.2.22, anyhow 1.0.105, atomic-waker 1.1.2, daachorse 3.0.3, dary_heap 0.3.9, displaydoc 0.2.7, fastrand 2.5.0, glow 0.17.0, hermit-abi 0.5.3, itoa 1.0.19, khronos-egl 6.0.0, lazy_static 1.5.1, linux-raw-sys 0.12.1, minimal-lexical 0.2.1, monostate 0.1.18, monostate-impl 0.1.18, once_cell 1.21.4, paste 1.0.15, pastey 0.1.1, pastey 0.2.3, pin-project-lite 0.2.19, portable-atomic 1.15.0, portable-atomic-util 0.2.8, proc-macro-crate 3.5.0, proc-macro2 1.0.107, quote 1.0.47, raw-window-metal 1.1.0, rustc-hash 1.1.0, rustc-hash 2.1.5, rustix 1.1.7, rustversion 1.0.23, semver 1.0.28, send_wrapper 0.6.0, seq-macro 0.3.6, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.157, serde_path_to_error 0.1.20, simd_cesu8 1.2.1, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.24, thiserror-impl 1.0.69, thiserror-impl 2.0.24, tinyvec 1.13.3, typed-path 0.13.0, typeid 1.0.3, unicode-ident 1.0.27, utf8-zero 0.8.1, wasi 0.11.1+wasi-snapshot-preview1, wasip2 1.0.4+wasi-0.2.12, winnow 1.0.5, wit-bindgen 0.57.1, zmij 1.0.23
 --------------------------------------------------------------------------------
 
 Permission is hereby granted, free of charge, to any
@@ -9920,6 +9965,36 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
+primal-check 0.3.4
+--------------------------------------------------------------------------------
+
+Copyright (c) 2014 Huon Wilson
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+================================================================================
 qoi 0.4.1
 --------------------------------------------------------------------------------
 
@@ -10270,6 +10345,32 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
+realfft 3.5.1
+--------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2020 Henrik Enquist and RealFFT contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+================================================================================
 redox_syscall 0.5.18
 --------------------------------------------------------------------------------
 
@@ -10415,6 +10516,30 @@ roxmltree 0.21.3
 The MIT License (MIT)
 
 Copyright (c) 2018 Yevhenii Reizner
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+================================================================================
+rustfft 6.4.1, strength_reduce 0.2.4
+--------------------------------------------------------------------------------
+
+Copyright (c) 2015 The RustFFT Developers
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -12135,6 +12260,36 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
+transpose 0.2.3
+--------------------------------------------------------------------------------
+
+Copyright (c) 2022 The transpose Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+================================================================================
 try-lock 0.2.5
 --------------------------------------------------------------------------------
 
@@ -12841,7 +12996,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-Apache License 2.0, for: @img/sharp-darwin-arm64 0.35.6, @img/sharp-darwin-x64 0.35.6, @img/sharp-freebsd-wasm32 0.35.6, @img/sharp-linux-arm 0.35.6, @img/sharp-linux-arm64 0.35.6, @img/sharp-linux-ppc64 0.35.6, @img/sharp-linux-riscv64 0.35.6, @img/sharp-linux-s390x 0.35.6, @img/sharp-linux-x64 0.35.6, @img/sharp-linuxmusl-arm64 0.35.6, @img/sharp-linuxmusl-x64 0.35.6, @img/sharp-webcontainers-wasm32 0.35.6, @swc/helpers 0.5.24, accesskit 0.25.2, anthropic 0.5.0, anthropic-wire-derive 0.1.0, aws-lc-rs 1.20.0, aws-lc-sys 0.48.0, baseline-browser-mapping 2.11.46, calendrical_calculations 0.2.4, candle-core 0.11.1, candle-nn 0.11.1, codespan-reporting 0.13.1, constant_time_eq 0.6.2, detect-libc 2.1.2, dispatch2 0.3.1, dunce 1.0.5, esaxx-rs 0.1.10, gl_generator 0.14.0, gloo-timers 0.3.0, glutin_wgl_sys 0.6.1, jni 0.22.5, jni-macros 0.22.5, jni-sys-macros 0.4.1, khronos_api 3.1.0, moxcms 0.8.2, ndk-sys 0.6.0+11769913, objc2-app-kit 0.3.2, objc2-core-audio 0.3.2, objc2-core-audio-types 0.3.2, objc2-core-foundation 0.3.2, objc2-core-graphics 0.3.2, objc2-core-media 0.3.2, objc2-core-services 0.3.2, objc2-core-text 0.3.2, objc2-core-video 0.3.2, objc2-io-surface 0.3.2, objc2-metal 0.3.2, objc2-quartz-core 0.3.2, objc2-video-toolbox 0.3.2, profiling 1.0.18, profiling-procmacros 1.0.18, pxfm 0.2.3, r-efi 5.3.0, r-efi 7.2.0, ring 0.17.14, rustls-platform-verifier-android 0.2.0, ryu 1.0.23, safetensors 0.8.0, sharp 0.35.6, spirv 0.4.0+sdk-1.4.341.0, spm_precompiled 0.1.4, sync_wrapper 1.0.3, tokenizers 0.23.2, unicode-linebreak 0.1.5
+Apache License 2.0, for: @img/sharp-darwin-arm64 0.35.6, @img/sharp-darwin-x64 0.35.6, @img/sharp-freebsd-wasm32 0.35.6, @img/sharp-linux-arm 0.35.6, @img/sharp-linux-arm64 0.35.6, @img/sharp-linux-ppc64 0.35.6, @img/sharp-linux-riscv64 0.35.6, @img/sharp-linux-s390x 0.35.6, @img/sharp-linux-x64 0.35.6, @img/sharp-linuxmusl-arm64 0.35.6, @img/sharp-linuxmusl-x64 0.35.6, @img/sharp-webcontainers-wasm32 0.35.6, @swc/helpers 0.5.24, accesskit 0.25.2, anthropic 0.5.0, anthropic-wire-derive 0.1.0, aws-lc-rs 1.20.0, aws-lc-sys 0.48.0, baseline-browser-mapping 2.11.46, calendrical_calculations 0.2.4, candle-core 0.11.1, candle-nn 0.11.1, codespan-reporting 0.13.1, constant_time_eq 0.6.2, detect-libc 2.1.2, dispatch2 0.3.1, dunce 1.0.5, esaxx-rs 0.1.10, gl_generator 0.14.0, gloo-timers 0.3.0, glutin_wgl_sys 0.6.1, jni 0.22.5, jni-macros 0.22.5, jni-sys-macros 0.4.1, khronos_api 3.1.0, moxcms 0.8.2, ndk-sys 0.6.0+11769913, objc2-app-kit 0.3.2, objc2-core-audio 0.3.2, objc2-core-audio-types 0.3.2, objc2-core-foundation 0.3.2, objc2-core-graphics 0.3.2, objc2-core-media 0.3.2, objc2-core-services 0.3.2, objc2-core-text 0.3.2, objc2-core-video 0.3.2, objc2-io-surface 0.3.2, objc2-metal 0.3.2, objc2-quartz-core 0.3.2, objc2-video-toolbox 0.3.2, profiling 1.0.18, profiling-procmacros 1.0.18, pxfm 0.2.3, r-efi 5.3.0, r-efi 7.2.0, ring 0.17.14, rten 0.28.0, rten-base 0.28.0, rten-gemm 0.28.0, rten-onnx 0.28.0, rten-parallel 0.28.0, rten-shape-inference 0.28.0, rten-simd 0.28.0, rten-tensor 0.28.0, rten-vecmath 0.28.0, rustls-platform-verifier-android 0.2.0, ryu 1.0.23, safetensors 0.8.0, sharp 0.35.6, spirv 0.4.0+sdk-1.4.341.0, spm_precompiled 0.1.4, sync_wrapper 1.0.3, tokenizers 0.23.2, unicode-linebreak 0.1.5
 --------------------------------------------------------------------------------
 
 Apache License

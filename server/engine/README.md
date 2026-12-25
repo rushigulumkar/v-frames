@@ -1,12 +1,13 @@
 # The engine's drawing and export code, changed for faster exports
 
-These three folders come from the editing engine that is credited at the end of the [main README](../../README.md#credits). [NOTICE](NOTICE) and the licence files in each folder must stay with them.
+These four folders come from the editing engine that is credited at the end of the [main README](../../README.md#credits). [NOTICE](NOTICE) and the licence files in each folder must stay with them.
 
 - `render/` is `crates/render`: it decides how each frame is drawn, and draws it on the CPU.
 - `gpu/` is `crates/gpu`: it draws frames on the graphics card.
+- `project/` is `crates/project`: it holds the project and the list of effects.
 - `export/` is `crates/export`: it takes the frames through drawing, encoding and the finished file.
 
-Everything else in v-frames still uses the engine unchanged. `../Cargo.toml` swaps in these three with a `[patch]`. The changes are offered under the engine's own licences, MIT or Apache-2.0.
+Everything else in v-frames still uses the engine unchanged. `../Cargo.toml` swaps in these four with a `[patch]`. The changes are offered under the engine's own licences, MIT or Apache-2.0.
 
 ## What v-frames changed, and why
 
@@ -27,12 +28,19 @@ Exports of videos made of text and shapes hardly used the graphics card: it wait
 | On the CPU, graphics that don't change are kept too, and only the area they cover is drawn | `render/src/lib.rs`, `blend.rs` | Every one of them was a full frame of work, however small |
 | On the CPU, turbulent displace works its noise out on a grid, and noise looks its colour curves up | `render/src/vfx/distort.rs`, `vfx.rs`, `gpufx.rs` | The same sums were done for every pixel. The largest difference measured is 1/40 pixel |
 
+## What v-frames added
+
+| Addition | Where |
+| --- | --- |
+| 13 effects: person cutout, portrait blur, depth focus, haze and parallax, light wrap, halation, film density and grain, and repairs for fringes, rolling shutter, noise and flicker bands | `project/src/effect/vframes.rs`, `render/src/vfx/people.rs`, `film.rs`, `repair.rs` |
+| Maps: what a model saw in a clip, one small picture for each frame, kept in files. The effects only read them. `server/src/seeing.rs` makes them | `render/src/maps.rs` |
+
 `../memory` belongs to this too: it keeps big blocks of memory for the next picture. A 4K export spent more than half of its processor time on getting new ones.
 
 OpenGL is what Linux inside Windows (WSL) offers. On Vulkan, Metal and Direct3D all of these apply except the 16-bit pictures, the packing and the sharing.
 
-The engine's own tests are not run for these copies, because they need its test files. `server/src/hardware.rs` checks that the card's pictures match the CPU's.
+The engine's own tests for `render/` run with `cargo test -p vframes-server -p filmcraft-render --features engine-tests --lib`, in the `server` folder. `render/src/vfx/vframes_tests.rs` checks the added effects. The tests of `gpu/`, `export/` and `project/` are not run. `server/src/hardware.rs` checks that the card's pictures match the CPU's.
 
 ## Taking a newer engine
 
-Copy the three folders again from the new commit, repeat the changes above, and update the commit in the main README, in `../Cargo.toml` and in all three `Cargo.toml` files. A change that the engine has made itself by then can be dropped.
+Copy the four folders again from the new commit, repeat the changes above, and update the commit in the main README, in `../Cargo.toml` and in all four `Cargo.toml` files. A change that the engine has made itself by then can be dropped.

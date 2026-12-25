@@ -21,13 +21,14 @@ Check which layers exist as transparent files (F16). `look` at the background be
 
 ## Steps
 
-1. Ask for the parts if they are missing: background with the subject removed, subject with transparency, optional foreground.
-2. Put them on V1, V2 and V3 in depth order with recipe `place` and `onto`.
-3. Enlarge each layer beyond the frame, the background most, so no edge appears during the move.
-4. Choose one camera direction. Keyframe `position` on each layer in that direction with the same times and curves, but different distances: far little, middle more, near most.
-5. For a push-in, scale the layers by different amounts instead: far 103%, middle 107%, near 115%.
-6. Blur the nearest layer slightly for a lens feeling.
-7. For a gentle tilt of a card or screenshot, use `rotate_3d` with `rot_y` and `perspective`, or `basic_3d`.
+1. One picture or one locked shot, no layers: recipe `parallax` with `clip`, `percent`, and `circle` for a small round move. Near things then move more than far ones. The first look at a clip takes about ten times its length, so trim first.
+2. Ask for the parts if they are missing: background with the subject removed, subject with transparency, optional foreground.
+3. Put them on V1, V2 and V3 in depth order with recipe `place` and `onto`.
+4. Enlarge each layer beyond the frame, the background most, so no edge appears during the move.
+5. Choose one camera direction. Keyframe `position` on each layer in that direction with the same times and curves, but different distances: far little, middle more, near most.
+6. For a push-in, scale the layers by different amounts instead: far 103%, middle 107%, near 115%.
+7. Blur the nearest layer slightly for a lens feeling.
+8. For a gentle tilt of a card or screenshot, use `rotate_3d` with `rot_y` and `perspective`, or `basic_3d`.
 
 ## Starting values
 
@@ -38,6 +39,7 @@ Check which layers exist as transparent files (F16). `look` at the background be
 | Near layer | 5 to 8% | 8 to 12% |
 | Shot length | 4 to 8 s | 1.5 to 3 s |
 | `rot_y` for a card | 4 to 8 degrees | 6 to 14 degrees |
+| `percent` of `parallax` | 1.5 to 3 | 2 to 4 |
 
 ## What separates good from poor
 
@@ -52,7 +54,7 @@ Check which layers exist as transparent files (F16). `look` at the background be
 
 ## Limits today
 
-There is no virtual camera, no depth reading from a photo and no filling of holes. Layers must be supplied.
+`parallax` stretches what lies behind an edge; it doesn't invent the hidden part. Above about 4 percent the edges of near things begin to smear. A real move around a subject needs supplied layers. There is no virtual camera.
 
 ## Done when
 

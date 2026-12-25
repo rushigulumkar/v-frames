@@ -17,6 +17,8 @@ type Event =
   | { type: "note"; text: string }
   | { type: "notes"; notes: Notes }
   | { type: "edited"; edit: EditReport }
+  | { type: "working"; what: string; done: number; canStop?: boolean }
+  | { type: "seen" }
   | { type: "checked"; job: number; report: CheckReport }
   | { type: "chat"; working: boolean; typing?: string; message?: ChatMessage; used?: Tokens };
 
@@ -32,6 +34,10 @@ function useEditorState() {
   const [status, setStatus] = useState<"starting" | "offline" | "ready">("starting");
   const [notes, setNotes] = useState<Notes | null>(null);
   const [reports, setReports] = useState<Record<string, CheckReport>>({});
+  /** A long look at the footage, or a model on its way. */
+  const [looking, setLooking] = useState<{ what: string; done: number; canStop?: boolean } | null>(null);
+  /** Goes up when the picture changed although the project did not. */
+  const [seen, setSeen] = useState(0);
   const [notices, setNotices] = useState<Notice[]>([]);
   const [selected, select] = useState<number[]>([]);
   const [playhead, setPlayhead] = useState(0);
@@ -111,7 +117,16 @@ function useEditorState() {
   const onEvent = useCallback(
     (event: Event) => {
       switch (event.type) {
+        case "working":
+          setLooking(event.done < 1 ? event : null);
+          break;
+        case "seen":
+          setSeen((n) => n + 1);
+          break;
         case "hello":
+          setLooking(null);
+          void readAll();
+          break;
         case "reload":
         case "projects":
           void readAll();
@@ -272,7 +287,7 @@ function useEditorState() {
   const items = useMemo(() => new Map<number, Material>((state ? listMaterials(state) : []).map((m) => [m.item, m])), [state]);
 
   return {
-    state, status, notes, reports, notices, selected, select, playhead, setPlayhead, seek, byAgent, setByAgent, chat, typing, working, tokens, limits, ask,
+    state, status, notes, reports, notices, looking, seen, selected, select, playhead, setPlayhead, seek, byAgent, setByAgent, chat, typing, working, tokens, limits, ask,
     agents, setAgents, lookForAgents, ready, tool, setTool,
     clips, items, tell, fail, refresh, readAll, act, edit, recipe, command, switchProject, projects, draft, setDraft,
   };

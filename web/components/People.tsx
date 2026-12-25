@@ -1,0 +1,134 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { get, post } from "@/lib/api";
+import { useEditor } from "@/lib/editor";
+import { Action, NumberField } from "./ui";
+
+interface Model {
+  id: "person" | "depth" | "voice";
+  name: string;
+  does: string;
+  licence: string;
+  bytes: number;
+  installed: boolean;
+}
+
+/** Techniques that look at the footage with a free model on this computer. */
+export function People() {
+  const { selected, clips, items, recipe, tell, fail, looking } = useEditor();
+  const [models, setModels] = useState<Model[]>([]);
+  const [behind, setBehind] = useState("color");
+  const [color, setColor] = useState("#e8dcc0");
+  const [blur, setBlur] = useState(45);
+  const [focus, setFocus] = useState(45);
+  const [haze, setHaze] = useState(25);
+  const [depth, setDepth] = useState(2.5);
+  const [closer, setCloser] = useState(10);
+  const [clean, setClean] = useState(100);
+
+  useEffect(() => {
+    get<Model[]>("/api/models").then(setModels, fail);
+  }, [fail]);
+
+  const pictures = selected.filter((id) => clips.get(id)?.track[0] === "V");
+  const clip = pictures.length === 1 ? pictures[0] : null;
+  const has = (id: Model["id"]) => models.some((m) => m.id === id && m.installed);
+  const scenes = [...items.values()].filter((m) => m.kind === "image" || m.kind === "video");
+  const person = clip === null || !has("person") || !!looking;
+  const far = clip === null || !has("depth") || !!looking;
+
+  const download = async (model: Model) => {
+    try {
+      setModels(await post<Model[]>(`/api/models/${model.id}`, {}));
+      tell(`${model.name} is ready`);
+    } catch (e) {
+      fail(e);
+    }
+  };
+  const remove = () => recipe("remove_background", { clip, ...(behind === "color" ? { color } : behind === "below" ? {} : { behind: Number(behind) }) });
+
+  return (
+    <>
+      <h3>Person, depth and voice</h3>
+      <p className="hint">These look at the footage first, which takes about ten times as long as the clip. Everything stays on this computer.</p>
+      {models.some((m) => !m.installed) && (
+        <ul className="models">
+          {models
+            .filter((m) => !m.installed)
+            .map((m) => (
+              <li key={m.id}>
+                <span>
+                  {m.name}, {Math.round(m.bytes / 1e6)} MB <small>{m.does}. {m.licence}.</small>
+                </span>
+                <Action className="quiet" disabled={!!looking} onPress={() => download(m)}>
+                  Download
+                </Action>
+              </li>
+            ))}
+        </ul>
+      )}
+      <div className="technique">
+        <label className="field">
+          <span>New background behind the person</span>
+          <select value={behind} onChange={(e) => setBehind(e.target.value)}>
+            <option value="color">One colour</option>
+            <option value="below">What is on the tracks below</option>
+            {scenes.map((m) => (
+              <option key={m.item} value={m.item}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {behind === "color" && <input type="color" aria-label="Background colour" value={color} onChange={(e) => setColor(e.target.value)} />}
+        <Action disabled={person} onPress={remove}>
+          Replace
+        </Action>
+      </div>
+      <div className="technique">
+        <span>Put text behind the person: a copy of only them on top</span>
+        <Action disabled={person} onPress={async () => (await recipe("behind_person", { clip })) && tell("Now put the text on a track between the two copies")}>
+          Add
+        </Action>
+      </div>
+      <div className="technique">
+        <NumberField label="Blur everything but the person" unit="%" value={blur} min={1} max={100} onCommit={setBlur} />
+        <Action disabled={person} onPress={() => recipe("blur_background", { clip, percent: blur })}>
+          Blur
+        </Action>
+      </div>
+      <div className="technique">
+        <NumberField label="Focus on the face, blur by distance" unit="%" value={focus} min={1} max={100} onCommit={setFocus} />
+        <Action disabled={far} onPress={async () => (await recipe("focus", { clip, percent: focus })) && tell("Move the focus with keyframes on Focus, under Clip")}>
+          Focus
+        </Action>
+      </div>
+      <div className="technique">
+        <NumberField label="Haze that grows with distance" unit="%" value={haze} min={1} max={100} onCommit={setHaze} />
+        <Action disabled={far} onPress={() => recipe("haze", { clip, percent: haze })}>
+          Add
+        </Action>
+      </div>
+      <div className="technique">
+        <NumberField label="Depth in a still picture or a locked shot" unit="%" value={depth} min={0.2} max={10} step={0.1} onCommit={setDepth} />
+        <Action disabled={far} onPress={() => recipe("parallax", { clip, percent: depth })}>
+          Add
+        </Action>
+      </div>
+      <div className="technique">
+        <NumberField label="Keep the face well placed" unit="% closer" value={closer} min={0} max={100} onCommit={setCloser} />
+        <Action disabled={clip === null || !!looking} onPress={() => recipe("follow_face", { clip, percent: closer })}>
+          Follow
+        </Action>
+      </div>
+      <div className="technique">
+        <NumberField label="Keep only the voice in the selected clips" unit="%" value={clean} min={1} max={100} onCommit={setClean} />
+        <Action disabled={!selected.length || !has("voice") || !!looking} onPress={() => recipe("clean_voice", { clips: selected, percent: clean })}>
+          Clean
+        </Action>
+      </div>
+      {clip === null && <p className="hint">Select one clip on a video track first.</p>}
+    </>
+  );
+}

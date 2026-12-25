@@ -22,11 +22,12 @@ Attention travels from the first subject to the second at the moment the story n
 
 ## Steps
 
-1. With a real pull, cut so that the first subject is readable before the move, and the second stays sharp afterwards. Trim with `timeline.trim`.
-2. Line up the landing with a word, a beat or a look. Slide the content without moving the cut using `timeline.slip`.
-3. To imitate one with layers, keep the two things on separate tracks, apply `gaussian_blur` to both clips, and keyframe `blurriness` in opposite directions with `effects.setParam` (`keyframe` true, `interp` easeOut for the first key and easeIn for the last).
-4. Let the two moves overlap, so there is a moment when neither is fully sharp. That is how a lens behaves.
-5. To rescue a hunt, cover it with B-roll (F11) or cut around it.
+1. Pull focus after filming: recipe `focus` with `clip`, `at` for the first place, `then` for the second, `start` and `seconds`. Places are across and down, from 0 to 1. Without `at` it starts on the main face. The first look at a clip takes about ten times its length, so trim first.
+2. With a real pull, cut so that the first subject is readable before the move, and the second stays sharp afterwards. Trim with `timeline.trim`.
+3. Line up the landing with a word, a beat or a look. Slide the content without moving the cut using `timeline.slip`.
+4. To imitate one with layers, keep the two things on separate tracks, apply `gaussian_blur` to both clips, and keyframe `blurriness` in opposite directions with `effects.setParam` (`keyframe` true, `interp` easeOut for the first key and easeIn for the last).
+5. Let the two moves overlap, so there is a moment when neither is fully sharp. That is how a lens behaves.
+6. To rescue a hunt, cover it with B-roll (F11) or cut around it.
 
 ## Starting values
 
@@ -36,6 +37,7 @@ Attention travels from the first subject to the second at the moment the story n
 | Hold before | 1 s or more | 0.4 s or more |
 | Hold after | 1.5 s or more | 0.8 s or more |
 | Added blur at 1080 px | `blurriness` 0 to 25 | 0 to 20 |
+| `percent` of recipe `focus` | 30 to 60 | 30 to 60 |
 
 ## What separates good from poor
 
@@ -50,7 +52,7 @@ Attention travels from the first subject to the second at the moment the story n
 
 ## Limits today
 
-There is no focus reading and no automatic subject detection. An imitation needs separate layers; it can't refocus a single flat shot.
+Added focus needs two things that are clearly at different distances; `focusFrom` and `focusTo` in the answer show how near each is. If they are less than about 15 apart, the pull will hardly show. Edges between near and far are estimated. Footage that is already blurred can't be made sharp.
 
 ## Done when
 

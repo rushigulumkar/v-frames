@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useEditor } from "@/lib/editor";
 import { TICKS, type EffectInfo } from "@/lib/types";
 import { get, sendFile } from "@/lib/api";
+import { People } from "./People";
 import { Action, NumberField } from "./ui";
 
 /** The engine's effect list never changes while it runs, so it is read once. */
@@ -80,6 +81,8 @@ export function Techniques() {
         </Action>
       </div>
       {need && <p className="hint">{need} for push-ins, ramps and pop-ins.</p>}
+
+      <People />
 
       <h3>Layers</h3>
       <div className="technique">

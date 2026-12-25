@@ -176,7 +176,7 @@ impl Stage {
     }
 }
 
-fn ticks(seconds: f64) -> i64 {
+pub fn ticks(seconds: f64) -> i64 {
     (seconds * TICKS_PER_SECOND) as i64
 }
 
@@ -248,7 +248,7 @@ fn keyframe(s: &mut Session, clip: u64, effect: &str, param: &str, second: f64, 
     s.execute("effects.setParam", json!({"clip": clip, "effect": effect, "param": param, "value": value, "time": ticks(second), "keyframe": true, "interp": ease}))
 }
 
-fn set(s: &mut Session, clip: u64, effect: &str, values: &[(&str, Value)]) -> Step<()> {
+pub fn set(s: &mut Session, clip: u64, effect: &str, values: &[(&str, Value)]) -> Step<()> {
     for (param, value) in values {
         s.execute("effects.setParam", json!({"clip": clip, "effect": effect, "param": param, "value": value}))?;
     }

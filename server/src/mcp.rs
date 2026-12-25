@@ -20,6 +20,7 @@ use crate::materials::{self, Kind};
 use crate::notes::{Approval, Brief, Finding, Plan};
 use crate::policy;
 use crate::recipes::{self, Recipe};
+use crate::scene;
 use crate::skills;
 use crate::taste::{self, Learned};
 use crate::voice;
@@ -28,6 +29,13 @@ pub const TOOLS: &[&str] = &[
     "get_project", "get_transcript", "find_commands", "edit", "recipe", "add_captions", "look", "measure_colour", "listen", "find_beats",
     "find_footage", "find_shots", "study_material", "compare", "check_edit", "propose_plan", "remember", "learn_taste", "undo_my_last_edit",
     "find_skills", "read_skill", "save_brief", "speech_to_text", "make_voiceover",
+];
+
+const RECIPES: &[&str] = &[
+    "place", "format", "punch_ins", "push_in", "speed_ramp", "cut_to_beat", "duck_music", "smooth_sound_cuts", "adjustment_layer", "group",
+    "pop_in", "lower_third", "callout", "glass_card", "progress_bar", "counter", "bar_chart", "end_card", "watermark", "split_screen", "lut",
+    "loop_sound", "smooth_gradients", "deflicker", "room_tone", "sound_effect", "remove_background", "behind_person", "blur_background", "focus",
+    "haze", "parallax", "follow_face", "clean_voice",
 ];
 
 /// How long an AI waits for speech to become text before it is told to come back later.
@@ -269,6 +277,7 @@ pub async fn run_recipe(engine: &Arc<Engine>, version: Option<String>, mut recip
     if let Recipe::Lut { name, path, .. } = &mut recipe {
         *path = crate::engine::clean_name(name).map(|n| engine.folders.luts.join(n)).filter(|p| is_lut(p));
     }
+    scene::prepare(engine, &mut recipe).await?;
     if let Recipe::SoundEffect(effects) = &mut recipe {
         effects.file = Some(engine.sound_file(effects.sound)?);
         let done = engine.with(move |s| recipes::run(s, version.as_deref(), recipe)).await?;
@@ -473,6 +482,16 @@ fn find_commands(search: &str) -> Value {
     json!({"commands": commands, "note": "Use these in `edit`. For effects, `effects.apply` takes a name such as gaussian_blur."})
 }
 
+/// Plain inputs by their type, added to the ones that need more words.
+fn inputs(plain: &[(&str, &[&str])], mut all: Value) -> Value {
+    for (kind, names) in plain {
+        for name in *names {
+            all[*name] = json!({"type": kind});
+        }
+    }
+    all
+}
+
 pub fn list() -> Vec<Value> {
     let version = json!({"type": "string", "description": "The version from your latest get_project or edit. Each edit changes it"});
     let tool = |name: &str, about: &str, properties: Value, required: &[&str], changes: bool| {
@@ -491,19 +510,24 @@ pub fn list() -> Vec<Value> {
             json!({"version": version, "label": {"type": "string", "description": "What this edit does, in a few words for the person"},
                 "edits": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "params": {"type": "object"}}, "required": ["id"]}}}),
             &["version", "label", "edits"], true),
-        tool("recipe", "A finished technique as one undo step. place {item,onto,time in ticks} puts a material on its usual track (V1 footage with its sound on A1, A2 voice, A3 music, A4 effects) at the next free spot; format {width,height,copy}; punch_ins {track (0 is V1),percent}; push_in {clips,percent}; speed_ramp {clip,from,to in percent}; cut_to_beat {items,music,beats_per_cut}; duck_music; smooth_sound_cuts; adjustment_layer adds an empty layer over the whole video for effects; group {clips,name} makes one clip of several; pop_in {clips,stagger_frames}. Graphics use seconds for start and seconds, colours like #ffd400, and areas as {x,y,width,height} from 0 to 1: lower_third {title,subtitle,start,seconds,color}; callout {mark: box|circle|underline|arrow|spotlight,area,start,seconds,color}; glass_card {area,text,start,seconds}; progress_bar {color,top}; counter {from,to,prefix,suffix,start,seconds}; bar_chart {bars:[{label,value}],start,seconds,color}; end_card {title,subtitle,seconds,color} adds time at the end; watermark {text or item,corner: top_left|top_right|bottom_left|bottom_right}; split_screen {clips on different tracks at the same time,layout: stacked|side_by_side|grid|picture_in_picture}. Finishing: lut {clips,name of an uploaded .cube file}; loop_sound {clip} repeats an ambience to the end; smooth_gradients (light grain against banding); deflicker {clip}; room_tone fills the gaps on A1 with the sound of the empty room. Sound effects: sound_effect {sound: whoosh|pop|click|hit|riser|ding, at: [seconds where something lands], level in dB (-8 unless given)} makes the sound and puts its peak exactly on each moment, on A4 or below.",
-            json!({"version": version,
-                "recipe": {"type": "string", "enum": ["place", "format", "punch_ins", "push_in", "speed_ramp", "cut_to_beat", "duck_music", "smooth_sound_cuts", "adjustment_layer", "group", "pop_in",
-                    "lower_third", "callout", "glass_card", "progress_bar", "counter", "bar_chart", "end_card", "watermark", "split_screen", "lut", "loop_sound", "smooth_gradients", "deflicker", "room_tone", "sound_effect"]},
-                "start": {"type": "number"}, "seconds": {"type": "number"}, "title": {"type": "string"}, "subtitle": {"type": "string"}, "text": {"type": "string"}, "color": {"type": "string"},
-                "mark": {"type": "string"}, "layout": {"type": "string"}, "corner": {"type": "string"}, "top": {"type": "boolean"}, "prefix": {"type": "string"}, "suffix": {"type": "string"},
+        tool("recipe", "A finished technique as one undo step. place {item,onto,time in ticks} puts a material on its usual track (V1 footage with its sound on A1, A2 voice, A3 music, A4 effects) at the next free spot; format {width,height,copy}; punch_ins {track (0 is V1),percent}; push_in {clips,percent}; speed_ramp {clip,from,to in percent}; cut_to_beat {items,music,beats_per_cut}; duck_music; smooth_sound_cuts; adjustment_layer adds an empty layer over the whole video for effects; group {clips,name} makes one clip of several; pop_in {clips,stagger_frames}. Graphics use seconds for start and seconds, colours like #ffd400, and areas as {x,y,width,height} from 0 to 1: lower_third {title,subtitle,start,seconds,color}; callout {mark: box|circle|underline|arrow|spotlight,area,start,seconds,color}; glass_card {area,text,start,seconds}; progress_bar {color,top}; counter {from,to,prefix,suffix,start,seconds}; bar_chart {bars:[{label,value}],start,seconds,color}; end_card {title,subtitle,seconds,color} adds time at the end; watermark {text or item,corner: top_left|top_right|bottom_left|bottom_right}; split_screen {clips on different tracks at the same time,layout: stacked|side_by_side|grid|picture_in_picture}. Finishing: lut {clips,name of an uploaded .cube file}; loop_sound {clip} repeats an ambience to the end; smooth_gradients (light grain against banding); deflicker {clip}; room_tone fills the gaps on A1 with the sound of the empty room. Sound effects: sound_effect {sound: whoosh|pop|click|hit|riser|ding, at: [seconds where something lands], level in dB (-8 unless given)} makes the sound and puts its peak exactly on each moment, on A4 or below. \
+These look at the footage first, which takes about ten times as long as the clip, and need a free model that only the person can download: \
+remove_background {clip, behind: item or color} keeps the person and puts a new background under them; behind_person {clip} copies only the person to the top, so text in between is behind them; \
+blur_background {clip,percent}; focus {clip, at: [across,down] from 0 to 1 in the video or nothing for the face, then: a second place to move the focus to, start, seconds, percent of blur}; \
+haze {clip,percent}; parallax {clip,percent,circle} gives a still picture depth; clean_voice {clips,percent} keeps the voice and removes wind, traffic, fans and echo. \
+follow_face {clip, percent closer} keeps the main face well placed, such as in a vertical video, and needs no download.",
+            inputs(&[
+                ("number", &["start", "seconds", "percent", "from", "to", "level"]),
+                ("string", &["title", "subtitle", "text", "color", "mark", "layout", "corner", "prefix", "suffix", "onto", "name"]),
+                ("boolean", &["top", "copy", "circle"]),
+                ("integer", &["width", "height", "item", "time", "track", "clip", "music", "beats_per_cut", "stagger_frames", "behind"]),
+            ], json!({"version": version,
+                "recipe": {"type": "string", "enum": RECIPES},
                 "area": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"}, "height": {"type": "number"}}},
                 "bars": {"type": "array", "items": {"type": "object", "properties": {"label": {"type": "string"}, "value": {"type": "number"}}}},
-                "item": {"type": "integer"}, "onto": {"type": "string"}, "time": {"type": "integer"}, "width": {"type": "integer"}, "height": {"type": "integer"}, "copy": {"type": "boolean"}, "track": {"type": "integer"},
-                "percent": {"type": "number"}, "clips": {"type": "array", "items": {"type": "integer"}}, "clip": {"type": "integer"},
-                "from": {"type": "number"}, "to": {"type": "number"}, "items": {"type": "array", "items": {"type": "integer"}},
-                "music": {"type": "integer"}, "beats_per_cut": {"type": "integer"}, "stagger_frames": {"type": "integer"}, "name": {"type": "string"},
-                "sound": {"type": "string", "enum": ["whoosh", "pop", "click", "hit", "riser", "ding"]}, "at": {"type": "array", "items": {"type": "number"}}, "level": {"type": "number"}}),
+                "clips": {"type": "array", "items": {"type": "integer"}}, "items": {"type": "array", "items": {"type": "integer"}},
+                "at": {"type": "array", "items": {"type": "number"}}, "then": {"type": "array", "items": {"type": "number"}},
+                "sound": {"type": "string", "enum": ["whoosh", "pop", "click", "hit", "riser", "ding"]}})),
             &["version", "recipe"], true),
         tool("add_captions", "Captions from the transcript. `words` shows a few words at a time with the spoken one in colour (short videos); `lines` makes a normal caption track (long videos).",
             json!({"version": version, "style": {"type": "string", "enum": ["words", "lines"]}, "color": {"type": "string"}, "highlight": {"type": "string"}, "wordsAtATime": {"type": "integer"}, "pop": {"type": "boolean", "description": "Each new group of words pops in"}}),

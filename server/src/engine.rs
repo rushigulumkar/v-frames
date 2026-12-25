@@ -145,6 +145,26 @@ pub struct Engine {
     cut_off: Option<String>,
 }
 
+/// Something slow that the screen shows. Its end is told in every case: done, failed or stopped.
+/// The buttons wait for it.
+pub struct Working<'a> {
+    engine: &'a Engine,
+    what: String,
+    can_stop: bool,
+}
+
+impl Working<'_> {
+    pub fn at(&self, done: f64) {
+        self.engine.announce(json!({"type": "working", "what": self.what, "done": done.clamp(0.0, 0.999), "canStop": self.can_stop}));
+    }
+}
+
+impl Drop for Working<'_> {
+    fn drop(&mut self) {
+        self.engine.announce(json!({"type": "working", "what": self.what, "done": 1.0}));
+    }
+}
+
 impl Engine {
     pub fn open(data: &Path) -> std::io::Result<Arc<Self>> {
         let folders = Folders {
@@ -160,6 +180,7 @@ impl Engine {
             std::fs::create_dir_all(dir)?;
         }
         let cut_off = clear_half_export(&folders);
+        filmcraft_engine::render::maps::keep_in(crate::seeing::folder(data));
         let mut session = Session::default();
         if let Err(e) = session.start_autosave(AutosaveConfig::new(data.join("recovery"))) {
             eprintln!("Recovery copies are off: {e}");
@@ -223,6 +244,11 @@ impl Engine {
         let _ = self.events.send(event);
     }
 
+    /// Show how far something slow is, until the result is dropped.
+    pub fn working(&self, what: impl Into<String>, can_stop: bool) -> Working<'_> {
+        Working { engine: self, what: what.into(), can_stop }
+    }
+
     pub async fn state(self: &Arc<Self>) -> Result<Value> {
         self.with(|s| state(s)).await
     }
@@ -244,11 +270,22 @@ impl Engine {
 
     /// The whole-edit check, before anything is rendered.
     pub async fn review(self: &Arc<Self>) -> Result<Value> {
-        self.with(|s| {
-            let notes = Notes::load(&project_path(s)?)?;
-            review::run(s, &notes)
-        })
-        .await
+        let mut report = self
+            .with(|s| {
+                let notes = Notes::load(&project_path(s)?)?;
+                review::run(s, &notes)
+            })
+            .await?;
+        let mut more = self.check_framing().await?;
+        let engine = self.clone();
+        if !tokio::task::spawn_blocking(move || engine.unseen()).await.map_err(AppError::internal)?.is_empty() {
+            more.push(json!({"level": "fail", "about": "Not looked at", "text": "A cutout or depth effect does nothing yet, because v-frames has not looked at that part of the footage", "second": null}));
+        }
+        if let Some(found) = report["findings"].as_array_mut() {
+            found.append(&mut more);
+        }
+        report["result"] = json!(review::worst(&report["findings"]));
+        Ok(report)
     }
 
     // ---- brief, plan and findings ----
@@ -535,6 +572,7 @@ impl Engine {
         if r.format == Format::H265 && !hardware::gpu().await.encodes_h265 {
             return Err(AppError::bad("H.265 needs a graphics card that can write it, and this computer has none ready. Use H.264 or ProRes."));
         }
+        self.all_seen().await?;
         let gpu = hardware::gpu().await;
         let (device, why) = hardware::choose(r.device.unwrap_or_else(|| hardware::best(gpu)), gpu);
         r.device = Some(device);
@@ -747,6 +785,7 @@ impl Engine {
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let (mut last, mut last_version, mut last_jobs, mut changed) = (String::new(), String::new(), Value::Null, Instant::now());
         let (mut looked, mut short) = (Instant::now(), false);
+        let mut look_ahead = false;
         let (mut unsaved, mut kept) = (None::<Instant>, Instant::now());
         loop {
             tick.tick().await;
@@ -779,6 +818,11 @@ impl Engine {
             if last_version != version {
                 changed = Instant::now();
                 last_version.clone_from(&version);
+                look_ahead = true;
+            }
+            if look_ahead && quiet {
+                look_ahead = false;
+                self.look_ahead();
             }
             if let Some(e) = save_error {
                 changed = Instant::now() + Duration::from_secs(30);
@@ -1228,6 +1272,23 @@ mod tests {
         for bad in ["", "  ", "..", "NUL", "com1.txt"] {
             assert_eq!(clean_name(bad), None, "{bad}");
         }
+    }
+
+    #[tokio::test]
+    async fn the_end_of_slow_work_is_always_told() {
+        let folder = std::env::temp_dir().join(format!("vframes-working-{}", std::process::id()));
+        let engine = Engine::open(&folder).unwrap();
+        let mut events = engine.events.subscribe();
+        let fails = || -> Result<()> {
+            let working = engine.working("Looking", true);
+            working.at(1.0);
+            Err(AppError::bad("It went wrong"))
+        };
+        fails().unwrap_err();
+        let told: Vec<Value> = std::iter::from_fn(|| events.try_recv().ok()).filter(|e| e["type"] == "working").collect();
+        assert_eq!(told.len(), 2, "{told:?}");
+        assert!(told[0]["done"].as_f64().unwrap() < 1.0 && told[1]["done"] == 1.0);
+        let _ = std::fs::remove_dir_all(folder);
     }
 
     #[test]

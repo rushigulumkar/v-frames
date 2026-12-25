@@ -1,20 +1,21 @@
 # v-frames checked against all 121 factors
 
-Checked 2026-12-24. Factor IDs match [VIDEO-EDITING-FACTORS.md](VIDEO-EDITING-FACTORS.md).
+Checked 2026-12-25. Factor IDs match [VIDEO-EDITING-FACTORS.md](VIDEO-EDITING-FACTORS.md).
 
 **How far to trust this:** a "Yes" means the feature is written and connected from the screen to the engine.
 
 - **Tested by machine:** the server compiles and passes its own tests on Linux, Windows and macOS. On each of them a test also starts v-frames as a new user would, makes a project, adds a title and plays it in Chromium, Firefox and WebKit. On Linux a test also runs the whole way through the real server: chat, plan, approval, edits, refused edits, and three finished exports with their checks. It uses a drawn picture and made-up music, and stand-ins for the three AI tools and for two kinds of AI service: Claude's own format, and the one most other services share.
 - **Tested by hand:** exports on one NVIDIA card, in Linux inside Windows; real chats with Claude Code and Antigravity; a made-up voice, turned into text and then into captions; the same voice through a pretend microphone into the chat box, in Chrome; a server that crashed during an export, and started again.
-- **Not tested:** real filmed footage, a real chat with Codex or with any service that needs a key, speech to text on a recorded voice, OpenAI's Responses format, a graphics card in Windows, and most single effects. A person has not scored a finished video yet.
+- **Tested on real footage:** the person, depth and voice techniques and following a face, on six seconds of a NASA interview at 720p, by looking at single frames; the voice cleaner against its maker's own program (nearly identical). The film and repair effects ran only on drawn pictures with a known fault, where they had to remove most of it.
+- **Not tested:** other filmed footage, a real chat with Codex or with any service that needs a key, speech to text on a recorded voice, OpenAI's Responses format, a graphics card in Windows, and most single effects. A person has not scored a finished video yet.
 - The screens were checked in a browser against a small stand-in for the server.
 
 | Group | Yes | Partial | No | AI’s job | Total |
 | --- | --- | --- | --- | --- | --- |
-| Editing factors | 63 | 25 | 5 | 4 | 97 |
+| Editing factors | 77 | 14 | 2 | 4 | 97 |
 | Harness factors | 18 | 6 | 0 | 0 | 24 |
-| **All** | 81 | 31 | 5 | 4 | 121 |
-| First version only: editing | 44 | 4 | 0 | 2 | 50 |
+| **All** | 95 | 20 | 2 | 4 | 121 |
+| First version only: editing | 46 | 2 | 0 | 2 | 50 |
 | First version only: harness | 17 | 5 | 0 | 0 | 22 |
 
 | Word | Meaning |
@@ -30,7 +31,7 @@ Checked 2026-12-24. Factor IDs match [VIDEO-EDITING-FACTORS.md](VIDEO-EDITING-FA
 
 - **Not there yet, editing:** none
 - **Not there yet, harness:** none
-- **To finish, editing:** F06 Rule of Thirds, Headroom & Lead Room; F17 Stock Assets, Music Stems & SFX Packs; F79 De-Esser, De-Reverb & Voice Isolation; F95 Progressive Cut Stages & Multi-Cam Sync
+- **To finish, editing:** F17 Stock Assets, Music Stems & SFX Packs; F95 Progressive Cut Stages & Multi-Cam Sync
 - **To finish, harness:** H02 Look and listen on demand; H20 Review screen; H21 Long jobs; H22 Same input, same output; H24 Test set with human scores
 
 ## The connections between the web app and the server
@@ -92,14 +93,14 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | --- | --- | --- | --- | --- | --- |
 | F01 | Shot Scale & Framing | **Yes** | Clip panel: size, position, turn, fill frame. The AI looks at the shots and saves the size of each with `remember` | The AI judges the size; nothing measures it | 1 |
 | F02 | Focal Length & Lens Compression | **No** | Not there yet | Decided while filming. Build: read the lens from the file's metadata and show it under Materials | 3 |
-| F03 | Depth of Field (DoF) & Bokeh | Partial | Effects tab: camera, bokeh and focus blur; masks through All commands | Needs the person cutout (F27) for a real blurred background | 3 |
-| F04 | Rack Focus | Partial | Blur settings can be animated through the AI tool or All commands | No focus detection. Build: a sharpness reading for each frame | 3 |
+| F03 | Depth of Field (DoF) & Bokeh | **Yes** | Effects tab, Person, depth and voice: blur everything but the person (`blur_background`), or blur by distance (`focus`) | Finds people, not objects. Things of the same colour that touch the person can stay sharp | 3 |
+| F04 | Rack Focus | **Yes** | Recipe `focus`, with a second place to move the focus to; `depth_focus` with keyframes | Distance is estimated from the picture. Footage that is already blurred stays blurred | 3 |
 | F05 | 180° Shutter Rule & Motion Blur | Partial | Effects tab: Transform, with its shutter angle | No check for choppy footage | 2 |
-| F06 | Rule of Thirds, Headroom & Lead Room | Partial | Effects tab: Auto Reframe; safe area lines in the player | No face detection. Build: a face model in Rust that gives Auto Reframe its target | 1 |
+| F06 | Rule of Thirds, Headroom & Lead Room | **Yes** | Effects tab: Keep the face well placed (`follow_face`); the check warns about cut-off faces, no headroom and faces that sit low; safe area lines in the player | Sees faces, not products or animals. Room in front of a look is done by hand | 1 |
 | F07 | Micro-Zoom / Ken Burns / Virtual Push-In | **Yes** | Effects tab: Slow push-in (`push_in`); Animate box in the Clip panel | Nothing known | 1 |
 | F08 | Handheld Micro-Jitter / Camera Shake | **Yes** | Effects tab: Camera Shake, Wiggle | Nothing known | 2 |
 | F09 | Stabilization & Optical Flow | **Yes** | Effects tab: Stabilizer | 2D only | 2 |
-| F10 | Lens Distortion, Chromatic Aberration & Rolling Shutter Fix | Partial | Effects tab: Lens Distortion | No fringe removal or rolling-shutter repair. Build: two new picture effects | 3 |
+| F10 | Lens Distortion, Chromatic Aberration & Rolling Shutter Fix | **Yes** | Effects tab: Lens Distortion, Color Fringe Repair, Rolling Shutter Repair | No lens profiles: values are found by eye. Wobble from vibration stays | 3 |
 
 ### Materials & Assets
 
@@ -109,7 +110,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | F12 | Room Tone | **Yes** | Effects tab: Fill gaps in speech with the sound of the room (`room_tone`) | Uses the quietest second it finds, so a recording that is never quiet has none | 1 |
 | F13 | Adjustment Layers | **Yes** | Effects tab: Adjustment layer (`adjustment_layer`) | Nothing known | 2 |
 | F14 | Compound Clips / Pre-Comps / Nested Sequences | **Yes** | Effects tab: Group (`group`); open it from the list of videos at the top | Nothing known | 2 |
-| F15 | Overlays | Partial | Effects tab: Noise, Light Leaks; your own files with a blend mode | No real film grain | 2 |
+| F15 | Overlays | **Yes** | Effects tab: Film Grain, Noise, Light Leaks; your own files with a blend mode | The grain doesn't copy one certain film stock | 2 |
 | F16 | Alpha-Channel & Matte Assets | **Yes** | Materials: PNG and video with transparency; Track Matte effect | Nothing known | 1 |
 | F17 | Stock Assets, Music Stems & SFX Packs | Partial | Materials: music and sound effects; six built-in effects; Voice tab | No stem splitting and no music library. Build: a stem model as a separate program, like the voice tool | 1 |
 | F18 | LUTs (Look-Up Tables) & Presets/MOGRTs | Partial | Effects tab: add a .cube file and apply it to clips (`lut`) | No saved presets or templates. Build: keep a clip's effects under a name | 2 |
@@ -126,8 +127,8 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | F24 | Anchor / Pivot Point | **Yes** | All commands and the AI tool: `effects.setParam` on the anchor point | No field in the Clip panel yet | 1 |
 | F25 | Parenting & Null Objects | Partial | Effects tab: Group moves several clips together | No invisible controller layer | 2 |
 | F26 | Motion Tracking & Planar Tracking | Partial | All commands: track a mask; Corner Pin effect | Text can't follow an object. Build: copy the tracked mask's path to a text clip's position | 3 |
-| F27 | Rotoscoping / Object Masking | **No** | Not there yet | Build: a person-cutout model such as BiRefNet, saved as a matte video and used with Track Matte | 2 |
-| F28 | Parallax / 2.5D Z-Space Layering | Partial | Effects tab: Basic 3D, Rotate 3D | No camera or depth layers | 3 |
+| F27 | Rotoscoping / Object Masking | **Yes** | Effects tab, Person, depth and voice: a new background (`remove_background`), text behind the person (`behind_person`) | People only; anything else needs a green screen or a mask. The first look takes about ten times the clip's length | 2 |
+| F28 | Parallax / 2.5D Z-Space Layering | **Yes** | Effects tab, Person, depth and voice: depth in a still picture (`parallax`); Basic 3D, Rotate 3D; layers with keyframes | No virtual camera. Above about 4% the edges of near things smear | 3 |
 | F29 | Speed Ramping / Time Remapping | **Yes** | Effects tab: Speed ramp (`speed_ramp`), made of up to 10 small steps | Only for clips without linked sound; not perfectly smooth | 2 |
 
 ### Animations
@@ -176,9 +177,9 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | F54 | Exposure, Lift / Gamma / Gain & Contrast Pivot | **Yes** | Effects tab: Color Grading | No contrast pivot | 1 |
 | F55 | Power Windows / Tracked Relighting Masks | Partial | All commands: masks on colour effects, with tracking | No face detection, and no mask drawing in the player | 2 |
 | F56 | Vignette | **Yes** | Effects tab: Color Grading, Vignette | Nothing known | 2 |
-| F57 | Halation, Bloom & Mist Diffusion Simulation | Partial | Effects tab: glows | No halation | 2 |
-| F58 | Volumetric Fog / Depth-Map Haze | **No** | Not there yet | Build: a depth model, then a haze effect that uses it | 3 |
-| F59 | Deflicker / Flicker Removal | Partial | Effects tab: Remove flicker (`deflicker`), which evens out the brightness of whole frames | Doesn't remove moving bands inside a frame | 3 |
+| F57 | Halation, Bloom & Mist Diffusion Simulation | **Yes** | Effects tab: Halation, glows | None | 2 |
+| F58 | Volumetric Fog / Depth-Map Haze | **Yes** | Effects tab, Person, depth and voice: haze that grows with distance (`haze`) | Distance is estimated. Cables and branches get a soft edge | 3 |
+| F59 | Deflicker / Flicker Removal | **Yes** | Effects tab: Remove flicker (`deflicker`) for whole frames; Flicker Band Repair for bands that travel | Bands need a camera that is nearly still | 3 |
 
 ### Color Correction & Grading
 
@@ -187,7 +188,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | F60 | Color Management & CST | **Yes** | Color Grading, with the engine's camera log conversions | No choice of camera on upload | 1 |
 | F61 | White Balance | **Yes** | Effects tab: Color Grading, temperature and tint | No automatic white balance | 1 |
 | F62 | Shot Matching | **Yes** | All commands and the AI tool: Apply Match; the AI can measure colours | No button yet | 2 |
-| F63 | Color Density (Subtractive) vs. Saturation | Partial | Color Grading curves | No film-density control | 3 |
+| F63 | Color Density (Subtractive) vs. Saturation | **Yes** | Effects tab: Film Density, which protects skin; Color Grading curves | None | 3 |
 | F64 | Skin Tone Alignment & Qualifiers | **Yes** | Color Grading, HSL settings | No colour picker in the player | 2 |
 | F65 | Color Harmony & Split Toning | **Yes** | Color Grading, colour wheels | Shown as numbers, not wheels | 2 |
 | F66 | Video Scopes | **Yes** | Player: Colour graphs, with the red, green and blue levels and a histogram; the AI tool `measure_colour` | The colour circle is measured but not drawn | 1 |
@@ -198,10 +199,10 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
 | F68 | Blend Modes | **Yes** | All commands and the AI tool: blend mode in the opacity setting | No field in the Clip panel yet | 1 |
-| F69 | Light Wrap | **No** | Not there yet | Needs the person cutout first, then a new effect | 3 |
+| F69 | Light Wrap | **Yes** | Added with a new background (`remove_background`); Effects tab: Light Wrap | Makes no contact shadow | 3 |
 | F70 | Mask Feathering & Edge Choke | **Yes** | All commands: mask feather and expansion; key effects | Nothing known | 1 |
 | F71 | Clean Plate, Object/Rig Removal & Screen Replacement | Partial | Effects tab: Clone, Corner Pin | No automatic removal | 3 |
-| F72 | Spatial & Temporal Denoising | Partial | Effects tab: single-frame noise reduction | No noise reduction across frames | 2 |
+| F72 | Spatial & Temporal Denoising | **Yes** | Effects tab: Noise Reduction Across Frames, and single-frame noise reduction | Noise stays where things move fast | 2 |
 | F73 | Midtone Detail & Selective Sharpening | **Yes** | Effects tab: Sharpen, Unsharp Mask | Nothing known | 2 |
 
 ### Audio & Sound Design
@@ -213,7 +214,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | F76 | Audio Ducking / Sidechain Compression | **Yes** | Effects tab: Lower the music under speech (`duck_music`) | Nothing known | 1 |
 | F77 | EQ | **Yes** | Effects tab: equalisers | Nothing known | 1 |
 | F78 | Compression & Limiting | **Yes** | Effects tab: compressor, limiter | Nothing known | 1 |
-| F79 | De-Esser, De-Reverb & Voice Isolation | Partial | Clip panel: Reduce noise; De-esser and De-reverb effects | No AI voice isolation | 1 |
+| F79 | De-Esser, De-Reverb & Voice Isolation | **Yes** | Effects tab, Person, depth and voice: keep only the voice (`clean_voice`); Clip panel: Reduce noise; De-esser and De-reverb effects | Can't tell two speakers apart, and takes out music as well | 1 |
 | F80 | Micro-Fades & Crossfades | **Yes** | Effects tab: Tiny fades on every sound cut (`smooth_sound_cuts`) | Nothing known | 1 |
 | F81 | Beat-Syncing & Reverb/Delay Tails | **Yes** | Materials: beat times; Effects tab: Cut to the beat (`cut_to_beat`) | No help with ending tails | 1 |
 | F82 | Loudness Normalization | **Yes** | Export: -14 LUFS; the file check measures loudness, peaks and one-speaker sound | Its peak reading is the highest sample, not true peak | 1 |

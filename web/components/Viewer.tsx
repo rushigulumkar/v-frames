@@ -12,7 +12,7 @@ const typingIn = (e: KeyboardEvent) => e.target instanceof HTMLElement && (e.tar
 /** The player. `onComment` brings the message box into view. */
 export function Viewer({ onComment }: { onComment: () => void }) {
   const editor = useEditor();
-  const { state, playhead, setPlayhead, seek, fail, selected, edit, command, setDraft } = editor;
+  const { state, seen, playhead, setPlayhead, seek, fail, selected, edit, command, setDraft } = editor;
   const [guides, setGuides] = useState(false);
   const [scopes, setScopes] = useState(false);
   const [picture, setPicture] = useState<string | null>(null);
@@ -27,7 +27,7 @@ export function Viewer({ onComment }: { onComment: () => void }) {
   const wish = useRef("");
   const shown = useRef("");
   const at = Math.min(Math.round(playhead / frame) * frame, Math.max(0, duration - frame));
-  const url = `/api/frame?t=${at}&w=${playing ? 360 : 1080}&v=${state?.version}`;
+  const url = `/api/frame?t=${at}&w=${playing ? 360 : 1080}&v=${state?.version}.${seen}`;
   const load = useCallback(function loadLatest() {
     if (loading.current || wish.current === shown.current) return;
     const next = wish.current;

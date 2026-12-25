@@ -23,7 +23,7 @@ Check the materials for the person's own textures. `look` at the darkest and bri
 
 1. Choose one texture idea for the video. Two at most, such as grain with a rare light leak.
 2. A supplied texture file: place it on a track above the footage with recipe `place` and `onto` "V3", then set `opacity` → `blend`. Dark backgrounds with bright marks: "Screen". Bright paper with dark marks: "Multiply". Mid-grey grain: "Overlay".
-3. Built-in grain: `noise` on an adjustment layer (F13) with a small `amount`.
+3. Built-in grain: `film_grain` on an adjustment layer (F13), with `amount`, `size` and `color`. Use `noise` only for a digital look.
 4. Built-in light leak: `light_leaks` with lower `intensity` and slow `speed`. Use it at a change of scene, not all the time.
 5. Lower the layer's `opacity` until you barely see it, then look at the whole video.
 6. Keep textures below captions and logos.
@@ -33,10 +33,11 @@ Check the materials for the person's own textures. `look` at the darkest and bri
 
 | | Long-form 16:9 | Short-form 9:16 |
 |---|---|---|
-| Grain `amount` | 1 to 3 | 1.5 to 4 |
+| `noise` `amount` | 1 to 3 | 1.5 to 4 |
 | Paper `opacity` | 10 to 25 | 15 to 35 |
 | Dust `opacity` | 10 to 30 | 15 to 40 |
 | Light leak | 1 per chapter, 0.5 to 1.5 s | 1 or 2 in a reel, 0.3 to 0.8 s |
+| `film_grain` `amount` | 10 to 30 | 15 to 40 |
 
 ## What separates good from poor
 
@@ -51,7 +52,7 @@ Check the materials for the person's own textures. `look` at the darkest and bri
 
 ## Limits today
 
-The built-in grain is simple noise, not a film-stock model. Real film grain needs a texture file with rights noted (F96).
+`film_grain` is a model of grain: strongest in the middle tones, different in every frame. It doesn't copy one certain film stock. For that, use a texture file with its rights noted (F96).
 
 ## Done when
 

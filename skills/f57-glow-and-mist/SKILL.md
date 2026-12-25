@@ -23,7 +23,7 @@ Highlights breathe a little, while faces stay clear and text stays sharp.
 1. Apply `wonder_glow` to the clip and set a high `threshold`, so only real lights glow.
 2. Set `radius` wide and `intensity` low. Mode "Screen" is softer than "Add".
 3. Mist look: lower the threshold a little, reduce the intensity, and lift `blacks` slightly in `lumetri`.
-4. Halation look: turn on `use_color` and choose a red-orange, such as #ff5a28, with a small radius and low intensity. This imitates the red edge of film. It isn't an exact copy.
+4. Film halation: apply `halation`. `threshold` decides which lights bleed, `radius` how far, `amount` how much. Keep the red-orange `color`.
 5. Keep captions and logos above the effect.
 6. If the white shirt glows, use a mask on the effect to keep it off the person.
 7. Rays from a window: `volumetric_rays` with a `center` at the light. Use it once, not everywhere.
@@ -35,7 +35,7 @@ Highlights breathe a little, while faces stay clear and text stays sharp.
 | `threshold` | 70 to 85 | 70 to 85 |
 | `intensity` | 10 to 35 | 15 to 45 |
 | `radius` | 2 to 4% of the short side | 2 to 4% |
-| Halation `intensity` | 8 to 20 | 8 to 25 |
+| `halation` `amount` | 15 to 35 | 20 to 45 |
 
 ## What separates good from poor
 
@@ -50,7 +50,7 @@ Highlights breathe a little, while faces stay clear and text stays sharp.
 
 ## Limits today
 
-There is no real film halation. The coloured glow is an approximation. Heavy glow makes the export slower.
+`halation` imitates the red edge of film; it doesn't copy one certain stock. Heavy glow makes the export slower.
 
 ## Done when
 
