@@ -24,6 +24,8 @@ const inUse = (port) =>
     const socket = connect({ port, host: "127.0.0.1" });
     socket.once("connect", () => (socket.destroy(), done(true)));
     socket.once("error", () => done(false));
+    // Linux inside Windows can leave a free port without an answer for minutes
+    socket.setTimeout(1000, () => (socket.destroy(), done(false)));
   });
 
 /** Cargo from PATH, or from where rustup puts it: a terminal opened before the install misses it. */
