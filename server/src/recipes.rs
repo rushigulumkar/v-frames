@@ -316,7 +316,13 @@ fn place(s: &mut Session, item: u64, onto: Option<String>, time: Option<i64>, ex
         Kind::Music => ("A3", false),
         Kind::Sound => ("A4", false),
     };
-    let track = onto.filter(|t| t.starts_with('V') == picture).unwrap_or_else(|| home.into());
+    let length = s.project.item(filmcraft_engine::project::ItemId(item)).map_or(0, |i| i.duration().0);
+    let track = match (onto.filter(|t| t.starts_with('V') == picture), kind, time) {
+        (Some(track), ..) => track,
+        // an effect belongs on its moment: it takes another track rather than a later time
+        (None, Kind::Sound, Some(time)) => crate::sounds::free_track(s, time.max(0), length)?,
+        _ => home.into(),
+    };
     // V1 carries the main sound. A video laid over it comes without its own.
     let with_sound = kind == Kind::Video && track == "V1";
     let mut busy = Vec::new();
@@ -330,7 +336,6 @@ fn place(s: &mut Session, item: u64, onto: Option<String>, time: Option<i64>, ex
     }
     let last = busy.iter().map(|(_, end)| *end).max().unwrap_or(0);
     let wanted = time.unwrap_or(if picture { last } else { 0 }).max(0);
-    let length = s.project.item(filmcraft_engine::project::ItemId(item)).map_or(0, |i| i.duration().0);
     let at = if exact { wanted } else { free_spot(busy, wanted, length) };
     let mut request = json!({"item": item, "track": track, "time": at});
     if with_sound {

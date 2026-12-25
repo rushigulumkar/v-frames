@@ -45,6 +45,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | Delete a material, also from every video that uses it. Undo brings it back | `POST /api/items/{id}/delete` | Materials, Files |
 | Picture, sound shape, beats and shots of a file | `GET /api/items/{id}/thumb`, `waveform`, `beats`, `shots` | Materials |
 | Text to speech | `GET /api/voices`, `POST /api/voices/speak` | Voice |
+| Music, effects and ambience from words | `GET /api/sounds`, `POST /api/sounds/make` | Sounds |
 | Speech to text | `GET` and `POST /api/transcript` | Captions, Words |
 | Captions | `POST /api/captions` | Captions |
 | Switch between the videos of a project, or open a group | `POST /api/video` | Top of the window |
@@ -112,7 +113,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | F14 | Compound Clips / Pre-Comps / Nested Sequences | **Yes** | Effects tab: Group (`group`); open it from the list of videos at the top | Nothing known | 2 |
 | F15 | Overlays | **Yes** | Effects tab: Film Grain, Noise, Light Leaks; your own files with a blend mode | The grain doesn't copy one certain film stock | 2 |
 | F16 | Alpha-Channel & Matte Assets | **Yes** | Materials: PNG and video with transparency; Track Matte effect | Nothing known | 1 |
-| F17 | Stock Assets, Music Stems & SFX Packs | Partial | Materials: music and sound effects; six built-in effects; Voice tab | No stem splitting and no music library. Build: a stem model as a separate program, like the voice tool | 1 |
+| F17 | Stock Assets, Music Stems & SFX Packs | Partial | Materials: music and sound effects; six built-in effects; Voice tab; Sounds tab: instrumental music, effects and ambience from words | No stem splitting and no music library. Build: a stem model as a separate program, like the voice tool | 1 |
 | F18 | LUTs (Look-Up Tables) & Presets/MOGRTs | Partial | Effects tab: add a .cube file and apply it to clips (`lut`) | No saved presets or templates. Build: keep a clip's effects under a name | 2 |
 | F19 | Proxies & Render Cache | **Yes** | Materials: Make playback lighter, for each video | You press it yourself; it doesn't start by itself for 4K | 1 |
 
@@ -209,8 +210,8 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
-| F74 | Micro Sound Effects | **Yes** | Six sounds made by v-frames, in Effects and as recipe `sound_effect`, which puts the peak on the moment; your own files in Materials | Plain sounds. More variety needs your own files | 1 |
-| F75 | Ambience Beds & Foley | **Yes** | Clip panel: Repeat until the video ends (`loop_sound`); room tone | You bring the sounds; there is no library | 2 |
+| F74 | Micro Sound Effects | **Yes** | Six sounds made by v-frames, in Effects and as recipe `sound_effect`, which puts the peak on the moment; effects from words in Sounds; your own files in Materials | The built-in sounds are plain. Sounds from words need a graphics card with 8 GB and take about a minute each | 1 |
+| F75 | Ambience Beds & Foley | **Yes** | Clip panel: Repeat until the video ends (`loop_sound`); room tone; the ambience of a place from words in Sounds | Made ambience has one channel, so it isn't wide. There is no library | 2 |
 | F76 | Audio Ducking / Sidechain Compression | **Yes** | Effects tab: Lower the music under speech (`duck_music`) | Nothing known | 1 |
 | F77 | EQ | **Yes** | Effects tab: equalisers | Nothing known | 1 |
 | F78 | Compression & Limiting | **Yes** | Effects tab: compressor, limiter | Nothing known | 1 |

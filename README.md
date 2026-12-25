@@ -19,6 +19,7 @@ The rules behind it are in [VISION.md](VISION.md).
 - **Projects:** rename, delete and bring back; keep versions with a name and go back to one; unsaved changes come back after a crash.
 - **Finding footage:** search what was noted, said or named in your files.
 - **Sound effects:** six built-in ones, placed on the moment, and your own files.
+- **Music and sounds from words:** describe background music, a sound effect or the ambience of a place, and it is made on your computer. This is optional and needs a graphics card with 8 GB of memory: [how to get it](#music-and-sounds-from-words).
 - **Export:** H.264, H.265 or ProRes, on the graphics card when the computer has one that works, or on the CPU. Every finished file is checked for faults.
 - **Chat:** the first screen. Say what you want and drop your files in. Claude, OpenAI, Gemini, OpenRouter, Ollama or another service answers with your own key, or Claude Code, Codex or Antigravity with your own account. It shows you a plan, edits the timeline once you approve, compares its work and fixes faults. Any other tool can connect through MCP.
 - **God, the operator:** you never choose a skill. [One skill](skills/god/SKILL.md) works out from your words what the job needs, picks from [a written skill for each of the 121 factors](skills/README.md), runs the stages and checks the quality. You decide what you want; it manages the work.
@@ -50,6 +51,19 @@ Then open <http://localhost:3012>. `npm run dev` starts the Rust server and the 
 **The first start takes 10 to 30 minutes**, because it downloads and builds the editing engine. Until it is ready, the page says so, then opens the editor by itself. After that it starts in seconds.
 
 Optional, for the voices: `pip install pocket-tts "tokenizers<1"`. If your system doesn't let pip install programs, as on macOS with Homebrew and on newer Linux, use [uv](https://docs.astral.sh/uv/): `uv tool install pocket-tts --with "tokenizers<1"`.
+
+### Music and sounds from words
+
+Optional. It uses [audio.cpp](https://github.com/0xShug0/audio.cpp), a separate free program, and two free models. Together they take about 12 GB on the disk. This was only tried with an NVIDIA card with 8 GB of memory, in Linux inside Windows.
+
+1. Make the folders `data/sound-maker/app` and `data/sound-maker/models`.
+2. From [audio.cpp's releases](https://github.com/0xShug0/audio.cpp/releases), get the server for your system and graphics card. For NVIDIA cards also get the file with `cudart` in its name and the same CUDA version. Unpack them into `app`, so that `audiocpp_server` is directly inside it.
+3. Put the models you want into `models`. Their names must start with `ace-step` (music) and `moss-soundeffect` (sound effects and ambience), and end with `.gguf`. v-frames was tried with ACE-Step 1.5 turbo and MOSS-SoundEffect v2, both in the size `q8_0`, from [audio.cpp's collection](https://huggingface.co/audio-cpp/audio.cpp-gguf).
+4. In the Editor, open **Sounds**. The AI in the chat can use it too.
+
+On Linux, version 0.9.9 for NVIDIA cards also asks for `libnccl.so.2`, which it doesn't bring. It is only used with several graphics cards. NVIDIA offers it in the package `nvidia-nccl-cu12` on PyPI; the file would go into `app` too, but this was not tried: the test used an empty stand-in for it.
+
+One sound is made at a time, and never during an export, because both need the graphics card. Two minutes after the last sound, the program is stopped and the card is free again.
 
 ### Connect an AI
 
@@ -88,7 +102,7 @@ The rules the server keeps:
 - An edit list is one undo step. If one part fails, nothing changes.
 - An edit based on an old version of the project is refused.
 - The AI's edits wait until a person approves its plan, and only a person can export.
-- The AI gets no web or export tools from v-frames, and opens no files. A voiceover is the only file it can make.
+- The AI gets no web or export tools from v-frames, and opens no files. Voiceovers and sounds are the only files it can make.
 - Only this computer can connect.
 
 ## AI tools, keys and logins
@@ -132,6 +146,7 @@ These bring smaller libraries of their own. [THIRD-PARTY-NOTICES.txt](THIRD-PART
   - Depth: [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2), Apache-2.0. Its larger versions may not be used for business, so v-frames doesn't offer them.
   - Cleaning a voice: [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet) by Hendrik Schröter, MIT or Apache-2.0.
   - Finding faces: [YuNet](https://github.com/opencv/opencv_zoo) by Shiqi Yu and others, MIT. It comes with v-frames, in [server/models/face](server/models/face).
+- [audio.cpp](https://github.com/0xShug0/audio.cpp), for making music and sounds: Apache-2.0. The models are [ACE-Step 1.5](https://huggingface.co/ACE-Step/Ace-Step1.5) for music, MIT, and [MOSS-SoundEffect v2](https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0) by the OpenMOSS team for effects and ambience, Apache-2.0.
 - [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), the typeface of the web app, under the SIL Open Font License 1.1. Next.js fetches it from Google Fonts while building and serves it from your computer.
 - [Whisper](https://github.com/openai/whisper) by OpenAI, for speech to text: MIT, and its models Apache-2.0 or MIT.
 - Claude Code by Anthropic, Codex by OpenAI and Antigravity by Google, for the chat.

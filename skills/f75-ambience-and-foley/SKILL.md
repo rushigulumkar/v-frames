@@ -19,7 +19,7 @@ Each place can be heard, and nobody thinks about it.
 
 1. `look` at each scene. What would you hear there? Name 1 background and at most 3 actions.
 2. `listen`: does the footage have usable sound of its own? Real sound beats a library.
-3. Check the materials for supplied ambience, and list what is missing.
+3. Check the materials for supplied ambience, and list what is missing. `make_sound` can make a place or a single action from words, if the sound maker is installed.
 
 ## Steps
 
