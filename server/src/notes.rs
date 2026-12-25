@@ -73,6 +73,14 @@ pub struct Shot {
     pub end: f64,
     pub picture: String,
     pub sound: String,
+    /// The material it comes from, and where in it the shot begins, in seconds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<f64>,
+    /// What is missing for this shot, and what to do about it.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub gap: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]

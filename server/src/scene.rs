@@ -84,6 +84,10 @@ pub async fn prepare(engine: &Arc<Engine>, recipe: &mut Recipe, version: &mut Op
             *found = engine.follow_spot(*clip, *at, *size).await?;
             Ok(())
         }
+        Recipe::OnSurface { clip, corners, second, found, .. } => {
+            *found = engine.follow_surface(*clip, *corners, *second).await?;
+            Ok(())
+        }
         Recipe::SavedTitle { name, title, .. } => {
             *title = Some(Box::new(engine.title(name)?));
             Ok(())

@@ -26,8 +26,10 @@ Make two lists from your notes: the parts of the story with their needs, and the
 3. Then fill the easy parts. Give every remaining shot one place only.
 4. Check neighbours: size, direction, place and colour should change or continue on purpose (F01, F86).
 5. If two parts want the same shot, give it to the more important one, and use another moment of the same file for the other.
-6. List the gaps honestly: "Part 4 has no picture of the oven". Offer ways out: a close crop, a graphic, a still, new filming, or cutting the part.
-7. Save the table with `remember`, and put big changes into a new `propose_plan`.
+6. List the gaps honestly, each as a shot with `gap` instead of `item`: "Part 4 has no picture of the oven". Offer ways out: a close crop, a graphic, a still, new filming, or cutting the part.
+7. Send the whole table with `propose_plan`. Every shot has its `item` and `from`, the second of the file where it begins.
+8. Read the answer: `problems` names repeated moments, holes and files that are too short. `notUsed` names good moments from your notes that the plan leaves out. Correct and propose again before you stop.
+9. After the first cut, run `check_plan`. It says for each shot whether it is there, moved, from another part of the file, or missing.
 
 ## Starting values
 
@@ -47,11 +49,11 @@ Make two lists from your notes: the parts of the story with their needs, and the
 
 ## Check
 
-Go through the table: each part has a file and seconds, no source range appears twice, the total length fits. After the first cut, compare the timeline with the table.
+`propose_plan` answers without `problems`, or you can give a reason for each. After the first cut, `check_plan` shows no missing shot, and every clip in `notPlanned` is there on purpose.
 
 ## Limits today
 
-No tool does this choice or finds duplicates for you. The quality depends on how well the footage was studied.
+The choice is yours. The tools find repeated seconds of one file, not two files that look alike. The quality depends on how well the footage was studied.
 
 ## Done when
 

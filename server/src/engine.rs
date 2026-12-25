@@ -21,9 +21,11 @@ use crate::error::{AppError, Result};
 use crate::hardware::{self, Device};
 use crate::maker::{self, Maker};
 use crate::materials::{self, Kind};
-use crate::notes::Notes;
+use crate::notes::{Notes, Plan};
+use crate::past::Past;
 use crate::policy;
 use crate::review;
+use crate::shots;
 use crate::taste::{self, Memory};
 
 /// Ticks in one second (the engine's exact media time).
@@ -141,6 +143,8 @@ pub struct Engine {
     waveforms: Mutex<HashMap<(u64, u64), Arc<Vec<u8>>>>,
     running: Mutex<HashMap<u64, Running>>,
     checked: Mutex<BTreeMap<u64, Value>>,
+    /// The earlier version that is compared with the project now.
+    pub past: Mutex<Option<Arc<Past>>>,
     /// Whether a finished video opens, by its name and size.
     opens: Mutex<HashMap<(String, u64), bool>>,
     /// The export v-frames was writing when it last stopped.
@@ -198,6 +202,7 @@ impl Engine {
             waveforms: Mutex::default(),
             running: Mutex::default(),
             checked: Mutex::default(),
+            past: Mutex::default(),
             opens: Mutex::default(),
             cut_off,
             maker: Maker::default(),
@@ -205,7 +210,7 @@ impl Engine {
     }
 
     /// A command that panicked has already been rolled back by the engine, so the lock stays usable.
-    fn lock(&self) -> MutexGuard<'_, Session> {
+    pub fn lock(&self) -> MutexGuard<'_, Session> {
         self.session.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -353,6 +358,27 @@ impl Engine {
             .await?;
         self.announce(json!({"type": "notes", "notes": notes}));
         Ok(notes)
+    }
+
+    /// Keep the AI tool's plan and wait for the person. Gives back what is wrong with it.
+    pub async fn propose(self: &Arc<Self>, plan: Plan) -> Result<Value> {
+        let found = self
+            .with({
+                let plan = plan.clone();
+                move |s| shots::check(s, &plan, &Notes::load(&project_path(s)?)?)
+            })
+            .await?;
+        self.change_notes(move |n| Ok(n.plan = Some(plan))).await?;
+        Ok(found)
+    }
+
+    /// Where each shot of the plan is in the open video.
+    pub async fn planned_shots(self: &Arc<Self>) -> Result<Value> {
+        self.with(|s| {
+            let plan = Notes::load(&project_path(s)?)?.plan.ok_or_else(|| AppError::bad("There is no plan yet"))?;
+            shots::compare(s, &plan)
+        })
+        .await
     }
 
     /// The open project's name.

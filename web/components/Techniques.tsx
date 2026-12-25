@@ -14,13 +14,16 @@ let known: EffectInfo[] | null = null;
 /** Plain names for effects that the engine calls by another program's names. */
 const NAMES: Record<string, string> = { warp_stabilizer: "Stabilizer", ultra_key: "Green Screen Key", morph_cut: "Smooth Cut" };
 
+/** They tie clips to a controller, which the button under Layers does. */
+const INSIDE = ["controller", "follows_controller"];
+
 export function useEffects() {
   const { command } = useEditor();
   const [effects, setEffects] = useState(known ?? []);
   useEffect(() => {
     if (known) return;
     void command("effects.list", { detail: true }).then((r) => {
-      if (r) setEffects((known = (r.result as EffectInfo[]).map((e) => ({ ...e, name: NAMES[e.id] ?? e.name }))));
+      if (r) setEffects((known = (r.result as EffectInfo[]).filter((e) => !INSIDE.includes(e.id)).map((e) => ({ ...e, name: NAMES[e.id] ?? e.name }))));
     });
   }, [command]);
   return effects;
@@ -30,7 +33,7 @@ export function useEffects() {
 const SOUNDS = { whoosh: "Whoosh, for a movement", pop: "Pop, for something small", click: "Click, for a button", hit: "Hit, for the big moment", riser: "Riser, 2 seconds up to the moment", ding: "Ding, for a result" };
 
 export function Techniques() {
-  const { selected, clips, items, recipe, edit, tell, playhead } = useEditor();
+  const { selected, select, clips, items, recipe, edit, tell, playhead } = useEditor();
   const effects = useEffects();
   const [search, setSearch] = useState("");
   const [zoom, setZoom] = useState(15);
@@ -53,6 +56,15 @@ export function Techniques() {
 
   const apply = async (effect: EffectInfo) => {
     if (await edit(`Add ${effect.name}`, { id: "effects.apply", params: { clips: selected, effect: effect.id } })) tell(`${effect.name} added. Change it under Clip.`);
+  };
+
+  const has = (id: number, effect: string) => clips.get(id)?.clip.effects.some((e) => e.effect === effect);
+  const tied = pictures.some((id) => has(id, "follows_controller") || has(id, "controller"));
+  const control = async () => {
+    const r = await recipe("controller", { clips: pictures });
+    if (!r) return;
+    select(r.added);
+    tell("Change position, size or rotation of the controller under Clip, and all of them go along");
   };
 
   return (
@@ -96,6 +108,18 @@ export function Techniques() {
         <span>Group the selected clips into one</span>
         <Action disabled={selected.length < 2} onPress={() => recipe("group", { clips: selected, name: "Group" })}>
           Group
+        </Action>
+      </div>
+      <div className="technique">
+        <span>One controller that moves the selected clips together</span>
+        <Action disabled={!pictures.length} onPress={control}>
+          Add
+        </Action>
+      </div>
+      <div className="technique">
+        <span>Let the selected clips move on their own again</span>
+        <Action disabled={!tied} onPress={async () => (await recipe("release_controller", { clips: pictures })) && tell("These clips move on their own again")}>
+          Release
         </Action>
       </div>
 

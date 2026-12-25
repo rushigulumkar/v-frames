@@ -36,7 +36,15 @@ export interface Pointing {
   points?: [number, number][];
   /** Two clicks: opposite corners of an area. */
   area?: boolean;
+  /** This many places, and it is done. */
+  most?: number;
   done: (points: [number, number][]) => void;
+}
+
+/** An earlier version that is shown beside the video. */
+export interface Compared {
+  id: number;
+  name: string;
 }
 
 const LAST_AI = "v-frames.ai";
@@ -52,6 +60,7 @@ function useEditorState() {
   const [seen, setSeen] = useState(0);
   const [looks, setLooks] = useState<SavedLook[]>([]);
   const [pointing, setPointing] = useState<Pointing | null>(null);
+  const [compared, setCompared] = useState<(Compared & { opened: string }) | null>(null);
   const [notices, setNotices] = useState<Notice[]>([]);
   const [selected, select] = useState<number[]>([]);
   const [playhead, setPlayhead] = useState(0);
@@ -314,6 +323,9 @@ function useEditorState() {
     agents, setAgents, lookForAgents, ready, tool, setTool,
     clips, items, tell, fail, refresh, readAll, act, edit, recipe, command, switchProject, projects, draft, setDraft,
     looks, setLooks, pointing, setPointing,
+    /** Only while the project it belongs to is open. */
+    compared: compared && compared.opened === state?.opened ? compared : null,
+    compare: (version: Compared | null) => setCompared(version && state ? { ...version, opened: state.opened } : null),
   };
 }
 

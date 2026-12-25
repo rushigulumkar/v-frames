@@ -158,6 +158,17 @@ progress { width: 100%; }
 .stage { flex: 1; min-height: 0; margin: 14px; container-type: size; display: grid; place-items: center; }
 .picture { position: relative; width: min(100cqw, 100cqh * var(--ratio)); background: #000; display: grid; place-items: center; }
 .picture img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage[data-two] { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 10px; }
+.stage[data-two] .picture { width: min(50cqw - 5px, 100cqh * var(--ratio)); }
+/* two wide pictures are larger one above the other, unless the room is wider than they are */
+@container (max-aspect-ratio: 16/9) {
+  .stage[data-two="wide"] .picture { width: min(100cqw, (50cqh - 5px) * var(--ratio)); }
+}
+.which { position: absolute; top: 8px; left: 8px; z-index: 1; padding: 2px 8px; border-radius: 5px; background: rgb(0 0 0 / 0.7); color: #fff; font-size: 13px; }
+.differences { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 10px 14px 0; font-size: 13px; }
+.differences p { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.differences ul { position: absolute; z-index: 5; right: 0; left: 0; max-height: 40vh; overflow: auto; margin-top: 6px; padding: 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--raised); }
+.differences li button { width: 100%; text-align: left; white-space: normal; }
 .picture p { padding: 20px; text-align: center; color: #b5aa92; max-width: 36ch; }
 .point, .point:hover:not(:disabled) { background: none; }
 .point { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border-radius: 0; background: none; cursor: crosshair; box-shadow: inset 0 0 0 2px var(--bright); }
@@ -291,6 +302,8 @@ progress { width: 100%; }
 .plan, .setup { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 5px; }
 .setup > * + * { margin-top: 8px; }
 .plan li { display: grid; grid-template-columns: 76px 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.plan img { display: block; margin-top: 4px; border-radius: 3px; object-fit: cover; }
+.plan em button { margin-left: 4px; padding: 0 6px; }
 .plan em { display: block; font-style: normal; font-size: 13px; color: var(--quiet); }
 summary { cursor: pointer; }
 .composer { flex: none; display: grid; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }

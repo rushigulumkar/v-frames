@@ -28,7 +28,7 @@ use crate::voice;
 
 pub const TOOLS: &[&str] = &[
     "get_project", "get_transcript", "find_commands", "edit", "recipe", "save_look", "add_captions", "look", "measure_colour", "listen", "find_beats",
-    "find_footage", "find_shots", "study_material", "compare", "check_edit", "propose_plan", "remember", "learn_taste", "undo_my_last_edit",
+    "find_footage", "find_shots", "study_material", "compare", "check_edit", "propose_plan", "check_plan", "remember", "learn_taste", "undo_my_last_edit",
     "find_skills", "read_skill", "save_brief", "speech_to_text", "make_voiceover", "make_sound",
     "find_free_media", "find_matches",
 ];
@@ -39,7 +39,7 @@ const RECIPES: &[&str] = &[
     "loop_sound", "smooth_gradients", "deflicker", "room_tone", "sound_effect", "remove_background", "behind_person", "blur_background", "focus",
     "haze", "parallax", "follow_face", "clean_voice",
     "light_face", "follow_object", "draw_line", "morph", "look", "saved_title",
-    "object_wipe", "smooth_cut", "match_cut", "remove_thing", "split_music",
+    "object_wipe", "smooth_cut", "match_cut", "remove_thing", "split_music", "controller", "release_controller", "on_surface",
 ];
 
 /// How long an AI waits for speech to become text before it is told to come back later.
@@ -170,6 +170,18 @@ impl Tools {
             "study_material" => text(&engine.study(read::<Item>(args)?.item).await?),
             "compare" => {
                 let wanted: Moment = read(args)?;
+                if let Some(ago) = wanted.versions_ago {
+                    let all = engine.versions(&engine.project_name().await?)?;
+                    let version = ago.checked_sub(1).and_then(|i| all.get(i)).ok_or_else(|| AppError::bad(format!("There are {} earlier versions. 1 is the newest.", all.len())))?;
+                    let time = Some((wanted.second.max(0.0) * TICKS_PER_SECOND) as i64);
+                    let mut found = engine.differences(version.id).await?;
+                    found["keptBefore"] = json!(version.label.why);
+                    let mut answer = text(&found);
+                    for (when, picture) in [("In that version", engine.frame_of_version(version.id, time, 512).await?), ("Now", engine.frame(time, 512).await?)] {
+                        answer.extend([json!({"type": "text", "text": format!("{when}, at {} seconds:", wanted.second)}), jpeg(&picture)]);
+                    }
+                    return Ok(answer);
+                }
                 let before = self.before.lock().unwrap_or_else(PoisonError::into_inner).clone().ok_or_else(|| AppError::bad("You have made no edit to compare yet"))?;
                 let time = Some((wanted.second.max(0.0) * TICKS_PER_SECOND) as i64);
                 let pictures = [("Before your last edit", engine.frame_of(Some(before), time, 512).await?), ("Now", engine.frame(time, 512).await?)];
@@ -218,9 +230,15 @@ impl Tools {
                     return Err(AppError::bad("A plan needs a summary and 1 to 200 shots"));
                 }
                 plan.approval = Approval::Waiting;
-                engine.change_notes(move |n| Ok(n.plan = Some(plan))).await?;
-                text(&json!("The person can see the plan now. Stop here and wait for their answer."))
+                let mut found = engine.propose(plan).await?;
+                found["next"] = json!(if found["problems"].as_array().is_some_and(|p| !p.is_empty()) {
+                    "The person can see the plan now, but it has problems. Correct them and propose it again, or tell the person why they are meant. Then stop and wait for their answer."
+                } else {
+                    "The person can see the plan now. Stop here and wait for their answer."
+                });
+                text(&found)
             }
+            "check_plan" => text(&engine.planned_shots().await?),
             "remember" => {
                 let finding: Finding = read(args)?;
                 engine.change_notes(move |n| n.remember(finding)).await?;
@@ -401,6 +419,8 @@ struct Look {
 #[derive(Deserialize)]
 struct Moment {
     second: f64,
+    /// 1 is the newest version that was kept.
+    versions_ago: Option<usize>,
 }
 
 #[derive(Deserialize)]
@@ -470,7 +490,7 @@ fn overview(s: &mut Session) -> Result<Value> {
                     .flatten()
                     .map(|c| {
                         let extra: Vec<&Value> =
-                            c["effects"].as_array().into_iter().flatten().map(|e| &e["effect"]).filter(|e| !["motion", "opacity", "volume", "channel_volume", "panner"].iter().any(|n| *e == n)).collect();
+                            c["effects"].as_array().into_iter().flatten().map(|e| &e["effect"]).filter(|e| !["motion", "opacity", "volume", "channel_volume", "panner", "controller", "follows_controller"].iter().any(|n| *e == n)).collect();
                         json!({
                             "clip": c["clip"], "item": c["item"], "name": c["name"], "start": seconds(&c["start"]), "end": seconds(&c["end"]),
                             "startTicks": c["start"], "sourceStart": seconds(&c["sourceIn"]), "speed": c["speed"], "effects": extra,
@@ -568,6 +588,8 @@ smooth_cut {clip, frames: 8 unless given} hides a jump between two takes of the 
 match_cut {clip, item, second, seconds, zoom, shift} puts a shot found with find_matches right after the clip. \
 remove_thing {clip, area around the thing with a little room, second: when it is there, clean_second: a second of a still shot when it is not there} covers something small that stands still, such as a sign, cable or stain, and goes along with a moving camera. Without clean_second it fills the place, which needs a free model that only the person can download. \
 split_music {clips} takes a song apart into drums, bass, melody and vocals, each on its own track, and switches the song off; it takes about half as long as the song and needs a free model too. \
+on_surface {clip: the footage, item: a picture or video, corners: [[across,down],...] of the flat surface in the video from 0 to 1, always top left, top right, bottom right, bottom left, second: when the corners are there} puts the material on a screen, page, sign or wall and follows it with its perspective, and needs no download. Look at that second first and mark the corners exactly. `lostAt` in its answer is where it lost the surface. \
+controller {clips} adds one empty clip above them that they all follow: change or keyframe its motion, and the clips move, turn and grow together around its middle, each keeping its own movement. release_controller {clips} lets them go again. \
 Saved with save_look: look {clips, name} gives clips a saved look; saved_title {name, start, texts} adds a saved title with other words. \
 While get_project says pictureLocked, footage can't be cut, moved, added or removed; titles, colour, effects and sound can still change.",
             inputs(&[
@@ -585,6 +607,7 @@ While get_project says pictureLocked, footage can't be cut, moved, added or remo
                 "bars": {"type": "array", "items": {"type": "object", "properties": {"label": {"type": "string"}, "value": {"type": "number"}}}},
                 "clips": {"type": "array", "items": {"type": "integer"}}, "items": {"type": "array", "items": {"type": "integer"}},
                 "shift": {"type": "array", "items": {"type": "number"}}, "at": {"type": "array", "items": {"type": "number"}}, "then": {"type": "array", "items": {"type": "number"}},
+                "corners": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "array", "items": {"type": "number"}}},
                 "sound": {"type": "string", "enum": ["whoosh", "pop", "click", "hit", "riser", "ding"]}})),
             &["version", "recipe"], true),
         tool("save_look", "Keep a clip's colour and effects, or a whole title with its design and movement, under a name for every project. Use it when the person likes one, then use it again with the recipes look and saved_title.",
@@ -603,13 +626,17 @@ While get_project says pictureLocked, footage can't be cut, moved, added or remo
             json!({"search": {"type": "string", "description": "A few plain words, such as: hands dough close-up"}}), &["search"], false),
         tool("find_shots", "Where a video cuts from shot to shot. Use it to copy a reference video's rhythm.", item.clone(), &["item"], false),
         tool("study_material", "Measure one material once and keep the result with the project: its size, shots, loudest seconds, quiet stretches and tempo. Then look at its shots and save what each one shows with remember.", item, &["item"], false),
-        tool("compare", "The same moment before and after your last edit, as two pictures. Use it to decide whether the edit made the video better.",
-            json!({"second": {"type": "number"}}), &["second"], false),
+        tool("compare", "The same moment before and after your last edit, as two pictures. Use it to decide whether the edit made the video better. With `versions_ago` it compares with an earlier version of the whole project instead, and lists every difference: one is kept before each message the person sends.",
+            json!({"second": {"type": "number"}, "versions_ago": {"type": "integer", "minimum": 1, "description": "1 is the newest version that was kept, 2 the one before it"}}), &["second"], false),
         tool("check_edit", "Check the whole edit before it is exported: black gaps, flashes, missing captions, a weak opening, slow pace, text under the apps' buttons, missing files and licences.", json!({}), &[], false),
-        tool("propose_plan", "Show the person your plan shot by shot. Edits are refused until they approve it.",
+        tool("propose_plan", "Show the person your plan shot by shot, each with its exact moment in the material. Edits are refused until they approve it. Answers with what is wrong, such as a moment used twice or a file that is too short, and with noted moments the plan leaves out.",
             json!({"summary": {"type": "string"}, "shots": {"type": "array", "items": {"type": "object", "properties": {
-                "start": {"type": "number"}, "end": {"type": "number"}, "picture": {"type": "string"}, "sound": {"type": "string"}}, "required": ["start", "end", "picture"]}}}),
+                "start": {"type": "number"}, "end": {"type": "number"}, "picture": {"type": "string"}, "sound": {"type": "string"},
+                "item": {"type": "integer", "description": "The material this shot comes from"},
+                "from": {"type": "number", "description": "The second of the material at which it begins"},
+                "gap": {"type": "string", "description": "Only without an item: what is missing, and what you will do about it, such as a title or a close crop"}}, "required": ["start", "end", "picture"]}}}),
             &["summary", "shots"], true),
+        tool("check_plan", "Where each planned shot is in the video now: there, moved, another part of the file, or missing. Also names clips that are in no shot of the plan. Use it after the first cut.", json!({}), &[], false),
         tool("remember", "Save something you learned about the footage, so you don't have to look again.",
             json!({"text": {"type": "string"}, "item": {"type": "integer"}, "second": {"type": "number"},
                 "size": {"type": "string", "enum": ["wide", "medium", "medium_close_up", "close_up", "insert"], "description": "How large the subject is. Give it for every shot"}}), &["text"], true),

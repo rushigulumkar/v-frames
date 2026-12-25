@@ -245,7 +245,7 @@ fn alike(one: &Look, other: &Look, place: Vec2, reach: f64, moved: &Affine) -> f
     if a < 1e-5 || b < 1e-5 { 0.0 } else { (ab / n - a1 * b1 / n / n) / (a * b).sqrt() }
 }
 
-fn sample(of: &Look, p: Vec2) -> f32 {
+pub fn sample(of: &Look, p: Vec2) -> f32 {
     let (x, y) = (p.x.clamp(0.0, of.0 as f64 - 1.001), p.y.clamp(0.0, of.1 as f64 - 1.001));
     let (i, j, u, v) = (x as usize, y as usize, x.fract() as f32, y.fract() as f32);
     let at = |i: usize, j: usize| of.2[j.min(of.1 - 1) * of.0 + i.min(of.0 - 1)];
@@ -268,7 +268,7 @@ fn calm(way: &[(i64, [f64; 2])]) -> Vec<(i64, [f64; 2])> {
 }
 
 /// Leave out every key that the others already say, up to `off` pixels.
-fn fewer(way: &[(i64, [f64; 2])], off: f64) -> Vec<(i64, [f64; 2])> {
+pub fn fewer(way: &[(i64, [f64; 2])], off: f64) -> Vec<(i64, [f64; 2])> {
     let (Some(first), Some(last)) = (way.first(), way.last()) else { return Vec::new() };
     if way.len() < 3 {
         return way.to_vec();

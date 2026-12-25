@@ -6,17 +6,17 @@ Checked 2026-12-25. Factor IDs match [VIDEO-EDITING-FACTORS.md](VIDEO-EDITING-FA
 
 - **Tested by machine:** the server compiles and passes its own tests on Linux, Windows and macOS. On each of them a test also starts v-frames as a new user would, makes a project, adds a title and plays it in Chromium, Firefox and WebKit. On Linux a test also runs the whole way through the real server: chat, plan, approval, edits, refused edits, and three finished exports with their checks. It uses a drawn picture and made-up music, and stand-ins for the three AI tools and for two kinds of AI service: Claude's own format, and the one most other services share.
 - **Tested by hand:** exports on one NVIDIA card, in Linux inside Windows; real chats with Claude Code and Antigravity; a made-up voice, turned into text and then into captions; the same voice through a pretend microphone into the chat box, in Chrome; a server that crashed during an export, and started again.
-- **Tested on real footage:** the person, depth and voice techniques and following a face, on six seconds of a NASA interview at 720p, by looking at single frames; the voice cleaner against its maker's own program (nearly identical). Titles that follow something, on that interview and on people walking past a security camera; the light on a face; the check for choppy files, on files with and without the fault; lens details, on five photos from five cameras, against another reader. Splitting a song, against another build of the same model (nearly identical). Wipes behind people who walk past, smooth cuts between two takes of that interview, taking out a tripod and a table, and matching shots, on that footage and on sample videos of cars and people, by looking at single frames. The film and repair effects ran only on drawn pictures with a known fault, where they had to remove most of it.
+- **Tested on real footage:** the person, depth and voice techniques and following a face, on six seconds of a NASA interview at 720p, by looking at single frames; the voice cleaner against its maker's own program (nearly identical). Titles that follow something, on that interview and on people walking past a security camera; the light on a face; the check for choppy files, on files with and without the fault; lens details, on five photos from five cameras, against another reader. Splitting a song, against another build of the same model (nearly identical). Wipes behind people who walk past, smooth cuts between two takes of that interview, taking out a tripod and a table, and matching shots, on that footage and on sample videos of cars and people, by looking at single frames. Putting a picture on a flat surface was measured on 14 phone videos with corners marked by hand, for their first 3 seconds at 1280 pixels wide: usually 2 to 5 pixels off, and lost in one with fast, blurred movement. The film and repair effects ran only on drawn pictures with a known fault, where they had to remove most of it.
 - **Not tested:** other filmed footage, a real chat with Codex or with any service that needs a key, speech to text on a recorded voice, OpenAI's Responses format, a graphics card in Windows, and most single effects. A person has not scored a finished video yet.
 - The screens were checked in a browser against a small stand-in for the server.
 
 | Group | Yes | Partial | No | AI’s job | Total |
 | --- | --- | --- | --- | --- | --- |
-| Editing factors | 89 | 4 | 0 | 4 | 97 |
-| Harness factors | 18 | 6 | 0 | 0 | 24 |
-| **All** | 107 | 10 | 0 | 4 | 121 |
+| Editing factors | 91 | 2 | 0 | 4 | 97 |
+| Harness factors | 20 | 4 | 0 | 0 | 24 |
+| **All** | 111 | 6 | 0 | 4 | 121 |
 | First version only: editing | 48 | 0 | 0 | 2 | 50 |
-| First version only: harness | 17 | 5 | 0 | 0 | 22 |
+| First version only: harness | 18 | 4 | 0 | 0 | 22 |
 
 | Word | Meaning |
 | --- | --- |
@@ -32,7 +32,7 @@ Checked 2026-12-25. Factor IDs match [VIDEO-EDITING-FACTORS.md](VIDEO-EDITING-FA
 - **Not there yet, editing:** none
 - **Not there yet, harness:** none
 - **To finish, editing:** none
-- **To finish, harness:** H02 Look and listen on demand; H20 Review screen; H21 Long jobs; H22 Same input, same output; H24 Test set with human scores
+- **To finish, harness:** H02 Look and listen on demand; H21 Long jobs; H22 Same input, same output; H24 Test set with human scores
 
 ## The connections between the web app and the server
 
@@ -131,8 +131,8 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | F22 | Anticipation, Overshoot & Follow-Through | **Yes** | Effects tab: Pop in, which passes 100% and settles (`pop_in`) | One strength only | 1 |
 | F23 | Directional / Shutter Motion Blur | **Yes** | Effects tab: Motion Blur follows the clip's own movement, also on titles; Directional Blur and Transform | Movement inside the footage isn't seen. Added clip by clip | 2 |
 | F24 | Anchor / Pivot Point | **Yes** | All commands and the AI tool: `effects.setParam` on the anchor point | No field in the Clip panel yet | 1 |
-| F25 | Parenting & Null Objects | Partial | Effects tab: Group moves several clips together | No invisible controller layer | 2 |
-| F26 | Motion Tracking & Planar Tracking | Partial | Effects tab: a title follows what you click on in the picture (`follow_object`); All commands: track a mask; Corner Pin effect | Flat surfaces, such as a screen that turns, aren't tracked. Hands and things that change their shape are lost, and it says at which second | 3 |
+| F25 | Parenting & Null Objects | **Yes** | Effects tab: "One controller that moves the selected clips together", and Release (`controller`, `release_controller`); Group moves several clips as one | An animated layer inside one graphic can't be followed, only a whole clip | 2 |
+| F26 | Motion Tracking & Planar Tracking | **Yes** | Effects tab: put a picture or video on a flat surface by marking its four corners, followed with its perspective (`on_surface`); a title follows what you click on (`follow_object`); All commands: track a mask | Fast, blurred movement can lose the surface, and it says at which second. What passes in front is covered. Hands and things that change their shape are lost | 3 |
 | F27 | Rotoscoping / Object Masking | **Yes** | Effects tab, Person, depth, sound and clean-up: a new background (`remove_background`), text behind the person (`behind_person`) | People only; anything else needs a green screen or a mask. The first look takes about ten times the clip's length | 2 |
 | F28 | Parallax / 2.5D Z-Space Layering | **Yes** | Effects tab, Person, depth, sound and clean-up: depth in a still picture (`parallax`); Basic 3D, Rotate 3D; layers with keyframes | No virtual camera. Above about 4% the edges of near things smear | 3 |
 | F29 | Speed Ramping / Time Remapping | **Yes** | Effects tab: Speed ramp (`speed_ramp`), made of up to 10 small steps | Only for clips without linked sound; not perfectly smooth | 2 |
@@ -272,7 +272,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | --- | --- | --- | --- | --- | --- |
 | H05 | Brief | **Yes** | Brief beside the chat; the AI fills it in with `save_brief` from what the person says | Nothing known | 1 |
 | H06 | Story and shot plan | **Yes** | AI tool `propose_plan`, shown shot by shot | Nothing known | 1 |
-| H07 | Whole-video shot assignment | Partial | The plan covers the whole video | Shots aren't linked to exact clips yet | 2 |
+| H07 | Whole-video shot assignment | **Yes** | Each planned shot names its material and the second it begins; the plan shows the picture. The server finds repeated moments, holes and files that are too short, and later shows for each shot whether it is in the video (`propose_plan`, `check_plan`) | The AI makes the choice; the server only checks it | 2 |
 
 ### Editing safely
 
@@ -300,7 +300,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | --- | --- | --- | --- | --- | --- |
 | H18 | Approval gates | **Yes** | Edits wait for the plan's approval; only a person can export | A new project has no plan, so small edits can start without one | 1 |
 | H19 | Style memory | **Yes** | Chat: Your taste, for every video; AI tool `learn_taste`; the skill `pioneer`. Notes what the person says, takes back, approves and exports, and measures the settings of each video | One taste for all videos, not one for each brand. It can't measure pace or feeling | 2 |
-| H20 | Review screen | Partial | Player, timeline, words, chat and plan approval; "Comment here" at the playhead; versions to go back to | No two versions side by side | 1 |
+| H20 | Review screen | **Yes** | Player, timeline, words, chat and plan approval; "Comment here" at the playhead; versions to go back to, and Compare shows one next to the video as it is now, with a list of the differences | Compares only within the open project, and only the picture, not the sound | 1 |
 | H21 | Long jobs | Partial | Jobs with progress and cancel; a failed GPU export restarts on the CPU; unsaved changes come back after a crash; exports stop before the disk is full | A stopped export starts from the beginning | 1 |
 | H22 | Same input, same output | Partial | Choose the CPU in Export: its files are the same on every computer | GPU files differ slightly: see CPU and GPU rendering | 1 |
 | H23 | Safety and privacy | **Yes** | Only this computer can connect; the AI has no file, web or export tools; no logins are stored | An AI tool you open yourself keeps its own tools | 1 |

@@ -29,7 +29,7 @@ The distraction is gone and nobody sees where it was.
 4. By hand, still camera, clean moment available: place the same clip above itself, freeze the clean frame with `clip.frameHold`, and mask only the small area with a soft edge.
 5. Clean area beside it: place the clip above itself, shift it with `position` so that clean background covers the thing, and mask it.
 6. Add light grain over the patch, so it doesn't look frozen.
-7. Screen replacement: new picture above, `corner_pin` for the four corners, brightness lowered to a believable screen, slight blur, and the old reflections back on top with "Screen" at low strength.
+7. Screen replacement: recipe `on_surface` (F26) puts the new picture on the screen and follows it. Then brightness lowered to a believable screen, slight blur, and the old reflections back on top with "Screen" at low strength.
 8. Text on the new screen must be real and approved by the person.
 
 ## Starting values

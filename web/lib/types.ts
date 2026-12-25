@@ -140,6 +140,16 @@ export interface Shot {
   end: number;
   picture: string;
   sound: string;
+  /** The material it comes from, and the second at which it begins there. */
+  item?: number;
+  from?: number;
+  /** What is missing for it. */
+  gap?: string;
+}
+
+/** Where the shots of the plan are in the video. */
+export interface PlannedShots {
+  shots: { shot: number; state: "there" | "moved" | "other part" | "missing" | "open"; clip?: number; at?: number }[];
 }
 
 export interface Notes {

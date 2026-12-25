@@ -223,6 +223,17 @@ impl TrackItem {
     pub fn effect(&self, id: &str) -> Option<&EffectInstance> {
         self.effects.iter().find(|e| e.effect == id)
     }
+    /// An invisible clip that others follow. It is never drawn.
+    pub fn is_controller(&self) -> bool {
+        self.effect(crate::effect::CONTROLLER).is_some()
+    }
+    /// Timeline time at which the effects are evaluated at media time `mt`: the way back from
+    /// [`Self::moving_source_time_at`].
+    pub fn time_of_effect(&self, mt: Tick) -> Tick {
+        let speed = self.speed.abs().max(1e-9);
+        let used = if self.reverse { self.source_out() - Tick(1) - mt } else { mt - self.source_in };
+        self.start + Tick((used.0 as f64 / speed).round() as i64)
+    }
     pub fn effect_mut(&mut self, id: &str) -> Option<&mut EffectInstance> {
         self.effects.iter_mut().find(|e| e.effect == id)
     }

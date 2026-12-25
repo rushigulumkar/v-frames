@@ -18,7 +18,7 @@ web app (Next.js) ──/api──► Rust server (127.0.0.1:3013) ◄──/mcp
       9 the finished file is checked ─► 10 your score and taste, used for the next video
 ```
 
-**One project, two ways in.** You and the AI change the same project through the same engine. The AI has 28 tools and nothing else: no files, no terminal, and of the web only a search in Openverse's free library.
+**One project, two ways in.** You and the AI change the same project through the same engine. The AI has 29 tools and nothing else: no files, no terminal, and of the web only a search in Openverse's free library.
 
 **Rules that hold in every stage**
 
@@ -59,6 +59,7 @@ web app (Next.js) ──/api──► Rust server (127.0.0.1:3013) ◄──/mcp
 | `GET /api/projects/versions?name=` | – | Earlier versions, newest first |
 | `POST /api/projects/versions` | A version | Goes back to it. How it was is kept as a version too |
 | `POST /api/projects/versions/keep` | `{name}` | Keeps how the open project is now, under this name |
+| `GET /api/projects/versions/{id}/differences` | – | Compares it with the open project: `{seconds, added, removed, moved, changed, captionsChanged, places, more}` |
 | `GET /api/state` | – | `{version, dirty, project, sequence, videos, frameTicks, undo, redo, jobs}` |
 | `POST /api/video` | `{item}` | Switches to another video in the project, such as a vertical copy |
 | `GET /api/events` | – | A live stream: `changed`, `chat`, `notes`, `note`, `checked`, `learned`, `projects`, `reload` |
@@ -134,11 +135,12 @@ Code: `materials.rs`, `notes.rs`.
 | `GET /api/agents/{service}/models`, `/limit` | – | Models to choose from; what is left on your plan |
 | `find_skills`, `read_skill` | A job in words; skill names | The skills that fit; their text |
 | `save_brief` | `{goal, audience, platform, length, style}` | The brief |
-| `propose_plan` | `{summary, shots: [{start, end, picture, sound}]}` | The plan, waiting for you |
+| `propose_plan` | `{summary, shots: [{start, end, picture, sound, item, from, gap}]}`; `item` and `from` are the material and the second it begins, `gap` says what is missing | The plan, waiting for you, and `{problems, gaps, notUsed}` for the AI: moments used twice, holes, files that are too short, good moments left out |
+| `GET /api/notes/plan/shots`, `check_plan` | – | Where each planned shot is in the video now: there, moved, another part of the file, or missing |
 | `POST /api/notes/plan` | `{approved}` | The notes |
 | `GET /api/notes` | – | `{brief, plan, findings, studied, sources}` |
 
-One message may use at most 150 tool calls and 45 minutes, and for a service with a key also no more tokens than you set in AI settings. Code: `agent/`, `mcp.rs`, `skills.rs`, `notes.rs`.
+One message may use at most 150 tool calls and 45 minutes, and for a service with a key also no more tokens than you set in AI settings. Code: `agent/`, `mcp.rs`, `skills.rs`, `notes.rs`, `shots.rs`.
 
 ## 4. Rough edit
 
@@ -160,7 +162,7 @@ A command that opens, writes or downloads a file is not on the list, for you or 
 
 | Part | Recipes and tools | How it works |
 | --- | --- | --- |
-| Movement | `punch_ins`, `push_in`, `pop_in`, `follow_object` | Keyframes on size and position. A title can follow a place you click on in the picture |
+| Movement | `punch_ins`, `push_in`, `pop_in`, `follow_object`, `on_surface`, `controller`, `release_controller` | Keyframes on size and position. A title can follow a place you click on in the picture, and a picture can lie on a flat surface whose four corners you mark. A controller is an invisible clip that others follow |
 | Sound | `duck_music`, `split_music`, `smooth_sound_cuts`, `loop_sound`, `room_tone`, `sound_effect` | Music drops while someone speaks; short fades on every cut; six built-in effects whose peak lands on the moment |
 | Hidden cuts | `object_wipe`, `smooth_cut`, `match_cut`; `find_matches`, `GET /api/matches/{clip}` | The footage is looked at first: what crosses the picture, where two faces fit, which shots look alike. It refuses when it can't work |
 | Clean-up | `remove_thing` | A small picture over the thing, that follows the camera. Filled by a model on this computer, or taken from another moment |
@@ -178,7 +180,7 @@ A command that opens, writes or downloads a file is not on the list, for you or 
 | `GET /api/transcript`, `get_transcript` | – | Every word on the timeline with its start and end |
 | `POST /api/captions`, `add_captions` | `{version, style: "words" or "lines", color, highlight, wordsAtATime, pop}` | Text clips that begin and end exactly on frames, above the apps' buttons on vertical videos |
 
-Code: `captions.rs`, `design.rs`, `recipes.rs`, `joins.rs`, `matches.rs`, `clean.rs`, `stems.rs`.
+Code: `captions.rs`, `design.rs`, `recipes.rs`, `joins.rs`, `matches.rs`, `clean.rs`, `stems.rs`, `follow.rs`, `surface.rs`, `controller.rs`.
 
 ## 6. Look and listen
 
@@ -186,10 +188,10 @@ Code: `captions.rs`, `design.rs`, `recipes.rs`, `joins.rs`, `matches.rs`, `clean
 
 | Address or AI tool | In | Out |
 | --- | --- | --- |
-| `GET /api/frame?t=&w=` | Ticks and width | JPEG |
+| `GET /api/frame?t=&w=&version=` | Ticks and width; a kept version, if not the video as it is now | JPEG |
 | `GET /api/audio?start=&seconds=` | Seconds, 10 at most | WAV, 48 kHz stereo |
 | `GET /api/scopes?t=`, `measure_colour` | A moment | Brightness, red, green, blue and saturation |
-| `look`, `compare` | Moments | Pictures; before and after the AI's last edit |
+| `look`, `compare` | Moments; `versions_ago` for an earlier version | Pictures; before and after the AI's last edit, or then and now with every difference |
 | `listen` | `{start, seconds}` | Loudness and peaks for each half second |
 
 ## 7. Check before the export
@@ -257,4 +259,4 @@ Everything is in `data/`, on your computer, and Git ignores it.
 
 ## Connect another AI
 
-Any program that speaks MCP over HTTP can use the 28 tools at `http://127.0.0.1:3013/mcp` while v-frames is running. It gets the same rules, and it too is refused while a plan waits for your approval.
+Any program that speaks MCP over HTTP can use the 29 tools at `http://127.0.0.1:3013/mcp` while v-frames is running. It gets the same rules, and it too is refused while a plan waits for your approval.

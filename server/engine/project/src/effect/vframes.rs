@@ -4,7 +4,7 @@
 //! that, they leave the picture as it is.
 
 use super::vfx::TRACK_CHOICES;
-use super::{EffectDef, ang, ch, col, f, fs, video};
+use super::{EffectDef, EffectKind, ang, ch, col, f, fs, video};
 
 const PERSON: &[&str] = &["Video Effects", "Person & Depth"];
 const FILM: &[&str] = &["Video Effects", "Film Look"];
@@ -13,8 +13,23 @@ const REPAIR: &[&str] = &["Video Effects", "Repair"];
 pub const KEEP: &[&str] = &["The person", "The background"];
 pub const PARALLAX: &[&str] = &["Slide across", "Small circle", "By keyframes"];
 
+/// An invisible clip that others follow, and the mark of a clip that follows one. Both carry the
+/// same key, so they stay together when the controller is cut in two or copied along.
+/// They draw nothing: `filmcraft_render::motion_matrix` reads them.
+pub const CONTROLLER: &str = "controller";
+pub const FOLLOWS: &str = "follows_controller";
+pub const KEY: &str = "key";
+
+fn tie(id: &'static str, name: &'static str) -> EffectDef {
+    let params = vec![f(KEY, "Key", 0.0, 0.0, 9e15, "")];
+    // counts as part of the clip, like Motion, so nothing takes it for a picture effect
+    EffectDef { id, name, kind: EffectKind::Video, category: &[], params, intrinsic: true, accelerated: true, float32: true, yuv: true }
+}
+
 pub(super) fn defs() -> Vec<EffectDef> {
     vec![
+        tie(CONTROLLER, "Controller"),
+        tie(FOLLOWS, "Follows a Controller"),
         video(
             "person_cutout",
             "Person Cutout",

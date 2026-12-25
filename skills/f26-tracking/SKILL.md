@@ -14,7 +14,7 @@ The added thing sticks to its target on every frame, as if it had been there whi
 - Privacy: a face, address, plate or password must stay covered.
 - Light or colour that follows a face (F55).
 - A name or arrow that stays with a person or product.
-- A picture on a screen that moves a little.
+- A picture on a screen, page, sign or wall while the camera moves.
 - Not when the target turns away, leaves the frame or is hidden often. Choose another shot, or cover it whole.
 
 ## Look first
@@ -27,9 +27,9 @@ The added thing sticks to its target on every frame, as if it had been there whi
 2. Following mask: apply the effect to the clip (`mosaic` or `gaussian_blur` to hide, `lumetri` for light). Add a mask on that effect with `masks.add` a little larger than the target, then `masks.set` with `feather`.
 3. Start on the frame where the target is clearest. Run `masks.track` forward, then backward, with `method` positionScaleRotation and `wait` true.
 4. `look` at 8 moments. Where it slips, set a new `path` at that `time` with `masks.set` and track again from there.
-5. Fake screen: put the new picture on a track above and apply `corner_pin`. Key the four corners at the start and the end, then add keys where they drift.
+5. Something on a flat surface: recipe `on_surface` {clip: the footage, item: the picture or video, corners, second}. `look` at that second first. Give the corners as parts of the picture from 0 to 1: top left, top right, bottom right, bottom left. Choose a second where all four are sharp and visible.
 6. Label near a moving thing: put the title where it should be when it begins. `look` at that exact second and note where the thing is. Then use recipe `follow_object` {clip: the title, at: [across, down], size}. `size` is the thing itself as a part of the shorter side: choose an area with clear edges, such as a head, a logo or a sign, not a plain wall. The title keeps its distance to the thing.
-7. If the answer has `lostAt`, the thing was hidden, turned or left the picture at that second. End the title there, or cut it and follow again from a later moment.
+7. If either answer has `lostAt`, the target was hidden, blurred, turned or left the picture at that second. End the title or picture there, or cut and follow again from a later moment.
 8. A light on a face needs no tracking by hand: recipe `light_face` (F55).
 
 ## Starting values
@@ -47,7 +47,7 @@ The added thing sticks to its target on every frame, as if it had been there whi
 - Privacy beats beauty. If one frame shows the face, the whole effort failed. Cover early, uncover late.
 - Hide with a strong effect. A light blur can sometimes be read.
 - A fake screen gets the brightness, blur and reflections of the real one, or it looks glued on.
-- Fingers in front of the screen need a mask, or the effect is broken.
+- What moves in front of the surface is covered. For a person, use recipe `behind_person`; for fingers, choose another moment.
 
 ## Check
 
@@ -55,7 +55,7 @@ For privacy, `look` at every few frames of the full range, not only at the ends.
 
 ## Limits today
 
-`follow_object` follows the place of a thing, not its size or turn, and it loses hands and things that change their shape. There is no true surface tracking for `corner_pin`.
+`follow_object` follows the place of a thing, not its size or turn, and it loses hands and things that change their shape. `on_surface` needs a flat surface with some detail on or right beside it. Fast, blurred movement can lose it or let it drift by some pixels, and bent or empty surfaces fail. It doesn't copy light or reflections.
 
 ## Done when
 

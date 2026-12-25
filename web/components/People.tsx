@@ -31,6 +31,7 @@ export function People() {
   const [clean, setClean] = useState(100);
   const [free, setFree] = useState(false);
   const [without, setWithout] = useState(0);
+  const [cover, setCover] = useState<number | null>(null);
 
   useEffect(() => {
     get<Model[]>("/api/models").then(setModels, fail);
@@ -40,6 +41,9 @@ export function People() {
   const clip = pictures.length === 1 ? pictures[0] : null;
   const has = (id: Model["id"]) => models.some((m) => m.id === id && m.installed);
   const scenes = [...items.values()].filter((m) => m.kind === "image" || m.kind === "video");
+  // the clip's own footage is hardly ever what should go on it
+  const own = clip === null ? undefined : clips.get(clip)?.clip.item;
+  const onIt = cover ?? (scenes.find((m) => m.item !== own) ?? scenes[0])?.item;
   const person = clip === null || !has("person") || !!looking;
   const far = clip === null || !has("depth") || !!looking;
 
@@ -86,6 +90,25 @@ export function People() {
           if (!r) return;
           const { warning, passes } = (r as unknown as { results: { warning?: string; passes?: [number, number][] } }).results;
           tell(warning ?? (passes ? `The patch covers what passes in front at ${passes.map(([from, to]) => `${from} to ${to} s`).join(", ")}. Cut it out there.` : "It is gone. The patch lies on the track above."));
+        }),
+    });
+  };
+  /** The corners are where the surface is at the playhead. */
+  const onSurface = async () => {
+    const shot = clip === null ? undefined : clips.get(clip)?.clip;
+    const item = onIt;
+    if (!shot || !item) return;
+    if (playhead < shot.start || playhead >= shot.start + shot.duration) seek(shot.start);
+    const second = Math.min(Math.max(playhead, shot.start), shot.start + shot.duration - 1) / TICKS;
+    setPointing({
+      say: "Click the four corners of the screen, page or wall: top left, top right, bottom right, bottom left.",
+      points: [],
+      most: 4,
+      done: (corners) =>
+        void recipe("on_surface", { clip, item, corners, second }).then((r) => {
+          if (!r) return;
+          const { lostAt } = (r as unknown as { results: { lostAt?: number[] } }).results;
+          tell(lostAt?.length ? `It follows the surface, but lost it at ${lostAt.join(" s and ")} s. Check there.` : "It lies on the surface now and moves with it");
         }),
     });
   };
@@ -203,6 +226,21 @@ export function People() {
         {free && <NumberField label="It isn’t there at" unit="s" value={without} min={0} step={0.1} onCommit={setWithout} />}
         <Action disabled={clip === null || (!free && !has("fill")) || !!looking} onPress={takeOut}>
           Show it
+        </Action>
+      </div>
+      <div className="technique">
+        <label className="field">
+          <span>Put on something flat in the clip, such as a screen, page or wall</span>
+          <select value={onIt ?? ""} onChange={(e) => setCover(Number(e.target.value))}>
+            {scenes.map((m) => (
+              <option key={m.item} value={m.item}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Action disabled={clip === null || !scenes.length || !!looking} onPress={onSurface}>
+          Mark it
         </Action>
       </div>
       {clip === null && <p className="hint">Select one clip on a video track first.</p>}

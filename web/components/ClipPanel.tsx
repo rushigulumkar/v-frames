@@ -8,7 +8,7 @@ import { clock, paramOf, readValue, toHex } from "@/lib/values";
 import { useEffects } from "./Techniques";
 import { Action, NumberField } from "./ui";
 
-const BASICS = ["motion", "opacity", "volume", "channel_volume", "panner"];
+const BASICS = ["motion", "opacity", "volume", "channel_volume", "panner", "controller", "follows_controller"];
 
 export function ClipPanel() {
   const { selected, clips, state } = useEditor();

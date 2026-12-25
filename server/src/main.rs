@@ -5,6 +5,7 @@ mod captions;
 mod check;
 mod clean;
 mod clean_voice;
+mod controller;
 mod design;
 mod dictate;
 mod disk;
@@ -24,6 +25,7 @@ mod materials;
 mod mcp;
 mod models;
 mod notes;
+mod past;
 mod policy;
 mod programs;
 mod projects;
@@ -34,8 +36,10 @@ mod scores;
 mod seeing;
 mod skills;
 mod smooth;
+mod shots;
 mod sounds;
 mod stems;
+mod surface;
 mod taste;
 mod voice;
 
@@ -144,6 +148,7 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/projects/deleted/{id}/remove", post(delete_for_good))
         .route("/api/projects/versions", get(versions).post(go_back))
         .route("/api/projects/versions/keep", post(name_version))
+        .route("/api/projects/versions/{id}/differences", get(|State(app): App, Path(id): Path<u64>| async move { app.engine.differences(id).await.map(Json) }))
         .route("/api/footage", get(footage))
         .route("/api/matches/{clip}", get(|State(app): App, Path(clip): Path<u64>| async move { app.engine.matches_of(clip).await.map(Json) }))
         .route("/api/library", get(|Query(wanted): Query<Wanted>| async move { library::find(wanted.kind, &wanted.words).await.map(Json) }))
@@ -152,6 +157,7 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/notes", get(notes))
         .route("/api/notes/brief", post(brief))
         .route("/api/notes/plan", post(plan))
+        .route("/api/notes/plan/shots", get(|State(app): App| async move { app.engine.planned_shots().await.map(Json) }))
         .route("/api/notes/source", post(source))
         .route("/api/lock", post(lock))
         .route("/api/looks", get(|State(app): App| async move { app.engine.looks().await.map(Json) }).post(save_look))
@@ -419,6 +425,8 @@ async fn delete_material(State(app): App, Path(item): Path<u64>) -> Answer {
 struct At {
     t: Option<i64>,
     w: Option<u32>,
+    /// An earlier version of the project.
+    version: Option<u64>,
 }
 
 async fn thumb(State(app): App, Path(item): Path<u64>, Query(q): Query<At>) -> Result<Response> {
@@ -426,7 +434,11 @@ async fn thumb(State(app): App, Path(item): Path<u64>, Query(q): Query<At>) -> R
 }
 
 async fn frame(State(app): App, Query(q): Query<At>) -> Result<Response> {
-    Ok(jpeg(app.engine.frame(q.t, q.w.unwrap_or(720)).await?))
+    let width = q.w.unwrap_or(720);
+    Ok(jpeg(match q.version {
+        Some(id) => app.engine.frame_of_version(id, q.t, width).await?,
+        None => app.engine.frame(q.t, width).await?,
+    }))
 }
 
 fn jpeg(bytes: Vec<u8>) -> Response {

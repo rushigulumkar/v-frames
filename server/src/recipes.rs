@@ -10,6 +10,7 @@ use crate::joins::{self, Join, Pass};
 use crate::looks::{self, Title};
 use crate::matches;
 use crate::seeing::Face;
+use crate::controller;
 use crate::design::{self, Area};
 use crate::engine::{self, TICKS_PER_SECOND};
 use crate::error::{AppError, Result};
@@ -17,6 +18,7 @@ use crate::materials::{self, Kind};
 use crate::scene;
 use crate::sounds;
 use crate::stems::{self, Split};
+use crate::surface::{self, Surface};
 
 pub type Step<T> = std::result::Result<T, EngineError>;
 
@@ -65,6 +67,10 @@ pub enum Recipe {
     AdjustmentLayer,
     /// Turn several clips into one that moves and gets effects as a whole.
     Group { clips: Vec<u64>, name: String },
+    /// An invisible clip above these, which they follow when it is moved, turned or resized.
+    Controller { clips: Vec<u64> },
+    /// These clips follow no controller any more.
+    ReleaseController { clips: Vec<u64> },
     /// Clips pop in with a slight overshoot, one after another.
     PopIn { clips: Vec<u64>, stagger_frames: i64 },
     LowerThird(design::LowerThird),
@@ -160,6 +166,19 @@ pub enum Recipe {
         size: f64,
         #[serde(skip)]
         found: Followed,
+    },
+    /// A picture or video on something flat in the footage, such as a screen, a page or a wall.
+    OnSurface {
+        /// The footage.
+        clip: u64,
+        /// What to put there.
+        item: u64,
+        /// The corners in the video, from 0 to 1: top left, top right, bottom right, bottom left.
+        corners: [[f64; 2]; 4],
+        /// When the corners are there, in seconds of the video. Without it, as the footage begins.
+        second: Option<f64>,
+        #[serde(skip)]
+        found: Surface,
     },
     /// A line that is drawn through points, such as a route.
     DrawLine(design::Line),
@@ -387,6 +406,7 @@ pub fn run(s: &mut Session, version: Option<&str>, recipe: Recipe) -> Result<Val
         }
         recipe @ Recipe::FollowFace { .. } => engine::change(s, version, "Keep the face in the frame", |s| scene::run(s, &recipe)),
         recipe @ Recipe::LightFace { .. } => engine::change(s, version, "Light the face", |s| scene::run(s, &recipe)),
+        Recipe::OnSurface { clip, item, found, .. } => engine::change(s, version, "Put a picture on a surface", |s| surface::put(s, clip, item, &found)),
         recipe @ Recipe::FollowObject { .. } => engine::change(s, version, "Follow an object", |s| scene::run(s, &recipe)),
         Recipe::DrawLine(d) => engine::change(s, version, "Draw a line", |s| d.add(s)),
         Recipe::Morph(d) => engine::change(s, version, "Turn one shape into another", |s| d.add(s)),
@@ -408,6 +428,8 @@ pub fn run(s: &mut Session, version: Option<&str>, recipe: Recipe) -> Result<Val
             s.execute("timeline.select", json!({"clips": ids}))?;
             s.execute("clip.nest", json!({"name": name}))
         }),
+        Recipe::Controller { clips } => engine::change(s, version, "Add a controller", |s| controller::add(s, &clips)),
+        Recipe::ReleaseController { clips } => engine::change(s, version, "Release from the controller", |s| controller::release(s, &clips)),
         Recipe::PopIn { clips: ids, stagger_frames } => engine::change(s, version, "Pop clips in", |s| {
             let rate = s.sequence_rate();
             for (i, clip) in chosen(s, &ids)?.iter().enumerate() {

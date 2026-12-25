@@ -17,16 +17,17 @@ Parts that belong together behave like one object.
 
 ## Look first
 
-`get_project`: are the parts layers in one graphic, or separate clips on separate tracks? One graphic is already one object. Separate clips need grouping.
+`get_project`: are the parts layers in one graphic, or separate clips on separate tracks? One graphic is already one object. Separate clips need a controller or a group.
 
 ## Steps
 
 1. Simple case: build the parts as layers of one graphic. Add each new layer with `graphics.newText` or `graphics.newShape` and the same `clip` id. Then animate that clip's `motion`.
 2. Keep a backing shape fitted to changing text with `graphics.pin`: the shape's `layer`, `to` the text layer, `edges` "all".
-3. Separate clips: use recipe `group` (F14), then animate the group.
-4. Small inner moves come first, inside the graphic or group. The shared move comes after, on the outside.
-5. Travelling through a diagram: build it large in one graphic or picture, group it, then keyframe the group's `position` and `scale` from one node to the next. Hold on each node long enough to read it.
-6. Centre a node at [x, y] of the diagram: the wanted `position` is the frame centre minus (node − diagram centre) × `scale` / 100.
+3. Separate clips on their own tracks: recipe `controller` {clips} adds one invisible clip that they all follow. Change or keyframe only its `motion`: they move, turn and grow around its middle, and each keeps its own animation. Recipe `release_controller` {clips} ends that.
+4. If the parts also need one shared effect, mask or opacity, use recipe `group` (F14) and animate the group.
+5. Small inner moves come first, inside the graphic or group. The shared move comes after, on the outside.
+6. Travelling through a diagram: build it large in one graphic or picture, group it, then keyframe the group's `position` and `scale` from one node to the next. Hold on each node long enough to read it.
+7. Centre a node at [x, y] of the diagram: the wanted `position` is the frame centre minus (node − diagram centre) × `scale` / 100.
 
 ## Starting values
 
@@ -48,7 +49,7 @@ Parts that belong together behave like one object.
 
 ## Limits today
 
-There is no invisible controller layer that others follow. A group takes its place. To change its inside, the person has to open it from the list of videos at the top.
+A controller passes on position, size and turn, not opacity or effects. Only whole clips can follow it, not single layers of a graphic. To change the inside of a group, the person has to open it from the list of videos at the top.
 
 ## Done when
 

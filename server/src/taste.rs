@@ -488,7 +488,7 @@ pub fn measure(s: &mut Session, notes: &Notes) -> Result<Settings> {
             if let Some(colour) = hex(value("fill_color")) {
                 *colours.entry(colour).or_insert(0) += 1;
             }
-        } else if !["motion", "opacity", "volume", "channel_volume", "panner", "time_remap", "graphic_shape", ""].contains(&name) {
+        } else if !["motion", "opacity", "volume", "channel_volume", "panner", "time_remap", "graphic_shape", "controller", "follows_controller", ""].contains(&name) {
             *effects.entry(name.replace('_', " ")).or_insert(0) += 1;
         }
     }

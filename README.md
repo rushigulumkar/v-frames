@@ -15,8 +15,9 @@ The rules behind it are in [VISION.md](VISION.md).
 - **Voice:** text to speech with voices you may use in ads too, speech to text for captions, and a microphone button in the chat to speak instead of type. All of it runs on your computer.
 - **Captions:** whole lines, or a few words at a time with the spoken word in colour.
 - **Editing:** a timeline, editing by words, cuts on the beat, punch-ins, speed ramps, music that drops under speech, and effects.
+- **Things that follow:** a title follows what you click on, a picture or video stays on a screen, sign or wall, and one controller moves several clips together.
 - **Graphics:** name banners, callouts, glass cards, counters, bar charts, progress bars, split screens, watermarks and end cards.
-- **Projects:** rename, delete and bring back; keep versions with a name and go back to one; unsaved changes come back after a crash.
+- **Projects:** rename, delete and bring back; keep versions with a name, see one next to the video as it is now, and go back to it; unsaved changes come back after a crash.
 - **Finding footage:** search what was noted, said or named in your files.
 - **Sound effects:** six built-in ones, placed on the moment, and your own files.
 - **Music and sounds from words:** describe background music, a sound effect or the ambience of a place, and it is made on your computer. This is optional and needs a graphics card with 8 GB of memory: [how to get it](#music-and-sounds-from-words).
