@@ -29,7 +29,7 @@ function next({ calls, done }) {
 
 function checkSetup(system, tools) {
   assert.ok(system.includes("# God, the operator") && system.includes("# Working basics"), "the AI did not get the operator");
-  for (const name of ["edit", "recipe", "read_skill", "save_brief", "speech_to_text", "make_voiceover"]) assert.ok(tools.includes(name), `${name} was not offered`);
+  for (const name of ["edit", "recipe", "read_skill", "save_brief", "speech_to_text", "make_voiceover", "make_sound"]) assert.ok(tools.includes(name), `${name} was not offered`);
 }
 
 /** A chat may only grow: what was sent once has to come back unchanged. */

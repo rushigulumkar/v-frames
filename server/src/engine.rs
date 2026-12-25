@@ -18,6 +18,7 @@ use tokio::sync::{Semaphore, broadcast};
 use crate::check;
 use crate::error::{AppError, Result};
 use crate::hardware::{self, Device};
+use crate::maker::{self, Maker};
 use crate::materials::{self, Kind};
 use crate::notes::Notes;
 use crate::policy;
@@ -143,6 +144,7 @@ pub struct Engine {
     opens: Mutex<HashMap<(String, u64), bool>>,
     /// The export v-frames was writing when it last stopped.
     cut_off: Option<String>,
+    pub maker: Maker,
 }
 
 impl Engine {
@@ -175,6 +177,7 @@ impl Engine {
             checked: Mutex::default(),
             opens: Mutex::default(),
             cut_off,
+            maker: Maker::default(),
         }))
     }
 
@@ -539,7 +542,10 @@ impl Engine {
         let (device, why) = hardware::choose(r.device.unwrap_or_else(|| hardware::best(gpu)), gpu);
         r.device = Some(device);
         let path = free_path(&self.folders.exports, &name, if r.format == Format::ProRes { "mov" } else { "mp4" });
+        // kept until the export is in the list of jobs, where the sound maker looks
+        let card = self.maker.give_way().await?;
         let mut started = self.start_export(r.clone(), path).await?;
+        drop(card);
         started["device"] = json!(device);
         started["note"] = json!(why);
         Ok(started)
@@ -551,7 +557,7 @@ impl Engine {
         let card_writes = r.format == Format::H265 || (r.format == Format::H264 && device == Device::Gpu && gpu.encodes);
         let engine = self.clone();
         self.with(move |s| {
-            if s.execute("jobs.list", json!({}))?.as_array().into_iter().flatten().any(|j| j["kind"] == "export" && j["finished"] == false) {
+            if maker::exporting(s)? {
                 return Err(AppError::busy("An export is already running"));
             }
             let length = s.active_sequence().ok_or(EngineError::NoSequence)?.duration().0;
@@ -772,6 +778,7 @@ impl Engine {
                 }
             }
             self.finish_exports(&jobs);
+            self.maker.rest().await;
             if looked.elapsed() > LOOK_AT_DISK {
                 looked = Instant::now();
                 self.watch_disk(&mut short).await;
@@ -796,6 +803,7 @@ impl Engine {
     }
 
     pub fn close(&self) {
+        self.maker.close();
         let mut s = self.lock();
         if let Err(e) = self.keep_before_leaving(&mut s) {
             eprintln!("The project could not be saved: {}", e.message);

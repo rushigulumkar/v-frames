@@ -26,6 +26,14 @@ for (const name of ["claude", "codex", "agy"]) {
   chmodSync(join(bin, name), 0o755);
 }
 writeFileSync(join(bin, "package.json"), '{"type":"module"}');
+// the program that makes sounds, and empty files where its models would be
+const soundMaker = join(home, "data", "sound-maker");
+mkdirSync(join(soundMaker, "app"), { recursive: true });
+mkdirSync(join(soundMaker, "models"));
+copyFileSync(join(import.meta.dirname, "pretend-sounds.mjs"), join(soundMaker, "app", "audiocpp_server"));
+chmodSync(join(soundMaker, "app", "audiocpp_server"), 0o755);
+writeFileSync(join(soundMaker, "app", "package.json"), '{"type":"module"}');
+for (const model of ["ace-step-1.5-turbo-q8_0.gguf", "moss-soundeffect-v2-q8_0.gguf"]) writeFileSync(join(soundMaker, "models", model), "");
 const service = await pretendService();
 let server;
 let ended;
@@ -387,6 +395,33 @@ try {
   const { voices } = await call("/api/voices");
   assert.ok(voices.length > 20 && !voices.some((v) => ["cosette", "jean", "juergen", "rafael"].includes(v.id)), "a voice without the right licence is offered");
   step("footage was found, sounds were placed, and the credit is named");
+
+  // ---- music and sounds from words, and never two jobs on the graphics card ----
+  assert.ok((await call("/api/sounds")).kinds.every((k) => k.ready), "the sound maker was not found");
+  await refuses("/api/sounds/make", { kind: "effect", text: "a door", seconds: 60 }, 400);
+  const tune = await call("/api/sounds/make", { kind: "music", text: "Warm lo-fi jazz", seconds: 10, bpm: 80 });
+  assert.equal(tune.kind, "music", JSON.stringify(tune));
+  const cafe = await call("/api/sounds/make", { kind: "ambience", text: "A quiet cafe", seconds: 5, place: 0 });
+  const cup = await call("/api/sounds/make", { kind: "effect", text: "A cup on a table", seconds: 2, place: 254016000000 });
+  assert.equal(cup.placed.results.time, 254016000000, "an effect did not stay on its moment");
+  assert.notEqual(cup.placed.results.track, cafe.placed.results.track);
+  const { sources } = await call("/api/notes");
+  assert.ok(sources[tune.item].madeWithAi && sources[tune.item].origin.startsWith("ACE-Step") && sources[cup.item].licence.includes("Apache"), JSON.stringify(sources));
+  const [byChat] = works(await chat("codex", "Make the sound of rain", [{ tool: "make_sound", args: { kind: "ambience", text: "Gentle rain", seconds: 5 } }]));
+  assert.equal(byChat.kind, "sound", JSON.stringify(byChat));
+  // while a sound is made, an export has to wait; an export frees the card first, and then a sound has to wait
+  const waiting = call("/api/sounds/make", { kind: "effect", text: "slow thunder", seconds: 2 });
+  await pause(700);
+  const small = { name: "beside", width: 1080, height: 1920, fps: 30, level_sound: false, srt: false, device: "cpu" };
+  await refuses("/api/exports", small, 409);
+  await waiting;
+  const { job: beside } = await call("/api/exports", small);
+  await refuses("/api/sounds/make", { kind: "effect", text: "a door", seconds: 2 }, 409);
+  await until("the export beside a sound", 200, async () => (await call("/api/state")).jobs.find((j) => j.id === beside && j.finished));
+  await call("/api/sounds/make", { kind: "effect", text: "a door", seconds: 2 });
+  for (const clip of [cafe, cup]) await call("/api/items/" + clip.item + "/delete", {});
+  assert.equal(await soundClips(), quiet + 2);
+  step("music and sounds were made from words, and took turns with an export");
 
   // ---- a limit on what one message may cost ----
   await call("/api/agents/custom", { limit: 1000 });

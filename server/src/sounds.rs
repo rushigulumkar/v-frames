@@ -162,6 +162,17 @@ fn quiet() -> f64 {
     -8.0
 }
 
+/// The first audio track from A4 down that is free from `start` on. It is added if there is none.
+pub fn free_track(s: &mut Session, start: i64, length: i64) -> Step<String> {
+    let busy: Vec<usize> = clips(s, "audio")?.iter().filter(|c| c.start < start + length && start < c.start + c.length).map(|c| c.track).collect();
+    let track = (3..).find(|t| !busy.contains(t)).unwrap_or(3);
+    let there = s.active_sequence().map_or(0, |q| q.audio_tracks.len());
+    if track >= there {
+        s.execute("sequence.addTracks", json!({"video": 0, "audio": track + 1 - there}))?;
+    }
+    Ok(format!("A{}", track + 1))
+}
+
 impl Effects {
     /// Put the sounds on the first audio track from A4 down that is free there.
     pub fn add(&self, s: &mut Session) -> Step<Value> {
@@ -179,13 +190,8 @@ impl Effects {
         for second in &self.at {
             let start = (((second - moment) * TICKS_PER_SECOND) as i64).max(0);
             let start = s.sequence_rate().snap_nearest(filmcraft_engine::time::Tick(start)).0;
-            let busy: Vec<usize> = clips(s, "audio")?.iter().filter(|c| c.start < start + length && start < c.start + c.length).map(|c| c.track).collect();
-            let track = (3..).find(|t| !busy.contains(t)).unwrap_or(3);
-            let there = s.active_sequence().map_or(0, |q| q.audio_tracks.len());
-            if track >= there {
-                s.execute("sequence.addTracks", json!({"video": 0, "audio": track + 1 - there}))?;
-            }
-            let done = s.execute("timeline.place", json!({"item": item, "track": format!("A{}", track + 1), "time": start}))?;
+            let track = free_track(s, start, length)?;
+            let done = s.execute("timeline.place", json!({"item": item, "track": track, "time": start}))?;
             placed.extend(done["clips"].as_array().cloned().unwrap_or_default());
         }
         s.execute("clip.audioGain", json!({"clips": placed, "mode": "set", "db": self.level}))?;
@@ -265,6 +271,11 @@ mod tests {
         assert_eq!(starts, [1.57, 1.87, 4.57]);
         crate::recipes::run(&mut s, None, crate::recipes::Recipe::SoundEffect(effects(&[7.0]))).unwrap();
         assert_eq!(materials::items_of(&s, Kind::Sound).len(), 1, "the sound is added once");
+        // an own sound also stays on its moment, on a track that is free there
+        let item = materials::items_of(&s, Kind::Sound)[0];
+        let place = crate::recipes::Recipe::Place { item, onto: None, time: Some((5.0 * TICKS_PER_SECOND) as i64), exact: false };
+        let done = crate::recipes::run(&mut s, None, place).unwrap();
+        assert_eq!((done["results"]["track"].as_str(), done["results"]["time"].as_f64()), (Some("A5"), Some(5.0 * TICKS_PER_SECOND)), "{done}");
         assert!(effects(&[]).add(&mut s).is_err() && effects(&[-1.0]).add(&mut s).is_err());
         std::fs::remove_file(file).unwrap();
     }

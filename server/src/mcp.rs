@@ -1,6 +1,6 @@
 //! The tools an AI editor gets, over the Model Context Protocol. Any tool that speaks MCP can use
-//! them. No tool here opens a file, downloads or exports: a person does that. The only file one of
-//! them makes is a voiceover, in the project's own folder.
+//! them. No tool here opens a file, downloads or exports: a person does that. The only files they
+//! make are voiceovers and sounds, in the project's own folder.
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -27,7 +27,7 @@ use crate::voice;
 pub const TOOLS: &[&str] = &[
     "get_project", "get_transcript", "find_commands", "edit", "recipe", "add_captions", "look", "measure_colour", "listen", "find_beats",
     "find_footage", "find_shots", "study_material", "compare", "check_edit", "propose_plan", "remember", "learn_taste", "undo_my_last_edit",
-    "find_skills", "read_skill", "save_brief", "speech_to_text", "make_voiceover",
+    "find_skills", "read_skill", "save_brief", "speech_to_text", "make_voiceover", "make_sound",
 ];
 
 /// How long an AI waits for speech to become text before it is told to come back later.
@@ -181,6 +181,7 @@ impl Tools {
                 let wanted: Voiceover = read(args)?;
                 text(&voice_over(engine, &wanted.text, &wanted.voice).await?)
             }
+            "make_sound" => text(&engine.make_sound(read(args)?).await?),
             "learn_taste" => {
                 let learned = engine.taste.learn(&engine.project_name().await?, read::<Lessons>(args)?.lessons)?;
                 if learned["lessons"].as_array().is_some_and(|l| !l.is_empty()) {
@@ -491,7 +492,7 @@ pub fn list() -> Vec<Value> {
             json!({"version": version, "label": {"type": "string", "description": "What this edit does, in a few words for the person"},
                 "edits": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "params": {"type": "object"}}, "required": ["id"]}}}),
             &["version", "label", "edits"], true),
-        tool("recipe", "A finished technique as one undo step. place {item,onto,time in ticks} puts a material on its usual track (V1 footage with its sound on A1, A2 voice, A3 music, A4 effects) at the next free spot; format {width,height,copy}; punch_ins {track (0 is V1),percent}; push_in {clips,percent}; speed_ramp {clip,from,to in percent}; cut_to_beat {items,music,beats_per_cut}; duck_music; smooth_sound_cuts; adjustment_layer adds an empty layer over the whole video for effects; group {clips,name} makes one clip of several; pop_in {clips,stagger_frames}. Graphics use seconds for start and seconds, colours like #ffd400, and areas as {x,y,width,height} from 0 to 1: lower_third {title,subtitle,start,seconds,color}; callout {mark: box|circle|underline|arrow|spotlight,area,start,seconds,color}; glass_card {area,text,start,seconds}; progress_bar {color,top}; counter {from,to,prefix,suffix,start,seconds}; bar_chart {bars:[{label,value}],start,seconds,color}; end_card {title,subtitle,seconds,color} adds time at the end; watermark {text or item,corner: top_left|top_right|bottom_left|bottom_right}; split_screen {clips on different tracks at the same time,layout: stacked|side_by_side|grid|picture_in_picture}. Finishing: lut {clips,name of an uploaded .cube file}; loop_sound {clip} repeats an ambience to the end; smooth_gradients (light grain against banding); deflicker {clip}; room_tone fills the gaps on A1 with the sound of the empty room. Sound effects: sound_effect {sound: whoosh|pop|click|hit|riser|ding, at: [seconds where something lands], level in dB (-8 unless given)} makes the sound and puts its peak exactly on each moment, on A4 or below.",
+        tool("recipe", "A finished technique as one undo step. place {item,onto,time in ticks} puts a material on its usual track (V1 footage with its sound on A1, A2 voice, A3 music, A4 effects) at the next free spot, or an effect at its exact time on the first free track from A4; format {width,height,copy}; punch_ins {track (0 is V1),percent}; push_in {clips,percent}; speed_ramp {clip,from,to in percent}; cut_to_beat {items,music,beats_per_cut}; duck_music; smooth_sound_cuts; adjustment_layer adds an empty layer over the whole video for effects; group {clips,name} makes one clip of several; pop_in {clips,stagger_frames}. Graphics use seconds for start and seconds, colours like #ffd400, and areas as {x,y,width,height} from 0 to 1: lower_third {title,subtitle,start,seconds,color}; callout {mark: box|circle|underline|arrow|spotlight,area,start,seconds,color}; glass_card {area,text,start,seconds}; progress_bar {color,top}; counter {from,to,prefix,suffix,start,seconds}; bar_chart {bars:[{label,value}],start,seconds,color}; end_card {title,subtitle,seconds,color} adds time at the end; watermark {text or item,corner: top_left|top_right|bottom_left|bottom_right}; split_screen {clips on different tracks at the same time,layout: stacked|side_by_side|grid|picture_in_picture}. Finishing: lut {clips,name of an uploaded .cube file}; loop_sound {clip} repeats an ambience to the end; smooth_gradients (light grain against banding); deflicker {clip}; room_tone fills the gaps on A1 with the sound of the empty room. Sound effects: sound_effect {sound: whoosh|pop|click|hit|riser|ding, at: [seconds where something lands], level in dB (-8 unless given)} makes the sound and puts its peak exactly on each moment, on A4 or below.",
             json!({"version": version,
                 "recipe": {"type": "string", "enum": ["place", "format", "punch_ins", "push_in", "speed_ramp", "cut_to_beat", "duck_music", "smooth_sound_cuts", "adjustment_layer", "group", "pop_in",
                     "lower_third", "callout", "glass_card", "progress_bar", "counter", "bar_chart", "end_card", "watermark", "split_screen", "lut", "loop_sound", "smooth_gradients", "deflicker", "room_tone", "sound_effect"]},
@@ -551,6 +552,12 @@ pub fn list() -> Vec<Value> {
         tool("make_voiceover", "Speak a text with a computer voice and add it to the voiceovers. It isn't on the timeline yet: use the recipe place. Only with a script the person wrote or approved.",
             json!({"text": {"type": "string"}, "voice": {"type": "string", "enum": voice::list()["voices"].as_array().into_iter().flatten().map(|v| v["id"].clone()).collect::<Vec<_>>(),
                 "description": "All speak English, except daan (Dutch), estelle (French), giovanni (Italian), juergen (German), lola (Spanish) and rafael (Portuguese)"}}), &["text", "voice"], true),
+        tool("make_sound", "Make instrumental music, a sound effect or the ambience of a place from words, on this computer, and add it to the materials. It takes about a minute, so make only what the plan needs, one at a time. \
+It isn't on the timeline yet: use the recipe place. For a plain whoosh, pop, click, hit, riser or ding, the recipe sound_effect is ready at once.",
+            json!({"kind": {"type": "string", "enum": ["music", "effect", "ambience"]},
+                "text": {"type": "string", "description": "What it should sound like, in English. Music: style, instruments, mood, pace. Effect: one event and what it is made of. Ambience: the place and what is heard there."},
+                "seconds": {"type": "number", "description": "Music 10 to 120, effect 1 to 10, ambience 5 to 30"},
+                "bpm": {"type": "integer", "description": "Beats a minute, for music"}}), &["kind", "text", "seconds"], true),
     ]
 }
 
