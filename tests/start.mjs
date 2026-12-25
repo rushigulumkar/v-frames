@@ -63,6 +63,12 @@ async function tryIn(engine, address) {
     await page.getByRole("group", { name: "Screen" }).getByRole("button", { name: "Editor" }).click();
     await page.locator(".studio").waitFor();
     await page.waitForFunction(() => [...document.images].some((i) => i.src.includes("/api/frame") && i.naturalWidth > 0), undefined, { timeout: 30_000 });
+    // a long panel scrolls by itself, the page around it never does
+    for (const tab of ["Effects", "Materials"]) {
+      await page.getByRole("tab", { name: tab, exact: true }).click();
+      if (tab === "Effects") await page.getByRole("heading", { name: "Motion" }).waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 0, `${tab} makes the page taller than the window`);
+    }
     // a file goes straight from the browser to the server
     await page.getByLabel("Add images").setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
     await page.waitForFunction(async () => JSON.stringify(await (await fetch("/api/state")).json()).includes("dot"), undefined, { timeout: 30_000 });
