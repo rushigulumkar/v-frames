@@ -265,7 +265,7 @@ fn hash_look(project: &Project, seq: &Sequence, t: Tick, hs: &mut DefaultHasher)
         if track.transitions.iter().any(|x| x.range().contains(t)) {
             return None;
         }
-        let Some(item) = track.item_at(t).filter(|i| i.enabled) else { continue };
+        let Some(item) = track.item_at(t).filter(|i| i.enabled && !i.is_controller()) else { continue };
         let is_graphic = |id: ItemId| project.item(id).is_some_and(|p| matches!(p.kind, ItemKind::Graphic { .. }));
         let rolls = item.graphic.as_deref().is_some_and(|m| m.roll.mode != RollMode::Off);
         let chain = standard_effects(item);

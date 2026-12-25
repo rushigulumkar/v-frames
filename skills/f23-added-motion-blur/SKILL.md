@@ -20,18 +20,18 @@ Fast moves read as one smooth sweep. Anything standing still is perfectly sharp.
 
 ## Steps
 
-1. Best way: animate the move with the `transform` effect instead of `motion`. Apply it, keyframe its `position` or `scale_height`, set `shutter_override` true and `shutter_angle` 180. The blur then follows the real speed.
-2. Don't also animate `motion` for the same move, or the element travels twice.
-3. For a picture or clip that already moves another way, apply `directional_blur`, set `direction` along the path, and keyframe `length`: 0 at rest, highest at top speed, 0 on arrival.
+1. Animate the move as usual, with `motion` or a recipe such as `pop_in`. Then apply `motion_blur` to that clip and set `shutter` to 180. It follows the clip's own position, size and turn, so it is strong when the clip is fast and gone when it rests. No keyframes are needed.
+2. Titles and shapes work the same way. A title that `follow_object` moves can have it too.
+3. For movement inside the footage, which `motion_blur` doesn't see, apply `directional_blur`, set `direction` along the path, and keyframe `length`: 0 at rest, highest at top speed, 0 on arrival.
 4. For a zoom, use the transition `zoom_blur` between clips, or a short keyframed `gaussian_blur` for a soft effect.
 5. For entrances with the ready-made `move` effect, set its `motion_blur`.
-6. Remove any blur the moment the move ends. Text must be sharp on its first resting frame.
+6. Never use `motion_blur` together with the shutter angle of `transform` on one clip, or it smears twice.
 
 ## Starting values
 
 | | Long-form 16:9 | Short-form 9:16 |
 |---|---|---|
-| `shutter_angle` | 180 | 180 to 270 |
+| `shutter` | 180 | 180 to 270 |
 | `length` at top speed | About half the distance moved in one frame | Up to the full distance |
 | Blurred part of a move | Middle 60% | Middle 70% |
 
@@ -48,7 +48,7 @@ Fast moves read as one smooth sweep. Anything standing still is perfectly sharp.
 
 ## Limits today
 
-Blur isn't added automatically. It has to be set for each move, and it makes the export slower.
+`motion_blur` is added to each clip, not to the whole video at once. It sees only movement made in v-frames, not a hand that moves in the footage, and it makes the export of those moments slower.
 
 ## Done when
 

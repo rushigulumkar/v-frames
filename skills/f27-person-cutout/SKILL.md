@@ -22,13 +22,16 @@ Convincing depth between the subject and what is behind, without a shimmering ed
 
 ## Steps
 
-1. Green or blue screen: apply `ultra_key`, set `key_color` from the background near the face, then raise `choke` and `soften` slightly. Set `output` to the alpha view while judging: subject pure white, background pure black.
-2. Still subject, no green screen: place the same clip again on a higher track at the same time, and draw a mask around the subject on the upper one with `masks.add` on `opacity`. Put the headline on a track between the two.
-3. Mask only what the headline touches. A headline behind head and shoulders needs no mask around the waist.
-4. Soften and tighten the edge with `masks.set`: `feather` 4 to 10 and `expansion` slightly below 0.
-5. Follow small movements with `masks.track`, then correct by hand.
-6. If the person can supply a cut-out video with transparency, use that instead (F16).
-7. Replacement: put the headline in empty space beside the subject, or reveal it from behind a straight edge, such as a table, with `crop`.
+1. A person, any background: recipe `remove_background` with `clip` and `color`, or `behind` for a material. With neither, the tracks below show. The first look at a clip takes about ten times its length, so trim first.
+2. Text behind a person: recipe `behind_person`, then put the text on a track between the two copies.
+3. Edge too wide or too hard: `person_cutout` has `edge` (below 0 is tighter) and `feather`.
+4. Green or blue screen: apply `ultra_key`, set `key_color` from the background near the face, then raise `choke` and `soften` slightly. Set `output` to the alpha view while judging: subject pure white, background pure black.
+5. Still subject, no green screen: place the same clip again on a higher track at the same time, and draw a mask around the subject on the upper one with `masks.add` on `opacity`. Put the headline on a track between the two.
+6. Mask only what the headline touches. A headline behind head and shoulders needs no mask around the waist.
+7. Soften and tighten the edge with `masks.set`: `feather` 4 to 10 and `expansion` slightly below 0.
+8. Follow small movements with `masks.track`, then correct by hand.
+9. If the person can supply a cut-out video with transparency, use that instead (F16).
+10. Replacement: put the headline in empty space beside the subject, or reveal it from behind a straight edge, such as a table, with `crop`.
 
 ## Starting values
 
@@ -52,7 +55,7 @@ Convincing depth between the subject and what is behind, without a shimmering ed
 
 ## Limits today
 
-v-frames has no automatic person cutout. Without a green screen, only short shots with fairly still subjects work. Tell the person before planning a video around it.
+The cutout finds people only. Anything else needs a green screen, or a mask on a subject that stands still. Known weak spots: things of the same colour that touch the person, loose hair, glass, and people far away. The person downloads the model once, in Effects under "Person, depth, sound and clean-up".
 
 ## Done when
 

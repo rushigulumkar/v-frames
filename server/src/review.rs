@@ -3,11 +3,13 @@
 
 use filmcraft_engine::Session;
 use filmcraft_engine::project::ItemId;
+use filmcraft_engine::project::effect::CONTROLLER;
 use serde_json::{Value, json};
 
 use crate::engine::{TICKS_PER_SECOND, round};
 use crate::error::Result;
 use crate::notes::Notes;
+use crate::shots;
 
 /// A vertical video that shows the same picture for longer than this loses people.
 const LONGEST_STILL: f64 = 6.0;
@@ -84,6 +86,18 @@ pub fn run(s: &mut Session, notes: &Notes) -> Result<Value> {
         }
     }
 
+    if let Some(plan) = notes.plan.as_ref().filter(|p| p.shots.iter().any(|shot| shot.item.is_some())) {
+        let found = shots::compare(s, plan)?;
+        for shot in found["shots"].as_array().into_iter().flatten() {
+            let what = match shot["state"].as_str() {
+                Some("missing") => "is not in the video",
+                Some("other part") => "shows another part of the material than planned",
+                _ => continue,
+            };
+            add("look", "Plan", format!("Shot {} of the plan {what}", shot["shot"]), shot["at"].as_f64().or(shot["planned"].as_f64()));
+        }
+    }
+
     let mut used: Vec<u64> = ["video", "audio"].iter().flat_map(|kind| items(&sequence[*kind])).collect();
     used.sort_unstable();
     used.dedup();
@@ -114,8 +128,13 @@ pub fn run(s: &mut Session, notes: &Notes) -> Result<Value> {
     for credit in &credits {
         add("look", "Credit", format!("Write this in the description of the post: {credit}"), None);
     }
-    let worst = ["fail", "look"].into_iter().find(|level| found.iter().any(|f| f["level"] == *level)).unwrap_or("pass");
-    Ok(json!({"result": worst, "findings": found, "credits": credits}))
+    let found = json!(found);
+    Ok(json!({"result": worst(&found), "findings": found, "credits": credits}))
+}
+
+/// The level of the most serious finding.
+pub fn worst(found: &Value) -> &'static str {
+    ["fail", "look"].into_iter().find(|level| found.as_array().into_iter().flatten().any(|f| f["level"] == *level)).unwrap_or("pass")
 }
 
 fn shown(sequence: &Value, high: f64) -> Vec<Shown> {
@@ -124,6 +143,10 @@ fn shown(sequence: &Value, high: f64) -> Vec<Shown> {
     for (track, t) in sequence["video"].as_array().into_iter().flatten().enumerate() {
         for c in t["items"].as_array().into_iter().flatten().filter(|c| c["enabled"] != false) {
             let effects = || c["effects"].as_array().into_iter().flatten();
+            // it moves other clips and shows nothing
+            if effects().any(|e| e["effect"] == CONTROLLER) {
+                continue;
+            }
             let text = effects().find(|e| e["effect"] == "graphic_text");
             all.push(Shown {
                 item: c["item"].as_u64().unwrap_or_default(),

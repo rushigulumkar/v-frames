@@ -102,15 +102,29 @@ export interface RenderDevices {
 
 export interface ProjectState {
   version: string;
+  /** Another one each time a project is opened: numbers of files and versions start again with it. */
+  opened: string;
   dirty: boolean;
   project: { name: string; path: string | null; root: Bin };
   sequence: Sequence | null;
+  /** The cut is agreed: footage can't be cut, moved, added or removed. */
+  pictureLocked: boolean;
   /** Every video in the project: the first one, copies in other shapes, and groups. */
   videos: { item: number; name: string; open: boolean }[];
   frameTicks: number;
   undo: string | null;
   redo: string | null;
   jobs: Job[];
+}
+
+/** A look or a title that is kept under a name, for every project. */
+export interface SavedLook {
+  name: string;
+  kind: "look" | "title";
+  effects?: string[];
+  seconds?: number;
+  width?: number;
+  height?: number;
 }
 
 export interface Brief {
@@ -126,6 +140,16 @@ export interface Shot {
   end: number;
   picture: string;
   sound: string;
+  /** The material it comes from, and the second at which it begins there. */
+  item?: number;
+  from?: number;
+  /** What is missing for it. */
+  gap?: string;
+}
+
+/** Where the shots of the plan are in the video. */
+export interface PlannedShots {
+  shots: { shot: number; state: "there" | "moved" | "other part" | "missing" | "open"; clip?: number; at?: number }[];
 }
 
 export interface Notes {

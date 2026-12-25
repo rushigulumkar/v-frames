@@ -11,7 +11,7 @@ import { ProjectsDialog } from "./Projects";
 import { TasteDialog } from "./TasteDialog";
 import { Tokens } from "./Tokens";
 import { ThemeSwitch } from "./ThemeSwitch";
-import { Tabs } from "./ui";
+import { Notices, Tabs } from "./ui";
 import { Viewer } from "./Viewer";
 import { ViewSwitch, type View } from "./ViewSwitch";
 
@@ -203,6 +203,7 @@ export function Chat({ onView, onExport }: { onView: (view: View) => void; onExp
           <Divider name="beside" label="Width of the preview" edge="left" rest=".talk" normal={420} keep={360} />
         </aside>
       )}
+      <Notices />
     </div>
   );
 }

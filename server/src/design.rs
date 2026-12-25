@@ -145,6 +145,42 @@ pub struct SplitScreen {
     layout: Layout,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+pub struct Line {
+    /// Across and down in the picture, from 0 to 1.
+    points: Vec<[f64; 2]>,
+    #[serde(default)]
+    arrow: bool,
+    /// How long the pen takes, in seconds.
+    draw: Option<f64>,
+    #[serde(flatten)]
+    when: When,
+    color: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Form {
+    Box,
+    Circle,
+    Triangle,
+    Star,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Morph {
+    shape: Form,
+    to_shape: Form,
+    area: Area,
+    /// Where the second shape is. Without it, the same place.
+    to_area: Option<Area>,
+    /// How long the change takes, in seconds. It is in the middle of the time that is shown.
+    change: Option<f64>,
+    #[serde(flatten)]
+    when: When,
+    color: Option<String>,
+}
+
 /// The picture's size, and what most sizes are worked out from: its shorter side.
 struct Stage {
     w: f64,
@@ -176,7 +212,7 @@ impl Stage {
     }
 }
 
-fn ticks(seconds: f64) -> i64 {
+pub fn ticks(seconds: f64) -> i64 {
     (seconds * TICKS_PER_SECOND) as i64
 }
 
@@ -233,6 +269,33 @@ impl Graphic {
         Ok(())
     }
 
+    /// An open line through these places. An arrowhead is part of the same stroke, so the pen never
+    /// leaves the picture.
+    fn line(&mut self, s: &mut Session, through: &[[f64; 2]], arrow: bool, thick: f64, color: &str) -> Step<u64> {
+        let end = *through.last().ok_or_else(|| refuse("A line needs at least two points"))?;
+        let mut points: Vec<[f64; 2]> = through.iter().map(|p| [p[0] - end[0], p[1] - end[1]]).collect();
+        if arrow && let Some(before) = points.iter().rev().find(|p| p[0].hypot(p[1]) > thick) {
+            let long = before[0].hypot(before[1]);
+            let (x, y, head) = (before[0] / long, before[1] / long, thick * 4.0);
+            let (sin, cos) = 0.6f64.sin_cos();
+            let side = |turn: f64| [(x * cos - y * sin * turn) * head, (y * cos + x * sin * turn) * head];
+            points.extend([side(1.0), [0.0, 0.0], side(-1.0)]);
+        }
+        if points.len() == 2 {
+            points.insert(1, [points[0][0] / 2.0, points[0][1] / 2.0]);
+        }
+        let props = json!({"open": true, "fill": false, "stroke": true, "stroke_color": color, "stroke_width": thick});
+        self.add(s, "graphics.newShape", json!({"shape": "path", "points": points, "position": end}), props)
+    }
+
+    /// The pen draws the outline of a layer, in no more than a third of the time it is shown.
+    fn draw(&self, s: &mut Session, layer: u64, seconds: f64) -> Step<()> {
+        let end = seconds.min(self.when.seconds / 3.0);
+        // quick in the middle, and slower where the eye should arrive
+        let keys: Vec<(f64, Value)> = [(0.0, 0.0), (0.25, 0.2), (0.5, 0.58), (0.75, 0.88), (1.0, 1.0)].iter().map(|(at, part)| (at * end, json!({"trim_end": part * 100.0}))).collect();
+        self.animate(s, layer, &keys)
+    }
+
     /// Fade in and out, so nothing appears or leaves with a jump.
     fn finish(&self, s: &mut Session) -> Step<Value> {
         let clip = self.clip.ok_or_else(|| refuse("There was nothing to show"))?;
@@ -248,7 +311,7 @@ fn keyframe(s: &mut Session, clip: u64, effect: &str, param: &str, second: f64, 
     s.execute("effects.setParam", json!({"clip": clip, "effect": effect, "param": param, "value": value, "time": ticks(second), "keyframe": true, "interp": ease}))
 }
 
-fn set(s: &mut Session, clip: u64, effect: &str, values: &[(&str, Value)]) -> Step<()> {
+pub fn set(s: &mut Session, clip: u64, effect: &str, values: &[(&str, Value)]) -> Step<()> {
     for (param, value) in values {
         s.execute("effects.setParam", json!({"clip": clip, "effect": effect, "param": param, "value": value}))?;
     }
@@ -295,7 +358,7 @@ impl Callout {
                 let shape = if self.mark == Mark::Box { "rectangle" } else { "ellipse" };
                 let props = json!({"fill": false, "stroke": true, "stroke_color": accent, "stroke_width": line, "corner_radius": line * 2.0});
                 let layer = g.shape(s, shape, centre, size, props)?;
-                g.animate(s, layer, &[(0.0, json!({"scale": 70})), (0.2, json!({"scale": 105})), (0.35, json!({"scale": 100}))])?;
+                g.draw(s, layer, 0.5)?;
             }
             Mark::Underline => {
                 let (left, y) = (centre[0] - size[0] / 2.0, centre[1] + size[1] / 2.0);
@@ -305,18 +368,11 @@ impl Callout {
             Mark::Arrow => {
                 // from below on the side with more room, its tip at the edge of the area
                 let side = if centre[0] < stage.w / 2.0 { 1.0 } else { -1.0 };
-                let (long, half) = (stage.short * 0.2, stage.short * 0.012);
-                let turned: Vec<[f64; 2]> = [[0.0, 0.0], [3.5, 3.0], [3.5, 1.0], [long / half, 1.0], [long / half, -1.0], [3.5, -1.0], [3.5, -3.0]]
-                    .iter()
-                    .map(|[along, across]| {
-                        let (a, b) = (along * half, across * half);
-                        [(a - b) * 0.707 * side, (a + b) * 0.707]
-                    })
-                    .collect();
-                let tip = [centre[0] + side * size[0] / 2.0, centre[1] + size[1] / 2.0];
-                let layer = g.add(s, "graphics.newShape", json!({"shape": "path", "points": turned, "position": tip}), json!({"fill_color": accent}))?;
-                let away = [tip[0] + side * long * 0.3, tip[1] + long * 0.3];
-                g.animate(s, layer, &[(0.0, json!({"position": away})), (0.25, json!({"position": tip}))])?;
+                let long = stage.short * 0.2;
+                let tip = [centre[0] + side * (size[0] / 2.0 + line), centre[1] + size[1] / 2.0 + line];
+                let tail = [tip[0] + side * long * 0.707, tip[1] + long * 0.707];
+                let layer = g.line(s, &[tail, tip], true, line * 1.75, &accent)?;
+                g.draw(s, layer, 0.45)?;
             }
             Mark::Spotlight => {
                 let (left, top) = (centre[0] - size[0] / 2.0, centre[1] - size[1] / 2.0);
@@ -332,6 +388,66 @@ impl Callout {
     }
 }
 
+
+impl Line {
+    pub fn add(&self, s: &mut Session) -> Step<Value> {
+        let stage = Stage::of(s)?;
+        let accent = color(self.color.as_ref())?;
+        if !(2..=60).contains(&self.points.len()) || self.points.iter().flatten().any(|v| !(0.0..=1.0).contains(v)) {
+            return Err(refuse("Give 2 to 60 points, each across and down from 0 to 1"));
+        }
+        let through: Vec<[f64; 2]> = self.points.iter().map(|[x, y]| [x * stage.w, y * stage.h]).collect();
+        let long: f64 = through.windows(2).map(|p| (p[1][0] - p[0][0]).hypot(p[1][1] - p[0][1])).sum();
+        if long < stage.short * 0.02 {
+            return Err(refuse("This line is too short to see"));
+        }
+        let mut g = Graphic::new(self.when)?;
+        let layer = g.line(s, &through, self.arrow, stage.short * 0.012, &accent)?;
+        // the pen crosses the picture in about a second
+        g.draw(s, layer, self.draw.unwrap_or((long / stage.short).clamp(0.4, 3.0)).clamp(0.1, 60.0))?;
+        g.finish(s)
+    }
+}
+
+impl Morph {
+    pub fn add(&self, s: &mut Session) -> Step<Value> {
+        const STAR: [f64; 10] = [1.0, 0.45, 1.0, 0.45, 1.0, 0.45, 1.0, 0.45, 1.0, 0.45];
+        let stage = Stage::of(s)?;
+        let accent = color(self.color.as_ref())?;
+        let (at, size) = stage.pixels(self.area)?;
+        let (then, second) = stage.pixels(self.to_area.unwrap_or(self.area))?;
+        let star = |size: [f64; 2]| -> Vec<[f64; 2]> {
+            STAR.iter().enumerate().map(|(i, r)| { let turn = i as f64 * std::f64::consts::PI / 5.0; [turn.sin() * r * size[0] / 2.0, -turn.cos() * r * size[1] / 2.0] }).collect()
+        };
+        let mut g = Graphic::new(self.when)?;
+        let first = match self.shape {
+            Form::Star => json!({"shape": "path", "points": star(size), "position": at}),
+            Form::Box => json!({"shape": "rectangle", "position": at, "size": size}),
+            Form::Circle => json!({"shape": "ellipse", "position": at, "size": size}),
+            Form::Triangle => json!({"shape": "polygon", "position": at, "size": size}),
+        };
+        let number = |form: Form| match form { Form::Box => 0, Form::Circle => 1, Form::Triangle => 2, Form::Star => 3 };
+        let mut props = json!({"fill_color": accent, "sides": 3, "morph_shape": number(self.to_shape), "morph_size": second, "morph_sides": 3});
+        if matches!(self.to_shape, Form::Star) {
+            props["morph_points"] = json!(star(second));
+        }
+        let layer = g.add(s, "graphics.newShape", first, props)?;
+        let change = self.change.unwrap_or(0.6).clamp(0.1, self.when.seconds * 0.6);
+        let begin = (self.when.seconds - change) / 2.0;
+        let keys: Vec<(f64, Value)> = (0..=8)
+            .map(|i| {
+                let part = f64::from(i) / 8.0;
+                let eased = part * part * (3.0 - 2.0 * part);
+                (begin + change * part, json!({"morph": eased * 100.0, "position": [at[0] + (then[0] - at[0]) * eased, at[1] + (then[1] - at[1]) * eased]}))
+            })
+            .collect();
+        g.animate(s, layer, &keys)?;
+        let mut done = g.finish(s)?;
+        done["changesFrom"] = json!(self.when.start + begin);
+        done["changesTo"] = json!(self.when.start + begin + change);
+        Ok(done)
+    }
+}
 
 impl Card {
     /// Frosted glass: what is behind the card is blurred, and a thin light sheet lies on top.
@@ -580,7 +696,7 @@ pub fn adjustment(s: &mut Session, time: i64, seconds: f64) -> Step<u64> {
 }
 
 /// A trace of moving grain, so skies and dark gradients don't break into bands when the apps
-/// compress the video again.
+/// compress the video again. Below about 2.5 the export itself removes the grain.
 pub fn smooth_gradients(s: &mut Session) -> Step<Value> {
     let stage = Stage::of(s)?;
     if stage.end == 0 {
@@ -588,7 +704,7 @@ pub fn smooth_gradients(s: &mut Session) -> Step<Value> {
     }
     let layer = adjustment(s, 0, stage.end as f64 / TICKS_PER_SECOND)?;
     s.execute("effects.apply", json!({"clips": [layer], "effect": "noise"}))?;
-    set(s, layer, "noise", &[("amount", json!(1.5)), ("color", json!(false))])?;
+    set(s, layer, "noise", &[("amount", json!(3)), ("color", json!(false))])?;
     Ok(json!({"clip": layer}))
 }
 
@@ -849,5 +965,90 @@ mod tests {
         assert_eq!(shown(1_234_567.0, true), "1,234,567");
         assert_eq!(shown(-999.5, false), "-999.5");
         assert_eq!(shown(-0.2, true), "0");
+    }
+
+    #[test]
+    fn a_circle_and_an_arrow_are_drawn_along_their_line() {
+        const YELLOW: [u8; 3] = [255, 212, 0];
+        let mut s = video(640, 640, 4.0);
+        let area = json!({"x": 0.25, "y": 0.25, "width": 0.5, "height": 0.5});
+        recipe(&mut s, json!({"recipe": "callout", "mark": "circle", "area": area, "start": 0.0, "seconds": 3.0}));
+        // the ring, all around, in 40 places
+        let ring = |s: &mut Session, second: f64| (0..40).filter(|i| { let a = f64::from(*i) * 0.157; let p = pixel(s, second, 0.5 + a.cos() * 0.2525, 0.5 + a.sin() * 0.2525); p[2] < 70 && p[0] > 150 }).count();
+        let (early, half, done) = (ring(&mut s, 0.13), ring(&mut s, 0.27), ring(&mut s, 1.0));
+        assert!(early < half && half < 36 && half > 8 && done == 40, "{early} {half} {done}");
+        assert!(close(pixel(&mut s, 1.0, 0.5, 0.5), GREY), "the inside stays clear");
+
+        let mut s = video(640, 640, 4.0);
+        recipe(&mut s, json!({"recipe": "draw_line", "points": [[0.1, 0.8], [0.5, 0.8], [0.5, 0.2]], "arrow": true, "draw": 1.0, "start": 0.0, "seconds": 3.0}));
+        assert!(close(pixel(&mut s, 0.5, 0.2, 0.8), YELLOW) && close(pixel(&mut s, 0.5, 0.5, 0.3), GREY), "the pen has not arrived");
+        for (x, y) in [(0.2, 0.8), (0.5, 0.8), (0.5, 0.5), (0.5, 0.21)] {
+            assert!(close(pixel(&mut s, 1.5, x, y), YELLOW), "{x} {y}");
+        }
+        assert!(close(pixel(&mut s, 1.5, 0.35, 0.5), GREY), "an open line is not filled");
+        let wrong = json!({"recipe": "draw_line", "points": [[0.1, 0.8]], "start": 0.0, "seconds": 3.0});
+        assert!(run(&mut s, None, serde_json::from_value(wrong).unwrap()).is_err());
+    }
+
+    #[test]
+    fn one_shape_turns_into_another_and_moves() {
+        let mut s = video(640, 640, 4.0);
+        let done = recipe(&mut s, json!({"recipe": "morph", "shape": "box", "to_shape": "circle", "color": "#ff0000", "start": 0.0, "seconds": 3.0, "change": 1.0,
+            "area": {"x": 0.1, "y": 0.1, "width": 0.3, "height": 0.3}, "to_area": {"x": 0.5, "y": 0.5, "width": 0.4, "height": 0.4}}));
+        assert_eq!((done["results"]["changesFrom"].as_f64(), done["results"]["changesTo"].as_f64()), (Some(1.0), Some(2.0)));
+        let red = |p: [u8; 3]| p[0] > 200 && p[1] < 60;
+        assert!(red(pixel(&mut s, 0.6, 0.11, 0.11)) && red(pixel(&mut s, 0.6, 0.39, 0.39)), "a box has corners");
+        assert!(red(pixel(&mut s, 2.4, 0.7, 0.7)) && red(pixel(&mut s, 2.4, 0.7, 0.51)) && !red(pixel(&mut s, 2.4, 0.52, 0.52)), "a circle has none");
+        assert!(red(pixel(&mut s, 1.5, 0.475, 0.475)) && !red(pixel(&mut s, 1.5, 0.11, 0.11)), "on its way");
+        // every pair works, and no middle falls apart
+        for from in ["box", "circle", "triangle", "star"] {
+            for to in ["box", "circle", "triangle", "star"] {
+                let mut s = video(320, 320, 3.0);
+                recipe(&mut s, json!({"recipe": "morph", "shape": from, "to_shape": to, "color": "#ff0000", "start": 0.0, "seconds": 2.0, "area": {"x": 0.2, "y": 0.2, "width": 0.6, "height": 0.6}}));
+                for second in [0.4, 0.9, 1.0, 1.1, 1.6] {
+                    assert!(red(pixel(&mut s, second, 0.5, 0.52)), "{from} to {to} at {second}");
+                }
+            }
+        }
+    }
+
+    /// A white square that goes from left to right in half a second, with and without blur.
+    #[test]
+    fn a_fast_move_is_blurred_and_a_resting_one_is_sharp() {
+        let row = |blur: bool, second: f64| -> Vec<f64> {
+            let mut s = video(640, 360, 3.0);
+            let made = s.execute("graphics.newShape", json!({"newClip": true, "shape": "rectangle", "position": [320, 180], "size": [80, 80], "time": 0, "seconds": 3.0})).unwrap();
+            s.execute("graphics.set", json!({"clip": made["clip"], "layer": made["layer"], "props": {"fill_color": "#ffffff"}})).unwrap();
+            let clip = made["clip"].as_u64().unwrap();
+            for (at, x) in [(1.0, 120.0), (1.5, 520.0)] {
+                keyframe(&mut s, clip, "motion", "position", at, json!([x, 180]), "linear").unwrap();
+            }
+            if blur {
+                s.execute("effects.apply", json!({"clips": [clip], "effect": "motion_blur"})).unwrap();
+            }
+            (0..160).map(|i| f64::from(pixel(&mut s, second, (f64::from(i) + 0.5) / 160.0, 0.5)[0])).collect()
+        };
+        let edge = |row: &[f64]| row.iter().filter(|v| (140.0..245.0).contains(*v)).count();
+        assert_eq!(row(true, 0.5), row(false, 0.5), "nothing moves yet");
+        assert_eq!(row(true, 2.0), row(false, 2.0), "it rests again");
+        let (sharp, soft) = (row(false, 1.25), row(true, 1.25));
+        // 800 pixels a second, open for a 60th: 13 pixels, which is 3 of these steps on each side
+        assert!(edge(&sharp) <= 2 && (4..=9).contains(&edge(&soft)), "{} {}", edge(&sharp), edge(&soft));
+        let middle = |row: &[f64]| { let all: f64 = row.iter().map(|v| v - 128.0).sum(); row.iter().enumerate().map(|(i, v)| i as f64 * (v - 128.0)).sum::<f64>() / all };
+        assert!((middle(&sharp) - middle(&soft)).abs() < 0.6, "it is still in the same place");
+    }
+
+    #[test]
+    fn movement_inside_a_title_is_blurred_too() {
+        let mut s = video(640, 360, 3.0);
+        let made = s.execute("graphics.newShape", json!({"newClip": true, "shape": "rectangle", "position": [120, 180], "size": [60, 60], "time": 0, "seconds": 3.0})).unwrap();
+        let g = Graphic { clip: made["clip"].as_u64(), when: When { start: 0.0, seconds: 3.0 } };
+        s.execute("graphics.set", json!({"clip": g.clip, "layer": 0, "props": {"fill_color": "#ffffff"}})).unwrap();
+        g.animate(&mut s, 0, &[(1.0, json!({"position": [120, 180]})), (1.5, json!({"position": [520, 180]}))]).unwrap();
+        let soft = |s: &mut Session| (0..160).filter(|i| (140..245).contains(&pixel(s, 1.25, (f64::from(*i) + 0.5) / 160.0, 0.5)[0])).count();
+        let sharp = soft(&mut s);
+        s.execute("effects.apply", json!({"clips": [g.clip], "effect": "motion_blur"})).unwrap();
+        let blurred = soft(&mut s);
+        assert!(sharp <= 2 && blurred >= 4, "{sharp} {blurred}");
     }
 }

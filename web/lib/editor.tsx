@@ -2,7 +2,7 @@
 
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError, get, isOffline, post } from "./api";
-import type { Agents, Tool, ChatMessage, CheckReport, Clip, EditReport, Job, Limit, Material, Notes, ProjectState, Tokens } from "./types";
+import type { Agents, Tool, ChatMessage, CheckReport, Clip, EditReport, Job, Limit, Material, Notes, ProjectState, SavedLook, Tokens } from "./types";
 import { materials as listMaterials, snap } from "./values";
 
 export interface Notice {
@@ -17,12 +17,34 @@ type Event =
   | { type: "note"; text: string }
   | { type: "notes"; notes: Notes }
   | { type: "edited"; edit: EditReport }
+  | { type: "working"; what: string; done: number; canStop?: boolean }
+  | { type: "seen" }
+  | { type: "lock"; locked: boolean }
+  | { type: "looks"; looks: SavedLook[] }
   | { type: "checked"; job: number; report: CheckReport }
   | { type: "chat"; working: boolean; typing?: string; message?: ChatMessage; used?: Tokens };
 
 export interface EditCommand {
   id: string;
   params?: Record<string, unknown>;
+}
+
+/** Something the person points out by clicking in the picture. Places are across and down, from 0 to 1. */
+export interface Pointing {
+  say: string;
+  /** The places so far, when several are wanted. Without it, the first click is the answer. */
+  points?: [number, number][];
+  /** Two clicks: opposite corners of an area. */
+  area?: boolean;
+  /** This many places, and it is done. */
+  most?: number;
+  done: (points: [number, number][]) => void;
+}
+
+/** An earlier version that is shown beside the video. */
+export interface Compared {
+  id: number;
+  name: string;
 }
 
 const LAST_AI = "v-frames.ai";
@@ -32,6 +54,13 @@ function useEditorState() {
   const [status, setStatus] = useState<"starting" | "offline" | "ready">("starting");
   const [notes, setNotes] = useState<Notes | null>(null);
   const [reports, setReports] = useState<Record<string, CheckReport>>({});
+  /** A long look at the footage, or a model on its way. */
+  const [looking, setLooking] = useState<{ what: string; done: number; canStop?: boolean } | null>(null);
+  /** Goes up when the picture changed although the project did not. */
+  const [seen, setSeen] = useState(0);
+  const [looks, setLooks] = useState<SavedLook[]>([]);
+  const [pointing, setPointing] = useState<Pointing | null>(null);
+  const [compared, setCompared] = useState<(Compared & { opened: string }) | null>(null);
   const [notices, setNotices] = useState<Notice[]>([]);
   const [selected, select] = useState<number[]>([]);
   const [playhead, setPlayhead] = useState(0);
@@ -54,13 +83,14 @@ function useEditorState() {
   const tell = useCallback((text: string, problem = false) => {
     const id = ++noticeId.current;
     setNotices((all) => [...all.slice(-3), { id, text, problem }]);
-    setTimeout(() => setNotices((all) => all.filter((n) => n.id !== id)), problem ? 9000 : 4000);
+    // a long message needs more time to read
+    setTimeout(() => setNotices((all) => all.filter((n) => n.id !== id)), Math.max(problem ? 9000 : 4000, 1500 + text.length * 65));
   }, []);
 
   const fail = useCallback(
     (e: unknown) => {
       if (isOffline(e)) setStatus("offline");
-      else tell(e instanceof Error ? e.message : String(e), true);
+      else tell(e instanceof Error ? e.message : String(e), !(e instanceof ApiError && e.code === "stopped"));
     },
     [tell],
   );
@@ -88,13 +118,15 @@ function useEditorState() {
   const readAll = useCallback(async () => {
     try {
       await refresh();
-      const [names, found, talk, checks, ais] = await Promise.all([
+      const [names, found, talk, checks, ais, kept] = await Promise.all([
         get<string[]>("/api/projects"),
         get<Notes>("/api/notes").catch(() => null),
         get<{ messages: ChatMessage[]; working: boolean; tool?: Tool | null; used?: Tokens }>("/api/chat").catch(() => ({ messages: [], working: false, tool: undefined, used: undefined })),
         get<Record<string, CheckReport>>("/api/exports").catch(() => ({})),
         get<Agents>("/api/agents"),
+        get<SavedLook[]>("/api/looks").catch(() => []),
       ]);
+      setLooks(kept);
       setProjects(names);
       setAgents(ais);
       setNotes(found);
@@ -111,7 +143,22 @@ function useEditorState() {
   const onEvent = useCallback(
     (event: Event) => {
       switch (event.type) {
+        case "working":
+          setLooking(event.done < 1 ? event : null);
+          break;
+        case "seen":
+          setSeen((n) => n + 1);
+          break;
+        case "lock":
+          setState((s) => s && { ...s, pictureLocked: event.locked });
+          break;
+        case "looks":
+          setLooks(event.looks);
+          break;
         case "hello":
+          setLooking(null);
+          void readAll();
+          break;
         case "reload":
         case "projects":
           void readAll();
@@ -249,6 +296,7 @@ function useEditorState() {
       const next = await act<ProjectState>(path, body);
       if (!next) return false;
       select([]);
+      setPointing(null);
       setPlayhead(0);
       setByAgent([]);
       await readAll();
@@ -272,9 +320,13 @@ function useEditorState() {
   const items = useMemo(() => new Map<number, Material>((state ? listMaterials(state) : []).map((m) => [m.item, m])), [state]);
 
   return {
-    state, status, notes, reports, notices, selected, select, playhead, setPlayhead, seek, byAgent, setByAgent, chat, typing, working, tokens, limits, ask,
+    state, status, notes, reports, notices, looking, seen, selected, select, playhead, setPlayhead, seek, byAgent, setByAgent, chat, typing, working, tokens, limits, ask,
     agents, setAgents, lookForAgents, ready, tool, setTool,
     clips, items, tell, fail, refresh, readAll, act, edit, recipe, command, switchProject, projects, draft, setDraft,
+    looks, setLooks, pointing, setPointing,
+    /** Only while the project it belongs to is open. */
+    compared: compared && compared.opened === state?.opened ? compared : null,
+    compare: (version: Compared | null) => setCompared(version && state ? { ...version, opened: state.opened } : null),
   };
 }
 

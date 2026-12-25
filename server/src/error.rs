@@ -33,6 +33,10 @@ impl AppError {
             format!("The project changed since you last read it, so nothing was edited. Read the timeline again; its version is now {now}."),
         )
     }
+    /// The person pressed Stop.
+    pub fn stopped() -> Self {
+        Self::new(StatusCode::BAD_REQUEST, "stopped", "Stopped. Nothing was changed.")
+    }
     /// There is no room on the disk.
     pub fn full(message: impl Into<String>) -> Self {
         Self::new(StatusCode::INSUFFICIENT_STORAGE, "full", message)

@@ -22,13 +22,14 @@ Noise no longer disturbs, and skin, hair and cloth keep their texture.
 
 ## Steps
 
-1. Work before colour looks and sharpening.
-2. Apply `median` with a very small `radius`. It removes single dots, and it quickly removes fine detail too.
-3. Limit it with a mask to the dark or plain areas: background yes, face no (F70). Or use it on a copy above with 30 to 60 `opacity`.
-4. Coloured noise in shadows: take colour out of the darkest areas with `luma_vs_sat` (F63). Often this is enough.
-5. Lower `blacks` slightly. Darker shadows hide noise at no cost.
-6. Even it out: very light grain over the cleaned shot matches it to its neighbours (F67).
-7. If the shot is still ugly, use it shorter, smaller (split screen) or replace it.
+1. Try `time_denoise` first, with `strength` 40 and `frames` 2. It compares each frame with its neighbours, so noise goes and still detail stays.
+2. Work before colour looks and sharpening.
+3. Apply `median` with a very small `radius`. It removes single dots, and it quickly removes fine detail too.
+4. Limit it with a mask to the dark or plain areas: background yes, face no (F70). Or use it on a copy above with 30 to 60 `opacity`.
+5. Coloured noise in shadows: take colour out of the darkest areas with `luma_vs_sat` (F63). Often this is enough.
+6. Lower `blacks` slightly. Darker shadows hide noise at no cost.
+7. Even it out: very light grain over the cleaned shot matches it to its neighbours (F67).
+8. If the shot is still ugly, use it shorter, smaller (split screen) or replace it.
 
 ## Starting values
 
@@ -37,6 +38,7 @@ Noise no longer disturbs, and skin, hair and cloth keep their texture.
 | `median` `radius` | 1 | 1 to 2 |
 | Strength through `opacity` | 30 to 60 | 40 to 70 |
 | Colour removed in shadows | 30 to 60% | 30 to 60% |
+| `time_denoise` `strength` | 30 to 60 | 30 to 60 |
 
 ## What separates good from poor
 
@@ -50,7 +52,7 @@ Noise no longer disturbs, and skin, hair and cloth keep their texture.
 
 ## Limits today
 
-The engine cleans each frame alone. There is no cleaning across several frames, which is the stronger method. Heavy noise needs an outside tool, or better light next time.
+`time_denoise` cleans what stands still best. In fast movement it holds back, and noise stays there. Four frames on each side make the export clearly slower.
 
 ## Done when
 

@@ -20,12 +20,14 @@ Distance can be felt: far things are paler, softer and cooler than near things.
 
 ## Steps
 
-1. Layered scenes (F28): this works really well. Make the far layers paler with `lumetri`: raise `blacks`, lower `contrast` and `saturation`, and cool `temperature`.
-2. Flat shot with a clear horizon: put a pale, soft gradient above the footage with `opacity` → `blend` "Screen", strongest at the horizon and fading towards the camera. Use a mask with a wide `feather`.
-3. Supplied fog footage on black: place it above and blend with "Screen" at low `opacity`.
-4. Take the haze's colour from the sky or the light in the picture, never pure white.
-5. Moving camera: the gradient must move with the horizon. If it can't, keep the effect to shots that stand still.
-6. People in front must stay clear. Mask them, or choose another shot.
+1. Haze by real distance: recipe `haze` with `clip` and `percent`. What is as near as the person stays clear. The first look at a clip takes about ten times its length, so trim first.
+2. Then adjust `depth_haze`: `start` is how far stays clear, `color` comes from the light in the picture, `drift` makes slow patches.
+3. Layered scenes (F28): this works really well. Make the far layers paler with `lumetri`: raise `blacks`, lower `contrast` and `saturation`, and cool `temperature`.
+4. Flat shot with a clear horizon: put a pale, soft gradient above the footage with `opacity` → `blend` "Screen", strongest at the horizon and fading towards the camera. Use a mask with a wide `feather`.
+5. Supplied fog footage on black: place it above and blend with "Screen" at low `opacity`.
+6. Take the haze's colour from the sky or the light in the picture, never pure white.
+7. Moving camera: the gradient must move with the horizon. If it can't, keep the effect to shots that stand still.
+8. People in front must stay clear. Mask them, or choose another shot.
 
 ## Starting values
 
@@ -35,6 +37,7 @@ Distance can be felt: far things are paler, softer and cooler than near things.
 | `contrast` of far layers | −15 to −35 | −15 to −30 |
 | `temperature` of far layers | −5 to −15 | −5 to −15 |
 | Speed of moving fog | Very slow | Slow |
+| `percent` of `haze` | 10 to 25 | 10 to 20 |
 
 ## What separates good from poor
 
@@ -48,7 +51,7 @@ Distance can be felt: far things are paler, softer and cooler than near things.
 
 ## Limits today
 
-v-frames can't read depth from footage, so there is no true haze by distance. Offer the layer or gradient version, and say what it can't do.
+Distance is estimated from the picture, not measured. Fine things such as branches and cables get a soft edge, and an estimate can flicker in fast shots. Look at the shot moving.
 
 ## Done when
 

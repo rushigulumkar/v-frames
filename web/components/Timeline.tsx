@@ -40,6 +40,7 @@ export function Timeline() {
     if (!box) return 0;
     return Math.max(0, ((clientX - box.getBoundingClientRect().left + box.scrollLeft - HEAD) / zoom) * TICKS);
   };
+  const locked = editor.state?.pictureLocked ?? false;
   const seconds = sequence.duration / TICKS + 20;
   const every = [1, 2, 5, 10, 30, 60, 300].find((s) => s * zoom >= 70) ?? 600;
   const rows: [string, Track][] = [
@@ -85,6 +86,10 @@ export function Timeline() {
     else await edit("Trim clip", { id: "timeline.trim", params: { clip: clip.clip, edge: mode, mode: "regular", delta: by, linked: true } });
     setDrag(null);
   };
+  const addText = async () => {
+    const r = await edit("Add text", { id: "graphics.newText", params: { text: "New text", time: snap(playhead, frame), seconds: 3, newClip: true } });
+    if (r?.added.length) select(r.added);
+  };
   const dropMaterial = (e: DragEvent, track: string) => {
     const m = items.get(Number(e.dataTransfer.getData("application/x-vframes-item")));
     if (!m) return;
@@ -104,8 +109,17 @@ export function Timeline() {
         <button type="button" className="quiet" disabled={!selected.length} onClick={() => void edit("Delete and close the gap", { id: "timeline.delete", params: { clips: selected, ripple: true } })}>
           Delete and close gap
         </button>
-        <button type="button" className="quiet" onClick={() => void edit("Add text", { id: "graphics.newText", params: { text: "New text", time: snap(playhead, frame), seconds: 3, newClip: true } })}>
+        <button type="button" className="quiet" onClick={() => void addText()}>
           Add text
+        </button>
+        <button
+          type="button"
+          className="quiet"
+          aria-pressed={locked}
+          title={locked ? "Footage can’t be cut, moved, added or removed. Titles, colour and sound can still change." : "Keep the cut as it is while you work on titles, colour and sound"}
+          onClick={() => void editor.act("/api/lock", { locked: !locked })}
+        >
+          {locked ? "Unlock picture" : "Lock picture"}
         </button>
         <span className="grow" />
         {byAgent.length > 0 && (
@@ -164,7 +178,7 @@ export function Timeline() {
                     onPointerDown={(e) => begin(e, clip, name, "move")}
                     onKeyDown={(e) => e.key === "Enter" && select([clip.clip])}
                   >
-                    {name[0] === "A" && <Wave clip={clip} zoom={zoom} />}
+                    {name[0] === "A" && <Wave clip={clip} zoom={zoom} opened={editor.state?.opened} />}
                     <span>{clip.name}</span>
                     {clip.speed !== 1 && <small>{Math.round(clip.speed * 100)}%</small>}
                     <i className="edge in" onPointerDown={(e) => begin(e, clip, name, "in")} />
@@ -190,18 +204,19 @@ function TrackButton({ track, on, name, setting, flip }: { track: string; on: bo
   );
 }
 
-const waves = new Map<number, Promise<Uint8Array>>();
+const waves = new Map<string, Promise<Uint8Array>>();
 const PEAKS_PER_SECOND = 20;
 
-const Wave = memo(function Wave({ clip, zoom }: { clip: Clip; zoom: number }) {
+const Wave = memo(function Wave({ clip, zoom, opened }: { clip: Clip; zoom: number; opened?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const { item, sourceIn, duration, speed } = clip;
   useEffect(() => {
     let live = true;
-    let wave = waves.get(item);
+    const key = `${opened} ${item}`;
+    let wave = waves.get(key);
     if (!wave) {
       wave = fetch(`/api/items/${item}/waveform`).then(async (r) => (r.ok ? new Uint8Array(await r.arrayBuffer()) : new Uint8Array()));
-      waves.set(item, wave);
+      waves.set(key, wave);
     }
     void wave
       .then((peaks) => {
@@ -218,10 +233,10 @@ const Wave = memo(function Wave({ clip, zoom }: { clip: Clip; zoom: number }) {
           paint.fillRect(x, 40 - height, 1, height);
         }
       })
-      .catch(() => waves.delete(item));
+      .catch(() => waves.delete(key));
     return () => {
       live = false;
     };
-  }, [item, sourceIn, duration, speed, zoom]);
+  }, [item, opened, sourceIn, duration, speed, zoom]);
   return <canvas ref={ref} aria-hidden="true" />;
 });

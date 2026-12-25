@@ -24,7 +24,7 @@ Choose honest moments: not a transition, not a frame full of graphics. Use the s
 2. Read brightness first: where are the darkest and the brightest parts? Is a large area stuck at either end?
 3. Read red, green and blue in the dark, middle and bright parts. On neutral things they should be nearly equal. Blue higher in the dark part means blue shadows.
 4. Read the clipping for each colour. One clipped colour, such as red, loses detail even if the brightness is fine.
-5. `look` at the same second and ask what in the picture explains the numbers. A blue wall isn't a colour cast.
+5. `look` at the same second and ask what in the picture explains the numbers. A blue wall isn't a colour cast. Measure again with the `area` of something white or grey: only there does a difference between red, green and blue prove a cast.
 6. Change one thing, measure again, `compare`.
 7. A person can open "Colour graphs" in the player to see the waveform, parade and colour circle.
 
@@ -34,7 +34,7 @@ Choose honest moments: not a transition, not a frame full of graphics. Use the s
 |---|---|
 | Darkest parts | 0 to 5% |
 | Brightest parts with detail | 85 to 96% |
-| Clipped area | Under 0.5% of the picture, except lamps and sun |
+| Clipped area, `burntOutPercentOfArea` | Under 0.5% of the picture, except lamps and sun |
 | Red, green, blue on neutral things | Within 3% |
 | Difference across a cut in one scene | Under 3 to 5% |
 
@@ -53,7 +53,7 @@ After the last colour step, go through each scene with one reading per shot and 
 
 ## Limits today
 
-The reading covers the whole frame, not a chosen part. It can't tell you whether a face is right.
+You choose the `area`. The levels in the dark, middle and bright parts are only for the whole frame, and no number tells you whether a face looks right.
 
 ## Done when
 

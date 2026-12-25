@@ -1,6 +1,6 @@
 ---
 name: f32-shape-change
-description: "Turn one shape, icon or panel into another without a hard swap. Use when two ideas are connected and the change itself carries meaning. Includes honest replacements, because true morphing isn't built in."
+description: "Turn one shape, icon or panel into another without a hard swap. Use when two ideas are connected and the change itself carries meaning."
 ---
 
 # F32 · Shape morphing
@@ -21,12 +21,13 @@ List what A and B share: place, colour, outline, size. The more they share, the 
 
 ## Steps
 
-1. Box to box: use one rectangle and keyframe its `size`, `position` and corner radius with `graphics.set`. This is a real, clean change of shape.
-2. Circle to rounded card: start with a rectangle whose corner radius is half its size, then grow it and reduce the radius.
-3. Different outlines: match place, colour and size at the change. Shrink A to a simple dot in 5 frames, swap, and grow B from that dot.
-4. Under movement: let both move the same way and swap at the fastest frame with added blur (F23).
-5. Contents wait: the old text leaves before the change and the new text enters after it.
-6. If a real drawn morph is essential, ask the person for a transparent animation made elsewhere and place it (F16).
+1. Box, circle, triangle and star: recipe `morph` with `shape`, `to_shape`, `area` and, when it should also travel, `to_area`. `change` is how long it takes. The answer gives `changesFrom` and `changesTo` in seconds: put the words that belong to each shape outside them.
+2. Other outlines: a shape layer has `morph` (0 is the first shape, 100 the second), `morph_shape`, `morph_size`, `morph_sides`, `morph_radius` and `morph_points`. Set them with `graphics.set` and keyframe `morph`.
+3. Box to box: one rectangle whose `size`, `position` and corner radius are keyframed is enough.
+4. Pictures and drawn icons: match place, colour and size at the change. Shrink A to a simple dot in 5 frames, swap, and grow B from that dot.
+5. Under movement: let both move the same way and swap at the fastest frame with added blur (F23).
+6. Contents wait: the old text leaves before the change and the new text enters after it.
+7. If two drawings must melt into each other, ask the person for a transparent animation made elsewhere and place it (F16).
 
 ## Starting values
 
@@ -50,7 +51,7 @@ List what A and B share: place, colour, outline, size. The more they share, the 
 
 ## Limits today
 
-v-frames can't blend between two vector outlines. Only size, place, colour and corner changes of one shape are real; the rest is a well-hidden swap. Say this when someone asks for a morph.
+Only shapes made in v-frames can turn into each other. Letters, logos and imported pictures can't; for them the change is a well-hidden swap. Say this when someone asks for a morph of a logo.
 
 ## Done when
 

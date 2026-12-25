@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { get, post } from "@/lib/api";
-import { useEditor } from "@/lib/editor";
+import { useEditor, type Compared } from "@/lib/editor";
 import { Action, Dialog } from "./ui";
 
 interface Version {
@@ -29,7 +29,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
 
 /** Every project, with another name, earlier versions and the way out for each. */
 export function Projects({ onOpened }: { onOpened?: () => void }) {
-  const { projects, state, working, switchProject, tell, fail } = useEditor();
+  const { projects, state, working, switchProject, compare, tell, fail } = useEditor();
   const [open, setOpen] = useState<{ name: string; what: "rename" | "versions" | "delete" } | null>(null);
   const [deleted, setDeleted] = useState<Deleted[]>([]);
   useEffect(() => {
@@ -38,6 +38,10 @@ export function Projects({ onOpened }: { onOpened?: () => void }) {
   const show = (name: string, what: "rename" | "versions" | "delete") => setOpen(open?.name === name && open.what === what ? null : { name, what });
   const now = state?.sequence ? state.project.name : null;
 
+  const besides = (version: Compared) => {
+    compare(version);
+    onOpened?.();
+  };
   const start = async (path: string, body: object) => {
     if (await switchProject(path, body)) onOpened?.();
   };
@@ -78,7 +82,7 @@ export function Projects({ onOpened }: { onOpened?: () => void }) {
                   ))}
                 </div>
                 {open?.name === name && open.what === "rename" && <Rename name={name} onDone={() => setOpen(null)} />}
-                {open?.name === name && open.what === "versions" && <Versions name={name} open={name === now} onBack={(id) => start("/api/projects/versions", { name, id })} />}
+                {open?.name === name && open.what === "versions" && <Versions name={name} open={name === now} onBack={(id) => start("/api/projects/versions", { name, id })} onCompare={besides} />}
                 {open?.name === name && open.what === "delete" && (
                   <div className="row more">
                     <p>Delete this video, its chat and its plan? You can bring it back later. Your footage and finished exports stay.</p>
@@ -118,7 +122,7 @@ function Rename({ name, onDone }: { name: string; onDone: () => void }) {
   );
 }
 
-function Versions({ name, open, onBack }: { name: string; open: boolean; onBack: (id: number) => Promise<void> }) {
+function Versions({ name, open, onBack, onCompare }: { name: string; open: boolean; onBack: (id: number) => Promise<void>; onCompare: (version: Compared) => void }) {
   const { fail, working } = useEditor();
   const [versions, setVersions] = useState<Version[] | null>(null);
   const [label, setLabel] = useState("");
@@ -151,6 +155,11 @@ function Versions({ name, open, onBack }: { name: string; open: boolean; onBack:
               {when(v.id)}
               {v.why && <small>{v.named ? v.why : `Before: ${v.why}`}</small>}
             </span>
+            {open && (
+              <button type="button" className="quiet" onClick={() => onCompare({ id: v.id, name: v.named ? v.why : when(v.id) })}>
+                Compare<span className="hidden"> with {when(v.id)}</span>
+              </button>
+            )}
             <Action disabled={working} onPress={() => onBack(v.id)}>
               Go back to this
             </Action>

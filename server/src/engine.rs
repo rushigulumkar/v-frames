@@ -1,6 +1,7 @@
 //! The one open project, shared by the browser and the AI tool. Both go through the same checks.
 
 use std::collections::{BTreeMap, HashMap};
+use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -20,9 +21,11 @@ use crate::error::{AppError, Result};
 use crate::hardware::{self, Device};
 use crate::maker::{self, Maker};
 use crate::materials::{self, Kind};
-use crate::notes::Notes;
+use crate::notes::{Notes, Plan};
+use crate::past::Past;
 use crate::policy;
 use crate::review;
+use crate::shots;
 use crate::taste::{self, Memory};
 
 /// Ticks in one second (the engine's exact media time).
@@ -140,11 +143,33 @@ pub struct Engine {
     waveforms: Mutex<HashMap<(u64, u64), Arc<Vec<u8>>>>,
     running: Mutex<HashMap<u64, Running>>,
     checked: Mutex<BTreeMap<u64, Value>>,
+    /// The earlier version that is compared with the project now.
+    pub past: Mutex<Option<Arc<Past>>>,
     /// Whether a finished video opens, by its name and size.
     opens: Mutex<HashMap<(String, u64), bool>>,
     /// The export v-frames was writing when it last stopped.
     cut_off: Option<String>,
     pub maker: Maker,
+}
+
+/// Something slow that the screen shows. Its end is told in every case: done, failed or stopped.
+/// The buttons wait for it.
+pub struct Working<'a> {
+    engine: &'a Engine,
+    what: String,
+    can_stop: bool,
+}
+
+impl Working<'_> {
+    pub fn at(&self, done: f64) {
+        self.engine.announce(json!({"type": "working", "what": self.what, "done": done.clamp(0.0, 0.999), "canStop": self.can_stop}));
+    }
+}
+
+impl Drop for Working<'_> {
+    fn drop(&mut self) {
+        self.engine.announce(json!({"type": "working", "what": self.what, "done": 1.0}));
+    }
 }
 
 impl Engine {
@@ -162,7 +187,10 @@ impl Engine {
             std::fs::create_dir_all(dir)?;
         }
         let cut_off = clear_half_export(&folders);
+        crate::old_video::register();
+        filmcraft_engine::render::maps::keep_in(crate::seeing::folder(data));
         let mut session = Session::default();
+        session.presets.set_dir(data);
         if let Err(e) = session.start_autosave(AutosaveConfig::new(data.join("recovery"))) {
             eprintln!("Recovery copies are off: {e}");
         }
@@ -175,6 +203,7 @@ impl Engine {
             waveforms: Mutex::default(),
             running: Mutex::default(),
             checked: Mutex::default(),
+            past: Mutex::default(),
             opens: Mutex::default(),
             cut_off,
             maker: Maker::default(),
@@ -182,7 +211,7 @@ impl Engine {
     }
 
     /// A command that panicked has already been rolled back by the engine, so the lock stays usable.
-    fn lock(&self) -> MutexGuard<'_, Session> {
+    pub fn lock(&self) -> MutexGuard<'_, Session> {
         self.session.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -226,6 +255,17 @@ impl Engine {
         let _ = self.events.send(event);
     }
 
+    /// Whether the pictures of this video can really be read. Some files open and still have none.
+    pub fn can_see(&self, item: u64) -> bool {
+        let media = self.lock().media.clone();
+        self.source(item).is_ok_and(|video| crate::materials::has_picture(&media, ItemId(item), &video))
+    }
+
+    /// Show how far something slow is, until the result is dropped.
+    pub fn working(&self, what: impl Into<String>, can_stop: bool) -> Working<'_> {
+        Working { engine: self, what: what.into(), can_stop }
+    }
+
     pub async fn state(self: &Arc<Self>) -> Result<Value> {
         self.with(|s| state(s)).await
     }
@@ -235,7 +275,13 @@ impl Engine {
             return Err(AppError::bad(format!("`{}` is not available here", edit.id)));
         }
         self.with(move |s| {
+            // taking an edit back changes the video as much as making one
+            let guard = matches!(edit.id.as_str(), "edit.undo" | "edit.redo").then(|| Guard::new(s)).transpose()?;
             let result = s.execute(&edit.id, object(edit.params))?;
+            if guard.is_some_and(|g| g.broken(s)) {
+                s.execute(if edit.id == "edit.undo" { "edit.redo" } else { "edit.undo" }, json!({}))?;
+                return Err(AppError::bad(LOCKED));
+            }
             Ok(json!({"result": result, "version": version(s)}))
         })
         .await
@@ -247,11 +293,50 @@ impl Engine {
 
     /// The whole-edit check, before anything is rendered.
     pub async fn review(self: &Arc<Self>) -> Result<Value> {
-        self.with(|s| {
-            let notes = Notes::load(&project_path(s)?)?;
-            review::run(s, &notes)
+        let mut report = self
+            .with(|s| {
+                let notes = Notes::load(&project_path(s)?)?;
+                review::run(s, &notes)
+            })
+            .await?;
+        let mut more = self.check_framing().await?;
+        more.append(&mut self.check_smoothness().await?);
+        let engine = self.clone();
+        if !tokio::task::spawn_blocking(move || engine.unseen()).await.map_err(AppError::internal)?.is_empty() {
+            more.push(json!({"level": "fail", "about": "Not looked at", "text": "A cutout or depth effect does nothing yet, because v-frames has not looked at that part of the footage", "second": null}));
+        }
+        if let Some(found) = report["findings"].as_array_mut() {
+            found.append(&mut more);
+        }
+        report["result"] = json!(review::worst(&report["findings"]));
+        Ok(report)
+    }
+
+    /// The picture is final: no cut may move any more. Colour, titles and sound still can.
+    pub async fn lock_picture(self: &Arc<Self>, locked: bool) -> Result<()> {
+        let open = self.with(|s| s.state.active_sequence.map(|id| id.0).ok_or_else(|| AppError::bad("No video is open"))).await?;
+        self.change_notes(move |n| {
+            if locked { n.picture_locked.insert(open) } else { n.picture_locked.remove(&open) };
+            Ok(())
         })
-        .await
+        .await?;
+        self.announce(json!({"type": "lock", "locked": locked}));
+        Ok(())
+    }
+
+    /// What the camera wrote into a file about its lens.
+    pub async fn lens(self: &Arc<Self>, item: u64) -> Result<Value> {
+        use filmcraft_engine::project::{ItemKind, MediaRef};
+        let project = self.snapshot().0;
+        let path = project.item(ItemId(item)).and_then(|i| match &i.kind {
+            ItemKind::Media(m) => match &m.media {
+                MediaRef::File { path } => Some(PathBuf::from(path)),
+                MediaRef::Generator(_) => None,
+            },
+            _ => None,
+        });
+        let path = path.ok_or_else(|| AppError::not_found("There is no such file"))?;
+        Ok(json!(tokio::task::spawn_blocking(move || crate::lens::read(&path)).await.map_err(AppError::internal)?))
     }
 
     // ---- brief, plan and findings ----
@@ -275,6 +360,27 @@ impl Engine {
             .await?;
         self.announce(json!({"type": "notes", "notes": notes}));
         Ok(notes)
+    }
+
+    /// Keep the AI tool's plan and wait for the person. Gives back what is wrong with it.
+    pub async fn propose(self: &Arc<Self>, plan: Plan) -> Result<Value> {
+        let found = self
+            .with({
+                let plan = plan.clone();
+                move |s| shots::check(s, &plan, &Notes::load(&project_path(s)?)?)
+            })
+            .await?;
+        self.change_notes(move |n| Ok(n.plan = Some(plan))).await?;
+        Ok(found)
+    }
+
+    /// Where each shot of the plan is in the open video.
+    pub async fn planned_shots(self: &Arc<Self>) -> Result<Value> {
+        self.with(|s| {
+            let plan = Notes::load(&project_path(s)?)?.plan.ok_or_else(|| AppError::bad("There is no plan yet"))?;
+            shots::compare(s, &plan)
+        })
+        .await
     }
 
     /// The open project's name.
@@ -415,6 +521,22 @@ impl Engine {
         .map_err(AppError::internal)?
     }
 
+    /// The colour of one part of the picture, or of all of it, without captions.
+    pub async fn spot(self: &Arc<Self>, time: i64, area: Option<crate::design::Area>) -> Result<Value> {
+        let engine = self.clone();
+        let _turn = self.renders.acquire().await.map_err(AppError::internal)?;
+        tokio::task::spawn_blocking(move || {
+            let (project, provider, id, t) = {
+                let s = engine.lock();
+                let id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
+                (s.project.clone(), s.media.provider(s.project.clone(), s.services.clone()), id, s.sequence_rate().snap(Tick(time.max(0))))
+            };
+            Ok(crate::balance::read(&render::render_sequence(&project, id, t, RenderOptions { scale: 0.5, ..Default::default() }, &provider), area))
+        })
+        .await
+        .map_err(AppError::internal)?
+    }
+
     /// A small picture of one media file.
     pub async fn thumbnail(self: &Arc<Self>, item: u64, time: i64) -> Result<Vec<u8>> {
         self.apart(move |engine| {
@@ -458,6 +580,7 @@ impl Engine {
             const STEP: f64 = 0.5;
             let seconds = seconds.clamp(STEP, 120.0);
             let mut readings = Vec::new();
+            let mut tones = Vec::new();
             let mut at = 0.0;
             while at < seconds {
                 let part = (seconds - at).min(10.0);
@@ -473,11 +596,13 @@ impl Engine {
                         count += 1;
                     }
                     let time = start + at + from as f64 / f64::from(rate);
+                    let parts: Vec<&[f32]> = channels.iter().map(|c| &c[from..to]).collect();
+                    tones.push((decibels((sum / count.max(1) as f64).sqrt()), crate::tone::bands(&parts, rate)));
                     readings.push(json!({"second": round(time), "averageDb": decibels((sum / count.max(1) as f64).sqrt()), "peakDb": decibels(f64::from(peak))}));
                 }
                 at += part;
             }
-            Ok(json!({"every": STEP, "silenceIsBelowDb": -45, "clippingIsAtDb": 0, "readings": readings}))
+            Ok(json!({"every": STEP, "silenceIsBelowDb": -45, "clippingIsAtDb": 0, "readings": readings, "tone": crate::tone::summary(&tones)}))
         })
         .await
         .map_err(AppError::internal)?
@@ -538,6 +663,7 @@ impl Engine {
         if r.format == Format::H265 && !hardware::gpu().await.encodes_h265 {
             return Err(AppError::bad("H.265 needs a graphics card that can write it, and this computer has none ready. Use H.264 or ProRes."));
         }
+        self.all_seen().await?;
         let gpu = hardware::gpu().await;
         let (device, why) = hardware::choose(r.device.unwrap_or_else(|| hardware::best(gpu)), gpu);
         r.device = Some(device);
@@ -753,6 +879,7 @@ impl Engine {
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let (mut last, mut last_version, mut last_jobs, mut changed) = (String::new(), String::new(), Value::Null, Instant::now());
         let (mut looked, mut short) = (Instant::now(), false);
+        let mut look_ahead = false;
         let (mut unsaved, mut kept) = (None::<Instant>, Instant::now());
         loop {
             tick.tick().await;
@@ -786,6 +913,11 @@ impl Engine {
             if last_version != version {
                 changed = Instant::now();
                 last_version.clone_from(&version);
+                look_ahead = true;
+            }
+            if look_ahead && quiet {
+                look_ahead = false;
+                self.look_ahead();
             }
             if let Some(e) = save_error {
                 changed = Instant::now() + Duration::from_secs(30);
@@ -844,6 +976,13 @@ pub fn version(s: &Session) -> String {
     format!("{}.{}.{}", s.document_epoch, s.revision, s.state.active_sequence.map_or(0, |id| id.0))
 }
 
+/// One key for each time a project is opened. The numbers of files, clips and versions start again
+/// with every project and every start, so a browser needs it to tell the pictures apart.
+fn opened(s: &Session) -> String {
+    static STARTED: std::sync::LazyLock<u128> = std::sync::LazyLock::new(|| std::time::UNIX_EPOCH.elapsed().unwrap_or_default().as_millis());
+    format!("{:x}-{}", *STARTED, s.document_epoch)
+}
+
 pub fn state(s: &mut Session) -> Result<Value> {
     let mut project = s.execute("project.inspect", json!({}))?;
     if let Ok(path) = project_path(s) {
@@ -855,6 +994,7 @@ pub fn state(s: &mut Session) -> Result<Value> {
     let last = |key: &str| history[key].as_array().and_then(|a| a.last()).cloned().unwrap_or_default();
     Ok(json!({
         "version": version(s),
+        "opened": opened(s),
         "dirty": s.is_dirty(),
         "project": project,
         "sequence": sequence,
@@ -863,6 +1003,7 @@ pub fn state(s: &mut Session) -> Result<Value> {
         "undo": last("undo"),
         "redo": last("redo"),
         "jobs": s.execute("jobs.list", json!({}))?,
+        "pictureLocked": picture_locked(s),
     }))
 }
 
@@ -903,12 +1044,83 @@ fn run_edits(s: &mut Session, request: EditRequest, check: impl Fn(&Value) -> st
         for (i, edit) in request.edits.iter().enumerate() {
             let result = with_results(&edit.params, &results)
                 .and_then(|params| check(&params).map(|()| params))
+                .and_then(|params| known_choice(&edit.id, &params).map(|()| params))
                 .and_then(|params| s.execute(&edit.id, object(params)).map_err(|e| e.to_string()))
                 .map_err(|e| EngineError::Other(format!("Edit {} ({}) failed, so nothing was changed: {e}", i + 1, edit.id)))?;
             results.push(result);
         }
         Ok(json!(results))
     })
+}
+
+/// The engine takes any number for a setting with fixed choices and then uses the last one, so a
+/// hum filter asked for 50 (Hz) quietly works at 60.
+fn known_choice(id: &str, params: &Value) -> std::result::Result<(), String> {
+    use filmcraft_engine::project::{ParamKind, effect_defs};
+    let (Some(effect), Some(param), Some(value)) = (params["effect"].as_str(), params["param"].as_str(), params["value"].as_u64()) else { return Ok(()) };
+    if id != "effects.setParam" || !params["mask"].is_null() {
+        return Ok(());
+    }
+    let setting = effect_defs().iter().find(|e| e.id == effect).and_then(|e| e.params.iter().find(|p| p.id == param));
+    match setting.map(|p| &p.kind) {
+        Some(ParamKind::Choice(names)) if value >= names.len() as u64 => Err(format!("`{param}` is a choice. Send one of these names: {}", names.join(", "))),
+        _ => Ok(()),
+    }
+}
+
+pub const LOCKED: &str = "The picture is locked, so no cut, clip or length of footage can change. Colour, effects, titles, captions and sound still can. Only the person can unlock it, with Unlock picture above the timeline.";
+
+pub fn picture_locked(s: &Session) -> bool {
+    let Some(open) = s.state.active_sequence else { return false };
+    project_path(s).and_then(|p| Notes::load(&p)).is_ok_and(|n| n.picture_locked.contains(&open.0))
+}
+
+/// Take the last edit back, unless that would change a picture that is final.
+pub fn undo(s: &mut Session) -> Result<Value> {
+    let guard = Guard::new(s)?;
+    let undone = s.undo();
+    if guard.broken(s) {
+        s.execute("edit.redo", json!({}))?;
+        return Err(AppError::bad(LOCKED));
+    }
+    Ok(json!({"undone": undone, "version": version(s)}))
+}
+
+/// Remembers the cuts of a video whose picture is locked.
+struct Guard(Option<(ItemId, Vec<String>)>);
+
+impl Guard {
+    fn new(s: &Session) -> Result<Self> {
+        Ok(Self(s.state.active_sequence.filter(|_| picture_locked(s)).map(|id| (id, cuts(s, id)))))
+    }
+
+    fn broken(&self, s: &Session) -> bool {
+        self.0.as_ref().is_some_and(|(id, before)| cuts(s, *id) != *before)
+    }
+}
+
+/// Which part of which footage is shown when. A copy of a clip on another track is the same.
+fn cuts(s: &Session, id: ItemId) -> Vec<String> {
+    use filmcraft_engine::project::{ItemKind, MediaRef};
+    let Some(sequence) = s.project.sequence(id) else { return Vec::new() };
+    let shown = |item: ItemId| s.project.item(item).is_some_and(|i| match &i.kind {
+        ItemKind::Media(m) => matches!(m.media, MediaRef::File { .. }),
+        ItemKind::Sequence(_) | ItemKind::Subclip { .. } => true,
+        _ => false,
+    });
+    let size = &sequence.settings;
+    let mut cuts: Vec<String> = sequence
+        .video_tracks
+        .iter()
+        .filter(|t| t.enabled)
+        .flat_map(|t| &t.items)
+        .filter(|c| c.enabled && shown(c.item))
+        .map(|c| format!("{} {} {} {} {} {} {:?}", c.item.0, c.start.0, c.duration.0, c.source_in.0, c.speed, c.reverse, c.frame_hold))
+        .collect();
+    cuts.sort_unstable();
+    cuts.dedup();
+    cuts.push(format!("{} {} {:?}", size.width, size.height, size.frame_rate));
+    cuts
 }
 
 /// The one way the timeline changes: refuses outdated requests, makes one undo step, takes
@@ -926,8 +1138,12 @@ where
         return Err(AppError::bad("Describe the edit in 1 to 80 characters"));
     }
     let before = clips(s);
+    let guard = Guard::new(s)?;
     let results = s.edit_group(label, |s| {
         let results = f(s)?;
+        if guard.broken(s) {
+            return Err(EngineError::Other(LOCKED.into()));
+        }
         let references = materials::items_of(s, Kind::Reference);
         if clips(s).values().any(|c| c[1]["item"].as_u64().is_some_and(|item| references.contains(&item))) {
             return Err(EngineError::Other("A reference video is only for studying. It can't go in the video, so nothing was changed.".into()));
@@ -1052,6 +1268,40 @@ pub fn jpeg(image: &render::Image) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+/// A WAV that is written piece by piece.
+pub struct WavFile {
+    out: std::io::BufWriter<std::fs::File>,
+    rate: u32,
+    bytes: u32,
+}
+
+impl WavFile {
+    const HEAD: usize = 44;
+
+    pub fn create(path: &Path, rate: u32) -> Result<Self> {
+        let mut out = std::io::BufWriter::new(std::fs::File::create(path)?);
+        out.write_all(&[0; Self::HEAD])?;
+        Ok(Self { out, rate, bytes: 0 })
+    }
+
+    pub fn add(&mut self, channels: &[Vec<f32>]) -> Result<()> {
+        let part = wav(self.rate, channels);
+        self.out.write_all(&part[Self::HEAD..])?;
+        self.bytes += (part.len() - Self::HEAD) as u32;
+        Ok(())
+    }
+
+    pub fn finish(mut self) -> Result<()> {
+        self.out.seek(SeekFrom::Start(0))?;
+        let mut head = wav(self.rate, &[]);
+        head[4..8].copy_from_slice(&(36 + self.bytes).to_le_bytes());
+        head[40..44].copy_from_slice(&self.bytes.to_le_bytes());
+        self.out.write_all(&head)?;
+        self.out.flush()?;
+        Ok(())
+    }
+}
+
 /// 16-bit stereo WAV.
 pub fn wav(rate: u32, channels: &[Vec<f32>]) -> Vec<u8> {
     let frames = channels.first().map_or(0, Vec::len);
@@ -1090,6 +1340,14 @@ mod tests {
 
     fn text(params: Value) -> Edit {
         Edit { id: "graphics.newText".into(), params }
+    }
+
+    #[test]
+    fn a_choice_that_does_not_exist_is_refused_with_its_names() {
+        let set = |value: Value| known_choice("effects.setParam", &json!({"clip": 1, "effect": "dehummer", "param": "freq", "value": value}));
+        assert!(set(json!(50)).unwrap_err().contains("50 Hz, 60 Hz"));
+        assert!(set(json!(0)).is_ok() && set(json!("50 Hz")).is_ok());
+        assert!(known_choice("effects.setParam", &json!({"effect": "dehummer", "param": "q", "value": 50})).is_ok());
     }
 
     #[test]
@@ -1236,6 +1494,23 @@ mod tests {
         for bad in ["", "  ", "..", "NUL", "com1.txt"] {
             assert_eq!(clean_name(bad), None, "{bad}");
         }
+    }
+
+    #[tokio::test]
+    async fn the_end_of_slow_work_is_always_told() {
+        let folder = std::env::temp_dir().join(format!("vframes-working-{}", std::process::id()));
+        let engine = Engine::open(&folder).unwrap();
+        let mut events = engine.events.subscribe();
+        let fails = || -> Result<()> {
+            let working = engine.working("Looking", true);
+            working.at(1.0);
+            Err(AppError::bad("It went wrong"))
+        };
+        fails().unwrap_err();
+        let told: Vec<Value> = std::iter::from_fn(|| events.try_recv().ok()).filter(|e| e["type"] == "working").collect();
+        assert_eq!(told.len(), 2, "{told:?}");
+        assert!(told[0]["done"].as_f64().unwrap() < 1.0 && told[1]["done"] == 1.0);
+        let _ = std::fs::remove_dir_all(folder);
     }
 
     #[test]

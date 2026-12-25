@@ -24,6 +24,8 @@ pub mod image;
 pub mod lumetri_cube;
 pub mod lumetri_presets;
 pub mod luts;
+pub mod maps;
+mod outline;
 pub mod mask;
 pub mod mixer;
 pub mod multicam;
@@ -41,8 +43,10 @@ pub mod vfx;
 use std::sync::Arc;
 
 use filmcraft_frame::{PixelData, VideoFrame, pool};
-use filmcraft_geom::{Affine, Vec2};
+pub use filmcraft_geom::Affine;
+pub use filmcraft_geom::Vec2;
 use filmcraft_media::{FrameRequest, SharedSource};
+use filmcraft_project::effect::{CONTROLLER, FOLLOWS, KEY};
 use filmcraft_project::{ItemId, ItemKind, ParamValue, Project, Sequence, TrackItem};
 use filmcraft_time::{Tick, TimeDisplay, format_time};
 
@@ -305,7 +309,7 @@ fn seq_canvas(project: &Project, seq: &Sequence, t: Tick, opts: RenderOptions, s
             continue;
         }
         let Some(item) = track.item_at(t) else { continue };
-        if !item.enabled {
+        if !item.enabled || item.is_controller() {
             continue;
         }
         if is_adjustment(project, item) {
@@ -499,7 +503,38 @@ pub fn source_par(project: &Project, item: ItemId) -> Option<(u32, u32)> {
 /// pixels, but Scale and Rotation see the picture at its display aspect, so a 1440 x 1080 clip with
 /// 4:3 pixels covers a 1920 x 1080 square-pixel frame at 100 %, and a square-pixel clip in a 4:3
 /// sequence is narrowed to its display width. Scale to Frame Size fits the display size too.
+///
+/// A clip that follows a controller moves with it: the controller's own transform comes on top.
 pub fn motion_matrix(seq: &Sequence, item: &TrackItem, src: (u32, u32), src_par: Option<(u32, u32)>, mt: Tick) -> Affine {
+    let own = own_motion(seq, item, src, src_par, mt);
+    if item.effect(FOLLOWS).is_none() { own } else { controlled(seq, item, on_a_frame(seq, item.time_of_effect(mt)), 0).then_apply(&own) }
+}
+
+/// `t`, or the start of a frame that it misses by a rounding error, so a jump comes on time.
+fn on_a_frame(seq: &Sequence, t: Tick) -> Tick {
+    const NEAR: i64 = 1000;
+    let rate = seq.settings.frame_rate;
+    let frame = rate.tick_of(rate.frame_at(Tick(t.0 + NEAR)));
+    if (frame.0 - t.0).abs() <= NEAR { frame } else { t }
+}
+
+/// Controllers may follow others, but not without end.
+const MOST_CONTROLLERS: usize = 8;
+
+/// What the controllers of `item` do at timeline time `t`. Before a controller begins and after it
+/// ends, the clips stay where it holds them.
+fn controlled(seq: &Sequence, item: &TrackItem, t: Tick, depth: usize) -> Affine {
+    let key = |i: &TrackItem, effect: &str| i.effect(effect).filter(|e| e.enabled).map(|e| e.f64_at(KEY, Tick::ZERO));
+    let Some(wanted) = key(item, FOLLOWS).filter(|_| depth < MOST_CONTROLLERS) else { return Affine::IDENTITY };
+    let away = |c: &TrackItem| (c.start.0 - t.0).max(t.0 - (c.end().0 - 1)).max(0);
+    let all = seq.video_tracks.iter().filter(|t| t.enabled).flat_map(|t| &t.items);
+    let Some(c) = all.filter(|c| c.enabled && key(c, CONTROLLER) == Some(wanted)).min_by_key(|c| away(c)) else { return Affine::IDENTITY };
+    let t = Tick(t.0.clamp(c.start.0, (c.end().0 - 1).max(c.start.0)));
+    let frame = (seq.settings.width, seq.settings.height);
+    controlled(seq, c, t, depth + 1).then_apply(&own_motion(seq, c, frame, None, c.effect_time_at(t)))
+}
+
+fn own_motion(seq: &Sequence, item: &TrackItem, src: (u32, u32), src_par: Option<(u32, u32)>, mt: Tick) -> Affine {
     let (sw, sh) = (seq.settings.width as f64, seq.settings.height as f64);
     let seq_par = filmcraft_project::sane_par(seq.settings.par);
     let src_par = src_par.map_or(seq_par, filmcraft_project::sane_par);

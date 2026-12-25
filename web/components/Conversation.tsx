@@ -1,15 +1,17 @@
 "use client";
 
+import Image from "next/image";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { post } from "@/lib/api";
+import { get, post } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
-import type { ChatMessage, EditReport, Tool } from "@/lib/types";
+import { TICKS, type ChatMessage, type EditReport, type PlannedShots, type Shot, type Tool } from "@/lib/types";
 import { GROUPS, TasteDialog } from "./TasteDialog";
 import { Action } from "./ui";
 
 const TOOL_WORDS: Record<string, string> = {
   edit: "Edited",
   recipe: "Edited",
+  save_look: "Kept a look",
   get_project: "Read the project",
   get_transcript: "Read the spoken words",
   find_commands: "Looked up editing commands",
@@ -17,6 +19,7 @@ const TOOL_WORDS: Record<string, string> = {
   look: "Looked at the picture",
   measure_colour: "Measured the colours",
   listen: "Checked the sound",
+  check_plan: "Compared the video with the plan",
   find_beats: "Found the beats",
   find_shots: "Studied the shots",
   find_footage: "Searched the footage",
@@ -159,8 +162,74 @@ function Steps({ steps, live, onEdit }: { steps: ChatMessage[]; live: boolean; o
   );
 }
 
+const PLANNED = { moved: "At another time", "other part": "Another part of the file", missing: "Not in the video", there: "In the video", open: "" };
+
+/** The planned shots, each with its moment in the material and, with `look`, where it is in the video. */
+function Shots({ shots, look }: { shots: Shot[]; look?: boolean }) {
+  const { state, items, seek, select } = useEditor();
+  const [placed, setPlaced] = useState<PlannedShots["shots"]>([]);
+  const version = state?.version;
+  useEffect(() => {
+    if (!look) return;
+    let current = true;
+    // it only adds to the plan, so without an answer the plan is shown as it is
+    get<PlannedShots>("/api/notes/plan/shots").then((r) => current && setPlaced(r.shots), () => current && setPlaced([]));
+    return () => {
+      current = false;
+    };
+  }, [look, version]);
+  return (
+    <ol>
+      {shots.map((s, i) => {
+        const material = s.item ? items.get(s.item) : undefined;
+        const now = placed[i];
+        const { clip, at } = now ?? {};
+        return (
+          <li key={i}>
+            <small>
+              {s.start} to {s.end} s
+              {material && (
+                <Image src={`/api/items/${material.item}/thumb?t=${Math.round((s.from ?? 0) * TICKS)}&v=${state?.opened}`} alt="" width={76} height={43} />
+              )}
+            </small>
+            <span>
+              {s.picture}
+              {material && (
+                <em>
+                  {material.name}
+                  {s.from !== undefined && `, from ${s.from} s`}
+                </em>
+              )}
+              {s.gap && <em>Missing: {s.gap}</em>}
+              {s.sound && <em>{s.sound}</em>}
+              {now && PLANNED[now.state] && (
+                <em>
+                  {PLANNED[now.state]}
+                  {clip !== undefined && at !== undefined && (
+                    <button
+                      type="button"
+                      className="quiet"
+                      onClick={() => {
+                        select([clip]);
+                        seek(at * TICKS);
+                      }}
+                    >
+                      Show at {at} s<span className="hidden">: shot {i + 1}</span>
+                    </button>
+                  )}
+                </em>
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function PlanCard() {
   const { notes, ask, tool, fail } = useEditor();
+  const [open, setOpen] = useState(false);
   const plan = notes?.plan;
   if (!plan) return null;
   const decide = async (approved: boolean) => {
@@ -171,34 +240,19 @@ function PlanCard() {
       fail(e);
     }
   };
-  const shots = (
-    <ol>
-      {plan.shots.map((s, i) => (
-        <li key={i}>
-          <small>
-            {s.start} to {s.end} s
-          </small>
-          <span>
-            {s.picture}
-            {s.sound && <em>{s.sound}</em>}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
   if (plan.approval === "approved")
     return (
-      <details className="plan">
+      <details className="plan" onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>Approved plan</summary>
         <p>{plan.summary}</p>
-        {shots}
+        <Shots shots={plan.shots} look={open} />
       </details>
     );
   return (
     <section className="plan" aria-label="Plan">
       <h3>Is this plan right?</h3>
       <p>{plan.summary}</p>
-      {shots}
+      <Shots shots={plan.shots} />
       <div className="row">
         <Action className="primary" onPress={() => decide(true)}>
           Approve plan

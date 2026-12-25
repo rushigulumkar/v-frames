@@ -45,11 +45,13 @@ Prepare: run `check_edit`, repair the obvious faults, and know the two or three 
 
 ## Check
 
+`compare` with `versions_ago` 1 shows the video before the person's last message and lists every difference. Anything on that list that nobody asked for is a mistake.
+
 Count: as many answers as comments. `look` at each changed place. Nothing that was praised has changed.
 
 ## Limits today
 
-"Comment here" in the player starts a message with the second in it. The person can keep versions and go back to one, but can't see two side by side.
+"Comment here" in the player starts a message with the second in it. Under Projects, Earlier versions, the person can keep a version, go back to one, or press Compare to see it next to the video as it is now. Only the pictures stand side by side; the sound is always the present one.
 
 ## Done when
 

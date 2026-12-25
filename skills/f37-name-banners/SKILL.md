@@ -51,7 +51,7 @@ Compare each letter with the brief. `look` at the full banner and at the frame o
 
 ## Limits today
 
-The recipe has one design. Fonts and shape can be changed after with `graphics.set`, but there are no saved banner templates.
+The recipe has one design. Fonts and shape can be changed after with `graphics.set`, and `save_look` keeps the result for other videos (F18).
 
 ## Done when
 

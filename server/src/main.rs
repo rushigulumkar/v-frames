@@ -1,29 +1,49 @@
 //! The v-frames server. It listens on this computer only.
 
+mod balance;
 mod agent;
 mod captions;
 mod check;
+mod clean;
+mod clean_voice;
+mod controller;
 mod design;
 mod dictate;
 mod disk;
 mod engine;
 mod error;
 mod files;
+mod follow;
 mod footage;
 mod hardware;
+mod joins;
+mod lens;
+mod library;
+mod looks;
 mod maker;
+mod matches;
 mod materials;
 mod mcp;
+mod models;
 mod notes;
+mod old_video;
+mod past;
 mod policy;
 mod programs;
 mod projects;
 mod recipes;
 mod review;
+mod scene;
 mod scores;
+mod seeing;
 mod skills;
+mod smooth;
+mod shots;
 mod sounds;
+mod stems;
+mod surface;
 mod taste;
+mod tone;
 mod voice;
 
 use std::convert::Infallible;
@@ -131,12 +151,20 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/projects/deleted/{id}/remove", post(delete_for_good))
         .route("/api/projects/versions", get(versions).post(go_back))
         .route("/api/projects/versions/keep", post(name_version))
+        .route("/api/projects/versions/{id}/differences", get(|State(app): App, Path(id): Path<u64>| async move { app.engine.differences(id).await.map(Json) }))
         .route("/api/footage", get(footage))
+        .route("/api/matches/{clip}", get(|State(app): App, Path(clip): Path<u64>| async move { app.engine.matches_of(clip).await.map(Json) }))
+        .route("/api/library", get(|Query(wanted): Query<Wanted>| async move { library::find(wanted.kind, &wanted.words).await.map(Json) }))
+        .route("/api/library/add", post(|State(app): App, Json(chosen): Json<Chosen>| async move { app.engine.add_free(chosen.kind, &chosen.id).await.map(Json) }))
         .route("/api/video", post(open_video))
         .route("/api/notes", get(notes))
         .route("/api/notes/brief", post(brief))
         .route("/api/notes/plan", post(plan))
+        .route("/api/notes/plan/shots", get(|State(app): App| async move { app.engine.planned_shots().await.map(Json) }))
         .route("/api/notes/source", post(source))
+        .route("/api/lock", post(lock))
+        .route("/api/looks", get(|State(app): App| async move { app.engine.looks().await.map(Json) }).post(save_look))
+        .route("/api/looks/delete", post(delete_look))
         .route("/api/taste", get(my_taste).post(change_taste))
         .route("/api/scores", get(scores).post(score))
         // materials
@@ -149,6 +177,7 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/items/{item}/waveform", get(waveform))
         .route("/api/items/{item}/beats", get(beats))
         .route("/api/items/{item}/shots", get(shots))
+        .route("/api/items/{item}/lens", get(|State(app): App, Path(item): Path<u64>| async move { app.engine.lens(item).await.map(Json) }))
         // voice, sounds, words and captions
         .route("/api/voices", get(|| async { Json(voice::list()) }))
         .route("/api/voices/speak", post(speak))
@@ -166,6 +195,10 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/audio", get(audio))
         .route("/api/scopes", get(scopes))
         .route("/api/review", get(review_edit))
+        // models on this computer
+        .route("/api/models", get(|State(app): App| async move { Json(app.engine.models()) }))
+        .route("/api/models/{id}", post(get_model))
+        .route("/api/looking/stop", post(|| async { seeing::stop(); Json(json!({"stopped": true})) }))
         // finishing
         .route("/api/exports", get(reports).post(export))
         .route("/api/exports/{job}/file", get(exported))
@@ -279,6 +312,20 @@ async fn name_version(State(app): App, Json(label): Json<Name>) -> Answer {
     Ok(Json(json!(app.engine.versions(&app.engine.project_name().await?)?)))
 }
 
+/// A search in the free library.
+#[derive(Deserialize)]
+struct Wanted {
+    kind: Kind,
+    words: String,
+}
+
+/// A work of the free library.
+#[derive(Deserialize)]
+struct Chosen {
+    kind: Kind,
+    id: String,
+}
+
 async fn footage(State(app): App, Query(wanted): Query<Name>) -> Answer {
     Ok(Json(app.engine.find_footage(wanted.name).await?))
 }
@@ -381,6 +428,8 @@ async fn delete_material(State(app): App, Path(item): Path<u64>) -> Answer {
 struct At {
     t: Option<i64>,
     w: Option<u32>,
+    /// An earlier version of the project.
+    version: Option<u64>,
 }
 
 async fn thumb(State(app): App, Path(item): Path<u64>, Query(q): Query<At>) -> Result<Response> {
@@ -388,7 +437,11 @@ async fn thumb(State(app): App, Path(item): Path<u64>, Query(q): Query<At>) -> R
 }
 
 async fn frame(State(app): App, Query(q): Query<At>) -> Result<Response> {
-    Ok(jpeg(app.engine.frame(q.t, q.w.unwrap_or(720)).await?))
+    let width = q.w.unwrap_or(720);
+    Ok(jpeg(match q.version {
+        Some(id) => app.engine.frame_of_version(id, q.t, width).await?,
+        None => app.engine.frame(q.t, width).await?,
+    }))
 }
 
 fn jpeg(bytes: Vec<u8>) -> Response {
@@ -545,6 +598,32 @@ async fn commands() -> Json<Value> {
     Json(json!(list))
 }
 
+#[derive(Deserialize)]
+struct Lock {
+    locked: bool,
+}
+
+/// Only the person decides that the picture is final, or that it isn't after all.
+async fn lock(State(app): App, Json(l): Json<Lock>) -> Answer {
+    app.engine.lock_picture(l.locked).await?;
+    app.engine.state().await.map(Json)
+}
+
+#[derive(Deserialize)]
+struct Look {
+    #[serde(default)]
+    clip: u64,
+    name: String,
+}
+
+async fn save_look(State(app): App, Json(l): Json<Look>) -> Answer {
+    app.engine.save_look(l.clip, &l.name).await.map(Json)
+}
+
+async fn delete_look(State(app): App, Json(l): Json<Look>) -> Answer {
+    app.engine.delete_look(l.name).await.map(Json)
+}
+
 async fn command(State(app): App, Json(c): Json<Edit>) -> Answer {
     let undo = if c.id == "edit.undo" { app.engine.state().await?["undo"].as_str().map(String::from) } else { None };
     let done = app.engine.command(c).await?;
@@ -577,6 +656,13 @@ struct Video {
 
 async fn recipe(State(app): App, Json(r): Json<RecipeRequest>) -> Answer {
     Ok(Json(mcp::run_recipe(&app.engine, r.version, r.recipe).await?))
+}
+
+/// The person pressed Download. No AI tool can.
+async fn get_model(State(app): App, Path(id): Path<String>) -> Answer {
+    let models = app.engine.get_model(&id).await?;
+    app.engine.look_ahead();
+    Ok(Json(models))
 }
 
 #[derive(Deserialize)]

@@ -57,9 +57,38 @@ pub fn corner_pin(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
         return;
     }
     let Some(inv) = h_inverse(&square_to_quad(q)) else { return };
-    warp_opt(img, |x, y| {
+    let at = |x: f64, y: f64| {
         let (u, v) = h_apply(&inv, x, y)?;
         (u >= -1e-3 && v >= -1e-3 && u <= 1.0 + 1e-3 && v <= 1.0 + 1e-3).then_some((u * w, v * h))
+    };
+    let src = img.clone();
+    let wide = img.w;
+    img.px.par_chunks_mut(wide * 4).enumerate().for_each(|(y, row)| {
+        for x in 0..wide {
+            let (px, py) = (x as f64 + 0.5, y as f64 + 0.5);
+            let sides = [at(px - 0.5, py - 0.5), at(px + 0.5, py - 0.5), at(px + 0.5, py + 0.5), at(px - 0.5, py + 0.5)];
+            let out = &mut row[x * 4..x * 4 + 4];
+            // how many pixels of the layer fall into this one: at the edge, or where the layer
+            // gets smaller, one sample would flicker and leave steps
+            let apart = |a: Option<(f64, f64)>, b: Option<(f64, f64)>| a.zip(b).map(|(a, b)| (a.0 - b.0).hypot(a.1 - b.1));
+            let n = match (apart(sides[0], sides[1]), apart(sides[1], sides[2]), apart(sides[2], sides[3]), apart(sides[3], sides[0])) {
+                (Some(a), Some(b), Some(c), Some(d)) => a.max(b).max(c).max(d).round().clamp(1.0, 8.0) as usize,
+                _ if sides.iter().all(Option::is_none) && at(px, py).is_none() => {
+                    out.fill(0.0);
+                    continue;
+                }
+                _ => 4,
+            };
+            let mut sum = [0.0f32; 4];
+            for k in 0..n * n {
+                let part = |i: usize| (i as f64 + 0.5) / n as f64 - 0.5;
+                if let Some((u, v)) = at(px + part(k % n), py + part(k / n)) {
+                    let p = src.sample_bilinear_clamped(u as f32, v as f32);
+                    (0..4).for_each(|i| sum[i] += p[i]);
+                }
+            }
+            (0..4).for_each(|i| out[i] = sum[i] / (n * n) as f32);
+        }
     });
 }
 

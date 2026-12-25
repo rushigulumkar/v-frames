@@ -8,6 +8,8 @@ import { NumberField } from "./ui";
 const KINDS = [
   ["lower_third", "Name banner"],
   ["callout", "Point something out"],
+  ["draw_line", "Line or arrow that draws itself"],
+  ["morph", "Shape that turns into another"],
   ["glass_card", "Glass card"],
   ["counter", "Counting number"],
   ["bar_chart", "Bar chart"],
@@ -24,6 +26,13 @@ const MARKS = [
   ["underline", "Underline"],
   ["arrow", "Arrow"],
   ["spotlight", "Darken the rest"],
+] as const;
+
+const SHAPES = [
+  ["box", "Box"],
+  ["circle", "Circle"],
+  ["triangle", "Triangle"],
+  ["star", "Star"],
 ] as const;
 
 const LAYOUTS = [
@@ -49,8 +58,16 @@ export function readBars(text: string) {
     .map(([, label, value]) => ({ label, value: Number(value.replaceAll(",", "")) }));
 }
 
+/** A square in the middle of the picture, in percent of its width and height. */
+function evenSides({ width: w, height: h } = { width: 16, height: 9 }) {
+  const percent = (v: number) => Math.round(v * 10) / 10;
+  const width = percent(32 * Math.min(1, h / w));
+  const height = percent(32 * Math.min(1, w / h));
+  return { x: percent(50 - width / 2), y: percent(50 - height / 2), width, height };
+}
+
 export function Graphics() {
-  const { recipe, tell, playhead, selected, clips, items } = useEditor();
+  const { state, recipe, tell, playhead, selected, clips, items, setPointing } = useEditor();
   const [kind, setKind] = useState<Graphic>("lower_third");
   const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState("");
@@ -59,6 +76,12 @@ export function Graphics() {
   const [seconds, setSeconds] = useState(4);
   const [mark, setMark] = useState("box");
   const [area, setArea] = useState({ x: 30, y: 35, width: 40, height: 20 });
+  const [formArea, setFormArea] = useState<typeof area | null>(null);
+  const [points, setPoints] = useState<[number, number][]>([]);
+  const [arrow, setArrow] = useState(true);
+  const [shape, setShape] = useState("box");
+  const [toShape, setToShape] = useState("circle");
+  const [change, setChange] = useState(1);
   const [count, setCount] = useState({ from: 0, to: 1000, prefix: "", suffix: "" });
   const [bars, setBars] = useState("");
   const [top, setTop] = useState(true);
@@ -68,18 +91,27 @@ export function Graphics() {
 
   const images = [...items.values()].filter((m) => m.kind === "image");
   const pictures = selected.filter((id) => clips.get(id)?.track[0] === "V");
-  const timed = ["lower_third", "callout", "glass_card", "counter", "bar_chart"].includes(kind);
-  const coloured = ["lower_third", "callout", "bar_chart", "progress_bar", "end_card"].includes(kind);
-  const placed = kind === "callout" || kind === "glass_card";
-  const need = kind === "split_screen" && pictures.length < 2 ? "Select 2 to 4 clips that play at the same time on different video tracks. Hold Ctrl to select more than one." : "";
+  const timed = ["lower_third", "callout", "draw_line", "morph", "glass_card", "counter", "bar_chart"].includes(kind);
+  const coloured = ["lower_third", "callout", "draw_line", "morph", "bar_chart", "progress_bar", "end_card"].includes(kind);
+  const placed = kind === "callout" || kind === "glass_card" || kind === "morph";
+  // a circle is only round where both sides are the same length in the picture
+  const [place, setPlace] = kind === "morph" ? [formArea ?? evenSides(state?.sequence?.settings), setFormArea] : [area, setArea];
+  const need =
+    kind === "split_screen" && pictures.length < 2
+      ? "Select 2 to 4 clips that play at the same time on different video tracks. Hold Ctrl to select more than one."
+      : kind === "draw_line" && points.length < 2
+        ? "Show where the line goes first."
+        : "";
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
     const when = { start: playhead / TICKS, seconds };
-    const fractions = { x: area.x / 100, y: area.y / 100, width: area.width / 100, height: area.height / 100 };
+    const fractions = { x: place.x / 100, y: place.y / 100, width: place.width / 100, height: place.height / 100 };
     const inputs: Record<Graphic, object> = {
       lower_third: { title, subtitle, color, ...when },
       callout: { mark, area: fractions, color, ...when },
+      draw_line: { points, arrow, color, ...when },
+      morph: { shape, to_shape: toShape, area: fractions, change, color, ...when },
       glass_card: { text: title, area: fractions, ...when },
       counter: { ...count, ...when },
       bar_chart: { bars: readBars(bars), color, ...when },
@@ -111,12 +143,30 @@ export function Graphics() {
         </label>
       )}
       {kind === "callout" && <Pick label="Mark" value={mark} options={MARKS} onChange={setMark} />}
+      {kind === "draw_line" && (
+        <>
+          <button type="button" onClick={() => setPointing({ say: "Click along the way of the line in the picture, from its start to its end.", points: [], done: setPoints })}>
+            {points.length ? `Show again (${points.length} points now)` : "Show where it goes in the picture"}
+          </button>
+          <label className="check">
+            <input type="checkbox" checked={arrow} onChange={(e) => setArrow(e.target.checked)} />
+            Arrow at the end
+          </label>
+        </>
+      )}
+      {kind === "morph" && (
+        <div className="grid">
+          <Pick label="From" value={shape} options={SHAPES} onChange={setShape} />
+          <Pick label="To" value={toShape} options={SHAPES} onChange={setToShape} />
+          <NumberField label="The change takes" unit="s" value={change} min={0.1} max={seconds} step={0.1} onCommit={setChange} />
+        </div>
+      )}
       {placed && (
         <div className="grid">
-          <NumberField label="From the left" unit="%" value={area.x} min={0} max={95} onCommit={(x) => setArea({ ...area, x, width: Math.min(area.width, 100 - x) })} />
-          <NumberField label="From the top" unit="%" value={area.y} min={0} max={95} onCommit={(y) => setArea({ ...area, y, height: Math.min(area.height, 100 - y) })} />
-          <NumberField label="Width" unit="%" value={area.width} min={2} max={100 - area.x} onCommit={(width) => setArea({ ...area, width })} />
-          <NumberField label="Height" unit="%" value={area.height} min={2} max={100 - area.y} onCommit={(height) => setArea({ ...area, height })} />
+          <NumberField label="From the left" unit="%" value={place.x} min={0} max={95} step={0.1} onCommit={(x) => setPlace({ ...place, x, width: Math.min(place.width, 100 - x) })} />
+          <NumberField label="From the top" unit="%" value={place.y} min={0} max={95} step={0.1} onCommit={(y) => setPlace({ ...place, y, height: Math.min(place.height, 100 - y) })} />
+          <NumberField label="Width" unit="%" value={place.width} min={2} max={100 - place.x} step={0.1} onCommit={(width) => setPlace({ ...place, width })} />
+          <NumberField label="Height" unit="%" value={place.height} min={2} max={100 - place.y} step={0.1} onCommit={(height) => setPlace({ ...place, height })} />
         </div>
       )}
       {kind === "counter" && (

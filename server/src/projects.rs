@@ -34,7 +34,7 @@ pub struct Deleted {
 pub struct Version {
     pub id: u64,
     #[serde(flatten)]
-    label: Label,
+    pub label: Label,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -252,14 +252,18 @@ impl Engine {
         Ok(ids.into_iter().map(|id| Version { id, label: label_of(&folder, id) }).collect())
     }
 
+    /// The file of one version.
+    pub fn version_file(&self, name: &str, id: u64) -> Result<PathBuf> {
+        let folder = self.versions_folder(&self.known(name)?);
+        numbers(&folder, ".fcproj").into_iter().find(|n| *n == id).map(|n| folder.join(format!("{n}.fcproj"))).ok_or_else(|| AppError::not_found("This version is not there any more"))
+    }
+
     /// Go back to an earlier version and open it. What is there now is kept as a version first, so
     /// this can be taken back too.
     pub async fn go_back(self: &Arc<Self>, name: &str, id: u64) -> Result<Value> {
         let name = self.known(name)?;
-        let folder = self.versions_folder(&name);
-        let gone = || AppError::not_found("This version is not there any more");
-        let kept = numbers(&folder, ".fcproj").into_iter().find(|n| *n == id).map(|n| folder.join(format!("{n}.fcproj"))).ok_or_else(gone)?;
-        let bytes = std::fs::read(&kept).map_err(|_| gone())?;
+        let kept = self.version_file(&name, id)?;
+        let bytes = std::fs::read(&kept)?;
         let notes = std::fs::read(kept.with_extension("notes.json")).ok();
         let engine = self.clone();
         let opened = self

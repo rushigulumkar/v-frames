@@ -14,11 +14,13 @@ unsafe_code = "forbid"
 default = ["speech"]
 # Speech to text on this computer (Whisper), with model downloads.
 speech = ["filmcraft-engine/whisper", "filmcraft-engine/speech-download"]
+# The tests of the changed engine: see engine/README.md.
+engine-tests = ["filmcraft-render/tests"]
 
 [dependencies]
 vframes-memory = { path = "memory" }
 # The editing engine, pinned. Credits: the end of README.md.
-# Three of its crates are changed for faster exports: see engine/README.md and the patch below.
+# Four of its crates are changed, for faster exports and more effects: see engine/README.md and the patch below.
 filmcraft-engine = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
 filmcraft-platform = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
 # Drawing exports on the graphics card. The engine leaves the choice of graphics systems to us.
@@ -29,9 +31,14 @@ wgpu = { version = "30", features = ["wgsl", "metal", "vulkan", "dx12"] }
 filmcraft-render = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
 # Reading media files.
 filmcraft-media = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+# Old kinds of video the engine has no picture for: see src/old_video.rs.
+filmcraft-codecs = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-frame = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-isobmff = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+oxideav-mpeg4video = "0.1.12"
 # Beat analysis and loudness measuring.
 filmcraft-audio-dsp = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
-craft-media = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa", default-features = false, features = ["mpegts", "mxf", "ogg"] }
+craft-media = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa", default-features = false, features = ["avi", "mpegts", "mxf", "ogg"] }
 # Dictation, with the engine's own speech models.
 craft-asr = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
 
@@ -39,12 +46,20 @@ craft-asr = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc
 anthropic = { version = "0.5", default-features = false, features = ["rustls"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 
+# Running models on this computer: people, depth, faces and clean voices.
+rayon = "1"
+rten = { version = "0.28", default-features = false, features = ["onnx_format"] }
+rten-tensor = "0.28"
+realfft = "3"
+
 axum = "0.8"
 base64 = "0.22"
+flate2 = "1"
 futures-util = "0.3"
-image = { version = "0.25", default-features = false, features = ["jpeg"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.6", features = ["cors", "fs"] }
@@ -87,8 +102,9 @@ epaint = { git = "https://github.com/storytold/egui.git", rev = "327a96f97134fe6
 epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "327a96f97134fe6b677b902a02534d4583043c4c" }
 egui = { git = "https://github.com/storytold/egui.git", rev = "327a96f97134fe6b677b902a02534d4583043c4c" }
 
-# The engine's drawing and export code with v-frames' changes for faster exports.
+# The engine's project, drawing and export code with v-frames' changes.
 [patch."https://github.com/storytold/filmcraft"]
 filmcraft-render = { path = "engine/render" }
+filmcraft-project = { path = "engine/project" }
 filmcraft-gpu = { path = "engine/gpu" }
 filmcraft-export = { path = "engine/export" }

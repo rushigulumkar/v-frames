@@ -52,6 +52,9 @@ jobs:
         run: node ../scripts/licences.mjs
       - run: cargo test --locked
       - run: cargo test --release --manifest-path memory/Cargo.toml --target-dir target
+      # the engine's drawing code, and the effects v-frames adds to it
+      - if: matrix.os == 'ubuntu-latest'
+        run: cargo test --locked -p vframes-server -p filmcraft-render --features engine-tests --lib
       # chat, edit and export real videos; only the AI tools themselves are stand-ins
       - if: matrix.os == 'ubuntu-latest'
         run: cargo build --locked && node ../tests/chat.mjs target/debug/vframes-server ../results

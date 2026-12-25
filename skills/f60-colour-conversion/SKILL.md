@@ -47,7 +47,7 @@ Every clip starts from a correct, normal picture before anybody makes it beautif
 
 ## Check
 
-After conversion `look` at skin, sky and something white. `measure_colour`: real blacks and whites, no large clipped area. Go through all sources in `get_project`: each one is known or converted.
+After conversion `look` at skin, sky and something white. `measure_colour`: real blacks and whites, no large clipped area. Give it the `area` of something white or grey: red, green and blue are nearly equal there. Go through all sources in `get_project`: each one is known or converted.
 
 ## Limits today
 

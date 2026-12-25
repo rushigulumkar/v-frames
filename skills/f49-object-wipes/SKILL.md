@@ -22,12 +22,13 @@ The passing object seems to pull the next scene in.
 ## Steps
 
 1. Full cover: if one frame is completely covered, use a plain hard cut there. It is the cleanest version of this trick.
-2. Partial cover: put the next shot below, and the shot with the object above it. Overlap them for the length of the pass.
-3. On the upper clip, add a mask with `masks.add` on `opacity`, shape `polygon` or `bezier`, whose edge lies on the back edge of the object.
-4. Move it along: `masks.set` with `path` and `time` every 1 to 3 frames, or `masks.track` first and correct after.
-5. Add `feather` as wide as the object's own blur.
-6. If it fails after two tries, use the `linear_wipe` or `push` transition in the same direction, hidden by a whoosh.
-7. Match the movement: the new shot already moves the same way.
+2. Partial cover, still camera: recipe `object_wipe` {clip: the shot with the pass near its end}. It finds the pass, follows the edge and pulls the next shot forward, so the video gets shorter. `coversPercent` says how high the object is.
+3. If it refuses and you still want the wipe, do it by hand: put the next shot below, and the shot with the object above it. Overlap them for the length of the pass.
+4. On the upper clip, add a mask with `masks.add` on `opacity`, shape `polygon` or `bezier`, whose edge lies on the back edge of the object.
+5. Move it along: `masks.set` with `path` and `time` every 1 to 3 frames, or `masks.track` first and correct after.
+6. Add `feather` as wide as the object's own blur.
+7. If it fails after two tries, use the `linear_wipe` or `push` transition in the same direction, hidden by a whoosh.
+8. Match the movement: the new shot already moves the same way.
 
 ## Starting values
 
@@ -51,7 +52,7 @@ The passing object seems to pull the next scene in.
 
 ## Limits today
 
-The mask doesn't find the object by itself, and there is no mask drawing in the player. It takes patient frame-by-frame work with numbers.
+`object_wipe` needs a still camera and something that crosses from one side to the other and is at least half as high as the picture. The old scene stays visible above a lower object until it has passed. There is no mask drawing in the player, so everything else is patient work with numbers.
 
 ## Done when
 

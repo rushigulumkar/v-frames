@@ -376,7 +376,7 @@ fn adjustment_ops(project: &Project, seq: &Sequence, it: &TrackItem, t: Tick, sc
 /// compositor cannot mix itself is showing (a transition into or out of an adjustment layer counts,
 /// also on the side of the cut where the other clip is).
 pub(crate) fn layered_at(project: &Project, seq: &Sequence, t: Tick, scale: f32, caps: DeviceCaps) -> bool {
-    let adjustment = |it: &TrackItem| is_adjustment(project, it);
+    let adjustment = |it: &TrackItem| is_adjustment(project, it) && !it.is_controller();
     for tr in &seq.video_tracks {
         if !tr.enabled {
             continue;
@@ -482,7 +482,7 @@ fn push_tracks(sc: Scene, layers: &mut PlanStack) {
             continue;
         }
         let Some(item) = tr.item_at(t) else { continue };
-        if !item.enabled {
+        if !item.enabled || item.is_controller() {
             continue;
         }
         if is_adjustment(project, item) {
@@ -505,7 +505,7 @@ fn nest_is_plain(project: &Project, seq: &Sequence, nested: &Sequence, ft: Tick,
     nested.settings.color == seq.settings.color
         && (nested.settings.width, nested.settings.height) == (seq.settings.width, seq.settings.height)
         && layered_at(project, nested, ft, scale, caps)
-        && !nested.video_tracks.iter().any(|tr| tr.enabled && tr.item_at(ft).is_some_and(|i| i.enabled && is_adjustment(project, i)))
+        && !nested.video_tracks.iter().any(|tr| tr.enabled && tr.item_at(ft).is_some_and(|i| i.enabled && !i.is_controller() && is_adjustment(project, i)))
         && !nested.video_tracks.iter().any(|tr| tr.enabled && tr.transitions.iter().any(|t| t.range().contains(ft) && !simple_transition(&t.effect.effect)))
         && nested.video_tracks.iter().filter(|tr| tr.enabled).all(|tr| {
             tr.transitions.iter().any(|x| x.range().contains(ft))

@@ -143,7 +143,8 @@ progress { width: 100%; }
 .material-more { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 4px 12px; font-size: 13px; }
 .material-more > p, .material-more > .field { flex-basis: 100%; }
 .models li { display: flex; align-items: center; gap: 8px; min-height: 34px; }
-.models li > :last-child { margin-left: auto; }
+.models li > span { flex: 1; min-width: 0; }
+.models small { display: block; color: var(--quiet); }
 .choice, .choice label { display: grid; gap: 8px; }
 .choice label { grid-template-columns: auto 1fr; }
 .technique { display: flex; align-items: end; gap: 8px; }
@@ -158,7 +159,26 @@ progress { width: 100%; }
 .stage { flex: 1; min-height: 0; margin: 14px; container-type: size; display: grid; place-items: center; }
 .picture { position: relative; width: min(100cqw, 100cqh * var(--ratio)); background: #000; display: grid; place-items: center; }
 .picture img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage[data-two] { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 10px; }
+.stage[data-two] .picture { width: min(50cqw - 5px, 100cqh * var(--ratio)); }
+/* two wide pictures are larger one above the other, unless the room is wider than they are */
+@container (max-aspect-ratio: 16/9) {
+  .stage[data-two="wide"] .picture { width: min(100cqw, (50cqh - 5px) * var(--ratio)); }
+}
+.which { position: absolute; top: 8px; left: 8px; z-index: 1; padding: 2px 8px; border-radius: 5px; background: rgb(0 0 0 / 0.7); color: #fff; font-size: 13px; }
+.differences { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 10px 14px 0; font-size: 13px; }
+.differences p { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.differences ul { position: absolute; z-index: 5; right: 0; left: 0; max-height: 40vh; overflow: auto; margin-top: 6px; padding: 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--raised); }
+.differences li button { width: 100%; text-align: left; white-space: normal; }
 .picture p { padding: 20px; text-align: center; color: #b5aa92; max-width: 36ch; }
+.point, .point:hover:not(:disabled) { background: none; }
+.point { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border-radius: 0; background: none; cursor: crosshair; box-shadow: inset 0 0 0 2px var(--bright); }
+.point svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.point polyline { fill: none; stroke: #ffd400; stroke-width: 3; vector-effect: non-scaling-stroke; }
+.point i { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: #ffd400; box-shadow: 0 0 0 2px #000; }
+.point b { position: absolute; border: 2px solid #ffd400; outline: 1px solid #000; }
+.pointing { display: flex; align-items: center; gap: 8px; padding: 0 14px; }
+.pointing p { flex: 1; }
 .guides { position: absolute; inset: 0; pointer-events: none; }
 .guides i { position: absolute; inset: 5% 5% 12%; border: 1px solid #fff; outline: 1px solid rgb(0 0 0 / 60%); }
 .guides[data-tall] i { inset: 11% 11% 20% 6%; }
@@ -283,6 +303,8 @@ progress { width: 100%; }
 .plan, .setup { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 5px; }
 .setup > * + * { margin-top: 8px; }
 .plan li { display: grid; grid-template-columns: 76px 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.plan img { display: block; margin-top: 4px; border-radius: 3px; object-fit: cover; }
+.plan em button { margin-left: 4px; padding: 0 6px; }
 .plan em { display: block; font-style: normal; font-size: 13px; color: var(--quiet); }
 summary { cursor: pointer; }
 .composer { flex: none; display: grid; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
@@ -382,6 +404,22 @@ summary { cursor: pointer; }
 .find-footage input { flex: 1; min-width: 0; }
 .find-footage .material-row span { white-space: normal; }
 .find-footage .material-row span small { display: block; color: var(--quiet); }
+.free-media { padding-bottom: 12px; }
+.free-media summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.free-media .row { flex-wrap: wrap; }
+.free-media select { flex: 1 0 100%; }
+.works a { color: inherit; }
+.works { display: grid; gap: 10px; }
+.works li { display: flex; align-items: start; gap: 8px; }
+.works li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.works img { object-fit: cover; }
+.works small { display: block; color: var(--quiet); }
+.works audio { width: 100%; height: 32px; margin-top: 4px; }
+.matches { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; }
+.matches button { display: grid; gap: 2px; width: 100%; padding: 4px; text-align: left; }
+.matches img { width: 100%; height: auto; }
+.matches span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.matches small { color: var(--quiet); }
 .versions { display: grid; gap: 8px; margin-top: 8px; font-size: 13px; }
 .versions li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .versions span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
@@ -396,15 +434,28 @@ summary { cursor: pointer; }
 .offline { max-width: 640px; margin: 0 auto; padding: 12vh 20px 40px; display: grid; gap: 14px; }
 .offline code { margin-top: 6px; background: var(--raised); }
 .notices { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 10; display: grid; gap: 6px; width: max-content; max-width: min(560px, calc(100vw - 24px)); background: none !important; pointer-events: none; }
+.notices > [role="status"] { display: grid; gap: 6px; }
+.looking { display: flex; align-items: center; gap: 12px; min-width: min(320px, 80vw); padding: 9px 14px; border-radius: 5px; border: 1px solid var(--line); background: var(--raised); color: var(--bright); pointer-events: auto; }
+.looking label { flex: 1; display: grid; gap: 5px; }
 .notices p { padding: 9px 14px; border-radius: 5px; background: var(--bright); color: var(--on-bright); }
 .notices p[data-problem] { background: var(--bad); }
 
+/* there is no free space over the picture here, so the progress gets a row of its own */
+@media (max-width: 1100px) {
+  .studio > .notices, .chat-app > .notices { display: contents; }
+  .studio > .notices > [role="status"], .chat-app > .notices > [role="status"] { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 10; width: max-content; max-width: min(560px, calc(100vw - 24px)); pointer-events: none; }
+  .studio > .notices > .looking, .chat-app > .notices > .looking { border: 0; border-radius: 0; }
+  .studio > .notices > .looking { grid-area: looking; }
+  .chat-app > .notices > .looking { grid-area: 3 / 1 / 4 / -1; }
+}
 @media (max-width: 1100px) and (min-width: 761px) {
+  .studio:has(> .notices > .looking) { grid-template-rows: auto auto minmax(0, 1fr) min(var(--bottom, max(230px, 34vh)), 75dvh); grid-template-areas: "top top top" "looking looking looking" "library viewer side" "bottom bottom bottom"; }
   .studio { grid-template-columns: min(var(--library, 250px), 40vw) minmax(0, 1fr) min(var(--side, 290px), 40vw); }
   .topbar .all-commands { display: none; }
 }
 @media (max-width: 760px) {
   .studio { grid-template: "top" auto "viewer" 42dvh "panel" minmax(0, 1fr) "nav" auto / minmax(0, 1fr); }
+  .studio:has(> .notices > .looking) { grid-template: "top" auto "looking" auto "viewer" 42dvh "panel" minmax(0, 1fr) "nav" auto / minmax(0, 1fr); }
   .library, .side, .bottom { grid-area: panel; display: none; }
   .divider { display: none; }
   [data-phone="library"] .library, [data-phone="side"] .side, [data-phone="bottom"] .bottom { display: flex; }

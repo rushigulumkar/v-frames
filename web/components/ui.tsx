@@ -1,18 +1,53 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { post } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
 
 /** Short messages. An open dialog covers the page, so it shows them too. */
 export function Notices() {
   const { notices } = useEditor();
   return (
-    <div className="notices" role="status">
-      {notices.map((n) => (
-        <p key={n.id} data-problem={n.problem || undefined}>
-          {n.text}
-        </p>
-      ))}
+    <div className="notices">
+      <Looking />
+      <div role="status">
+        {notices.map((n) => (
+          <p key={n.id} data-problem={n.problem || undefined}>
+            {n.text}
+          </p>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Looking() {
+  const { looking } = useEditor();
+  return looking && <Progress {...looking} />;
+}
+
+/** How far the look at the footage is. It stops after the pictures it is working on, which takes a few seconds. */
+function Progress({ what, done, canStop }: { what: string; done: number; canStop?: boolean }) {
+  const { fail } = useEditor();
+  const [stopping, setStopping] = useState(false);
+  const stop = () => {
+    setStopping(true);
+    post("/api/looking/stop", {}).catch((e) => {
+      setStopping(false);
+      fail(e);
+    });
+  };
+  return (
+    <div className="looking">
+      <label>
+        {what}
+        <progress value={done} />
+      </label>
+      {canStop && (
+        <button type="button" className="quiet" disabled={stopping} onClick={stop}>
+          {stopping ? "Stopping…" : "Stop"}
+        </button>
+      )}
     </div>
   );
 }

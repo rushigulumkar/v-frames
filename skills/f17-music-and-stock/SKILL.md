@@ -23,11 +23,11 @@ Every outside file fits the story, is allowed to be used, and sounds or looks li
 
 ## Steps
 
-1. List the gaps first, as exact requests: "2 s, hands typing, close, daylight". Ask the person to supply or approve files. You can't download anything.
+1. List the gaps first, as exact requests: "2 s, hands typing, close, daylight". Ask the person to supply or approve files. For music, sounds and pictures, search with `find_free_media` {kind, words} and name the best one or two with their page. You can't download anything: the person adds it under Materials, Free music and pictures.
 2. Judge music by its job: mood, tempo, space for a voice, a clear start and a real ending. Choose the 30 seconds that have the right build, not always the beginning.
 3. Shorten music by cutting on a bar line, or with `clip.remix` and the wanted `seconds`. `listen` across the join.
-4. Separate parts, if supplied: put drums, bass and melody on their own audio tracks. Lower the melody or vocals under dense speech and keep the rhythm.
-5. Only one file: cut a gentle dip at 1 to 4 kHz with `parametric_eq` on the music, so the voice has room (F77), and use recipe `duck_music` (F76).
+4. Separate parts: recipe `split_music` {clips} puts drums, bass, melody and vocals on their own tracks and switches the song off. Lower the melody or vocals under dense speech and keep the rhythm.
+5. If the song can't be split: cut a gentle dip at 1 to 4 kHz with `parametric_eq` on the music, so the voice has room (F77), and use recipe `duck_music` (F76).
 6. Match stock shots to your footage in colour and brightness (F62), and crop out watermarks only if the licence covers a clean copy. A watermark means it isn't licensed yet.
 
 ## Starting values
@@ -52,7 +52,7 @@ Every outside file fits the story, is allowed to be used, and sounds or looks li
 
 ## Limits today
 
-There are six simple effects made by v-frames (recipe `sound_effect`), but no music library and no splitting of one song into parts. The person supplies music, or `make_sound` makes an instrumental from words if the sound maker is installed. Made music has no singer and can end a few seconds early. You can't judge whether it is good: ask the person to listen.
+There are six simple effects made by v-frames (recipe `sound_effect`), and no search for stock videos. `find_free_media` allows only a few searches a day, so choose plain words, and many of its pictures are 960 pixels wide: too small to fill a video. A work marked with credit needs its line in the video's description. `split_music` needs a free model that only the person can download, takes about half as long as the song, and leaves faint traces of the other parts. `silent` names parts the song doesn't have. `make_sound` makes an instrumental from words if the sound maker is installed. Made music has no singer and can end a few seconds early. You can't judge whether it is good: ask the person to listen.
 
 ## Done when
 

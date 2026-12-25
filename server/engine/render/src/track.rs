@@ -401,13 +401,11 @@ impl Prepared {
     }
 }
 
-/// Track the picture inside `region` (polygon in frame pixels) from `a` to `b`.
-pub fn track_step(a: &Prepared, b: &Prepared, region: &[Vec2], method: TrackMethod) -> Option<Step> {
-    let feats = features(a.base(), region, MAX_FEATURES, 5.0);
-    if feats.len() < 3 {
-        return None;
-    }
-    let pairs: Vec<(Vec2, Vec2)> = feats
+/// Where details inside `region` of `a` are in `b`: how many were looked for, and each that was
+/// found, before and after.
+pub fn moved_details(a: &Prepared, b: &Prepared, region: &[Vec2], most: usize) -> (usize, Vec<(Vec2, Vec2)>) {
+    let feats = features(a.base(), region, most, 5.0);
+    let pairs = feats
         .par_iter()
         .filter_map(|&p| {
             let q = lk(&a.levels, &b.levels, p)?;
@@ -416,12 +414,21 @@ pub fn track_step(a: &Prepared, b: &Prepared, region: &[Vec2], method: TrackMeth
             (fb < FB_MAX).then(|| (Vec2::new(p[0] as f64, p[1] as f64), Vec2::new(q[0] as f64, q[1] as f64)))
         })
         .collect();
+    (feats.len(), pairs)
+}
+
+/// Track the picture inside `region` (polygon in frame pixels) from `a` to `b`.
+pub fn track_step(a: &Prepared, b: &Prepared, region: &[Vec2], method: TrackMethod) -> Option<Step> {
+    let (features, pairs) = moved_details(a, b, region, MAX_FEATURES);
+    if features < 3 {
+        return None;
+    }
     let (src, dst): (Vec<Vec2>, Vec<Vec2>) = pairs.into_iter().unzip();
     let (transform, inliers) = fit_robust(method, &src, &dst)?;
     if inliers < 3 {
         return None;
     }
-    Some(Step { transform, features: feats.len(), tracked: src.len(), inliers })
+    Some(Step { transform, features, tracked: src.len(), inliers })
 }
 
 #[cfg(test)]

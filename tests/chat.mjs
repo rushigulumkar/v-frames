@@ -329,7 +329,10 @@ try {
   step(`the project used ${counted.input} input and ${counted.output} output tokens`);
 
   // ---- Codex: a second project that uses the first video as footage ----
+  // numbers start again in every project, so a browser may not mix up their pictures
+  const { opened } = await call("/api/state");
   await call("/api/projects", { name: "Codex test", width: 1920, height: 1080, fps: 30 });
+  assert.notEqual((await call("/api/state")).opened, opened);
   assert.equal((await call("/api/chat")).used.project.input, 0, "a new project starts at 0");
   const remembered = (await taste("codex")).lessons.map((l) => l.text);
   assert.deepEqual(remembered, ["Name banners are yellow", "Moves are quick, never slow"], "another AI in another project knows the taste");

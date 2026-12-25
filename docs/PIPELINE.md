@@ -18,7 +18,7 @@ web app (Next.js) ──/api──► Rust server (127.0.0.1:3013) ◄──/mcp
       9 the finished file is checked ─► 10 your score and taste, used for the next video
 ```
 
-**One project, two ways in.** You and the AI change the same project through the same engine. The AI has 24 tools and nothing else: no files, no terminal, no web.
+**One project, two ways in.** You and the AI change the same project through the same engine. The AI has 29 tools and nothing else: no files, no terminal, and of the web only a search in Openverse's free library.
 
 **Rules that hold in every stage**
 
@@ -59,6 +59,7 @@ web app (Next.js) ──/api──► Rust server (127.0.0.1:3013) ◄──/mcp
 | `GET /api/projects/versions?name=` | – | Earlier versions, newest first |
 | `POST /api/projects/versions` | A version | Goes back to it. How it was is kept as a version too |
 | `POST /api/projects/versions/keep` | `{name}` | Keeps how the open project is now, under this name |
+| `GET /api/projects/versions/{id}/differences` | – | Compares it with the open project: `{seconds, added, removed, moved, changed, captionsChanged, places, more}` |
 | `GET /api/state` | – | `{version, dirty, project, sequence, videos, frameTicks, undo, redo, jobs}` |
 | `POST /api/video` | `{item}` | Switches to another video in the project, such as a vertical copy |
 | `GET /api/events` | – | A live stream: `changed`, `chat`, `notes`, `note`, `checked`, `learned`, `projects`, `reload` |
@@ -69,6 +70,16 @@ AI tool: `get_project`. Code: `server/src/engine.rs`.
 ## 1. Materials
 
 **How it works.** Each kind has its own folder in `data/media` and its own bin in the project, so a reference video can never be mistaken for footage. The file is opened when it is added. One that can't be read, or is of the wrong kind, is refused and removed again.
+
+**Which video files work.** The kind of video inside a file matters more than the ending of its name:
+
+| File | Video inside that works |
+| --- | --- |
+| `.mp4`, `.mov` | H.264, H.265, AV1, VP9, ProRes, DNxHD and DNxHR, Motion JPEG, MPEG-1, MPEG-2, MPEG-4 part 2 (DivX, Xvid) |
+| `.mkv`, `.webm` | H.264, H.265, AV1, VP8, VP9, ProRes, Motion JPEG, MPEG-1, MPEG-2 |
+| `.avi` | H.264, H.265, Motion JPEG, MPEG-1, MPEG-2, MPEG-4 part 2 (DivX, Xvid), and video that isn't compressed |
+
+A video whose picture can't be shown is refused, and the message says what to change it to: an MP4 file with H.264 video. Old AVI files with DivX 3, Cinepak, DV or Windows Media video are among these. Code: `old_video.rs`.
 
 | Address | In | Out |
 | --- | --- | --- |
@@ -94,7 +105,14 @@ AI tool: `get_project`. Code: `server/src/engine.rs`.
 | `GET /api/sounds` | – | `{folder, kinds: [{id, ready, least, most}]}`: what is installed, and the shortest and longest sound in seconds |
 | `POST /api/sounds/make` | `{kind, text, seconds, bpm?, place?}`. Kinds: `music`, `effect`, `ambience` | `{item, name, kind}`: a new WAV among the music or the sound effects |
 
-AI tools: `make_voiceover`, `make_sound`. The AI can't add files; only you can. Code: `materials.rs`, `voice.rs`, `maker.rs`.
+**Free music, sounds and pictures** come from Openverse. Only works under CC0, CC BY or in the public domain are listed. A CC BY work needs its credit line in the video's description, and v-frames keeps that line with the file. Openverse allows few searches a day from one place.
+
+| Address | In | Out |
+| --- | --- | --- |
+| `GET /api/library` | `kind`: `music`, `sound` or `image`; `words` | `{works: [{id, title, by, page, licence, credit, seconds or width and height}]}`. The words are sent to Openverse |
+| `POST /api/library/add` | `{kind, id}` | `{item, name, kind}`. The licence is asked for again before the file is downloaded |
+
+AI tools: `make_voiceover`, `make_sound`, and `find_free_media`, which only searches. The AI can't add files; only you can. Code: `materials.rs`, `voice.rs`, `maker.rs`, `library.rs`.
 
 ## 2. Study
 
@@ -127,11 +145,12 @@ Code: `materials.rs`, `notes.rs`.
 | `GET /api/agents/{service}/models`, `/limit` | – | Models to choose from; what is left on your plan |
 | `find_skills`, `read_skill` | A job in words; skill names | The skills that fit; their text |
 | `save_brief` | `{goal, audience, platform, length, style}` | The brief |
-| `propose_plan` | `{summary, shots: [{start, end, picture, sound}]}` | The plan, waiting for you |
+| `propose_plan` | `{summary, shots: [{start, end, picture, sound, item, from, gap}]}`; `item` and `from` are the material and the second it begins, `gap` says what is missing | The plan, waiting for you, and `{problems, gaps, notUsed}` for the AI: moments used twice, holes, files that are too short, good moments left out |
+| `GET /api/notes/plan/shots`, `check_plan` | – | Where each planned shot is in the video now: there, moved, another part of the file, or missing |
 | `POST /api/notes/plan` | `{approved}` | The notes |
 | `GET /api/notes` | – | `{brief, plan, findings, studied, sources}` |
 
-One message may use at most 150 tool calls and 45 minutes, and for a service with a key also no more tokens than you set in AI settings. Code: `agent/`, `mcp.rs`, `skills.rs`, `notes.rs`.
+One message may use at most 150 tool calls and 45 minutes, and for a service with a key also no more tokens than you set in AI settings. Code: `agent/`, `mcp.rs`, `skills.rs`, `notes.rs`, `shots.rs`.
 
 ## 4. Rough edit
 
@@ -153,10 +172,15 @@ A command that opens, writes or downloads a file is not on the list, for you or 
 
 | Part | Recipes and tools | How it works |
 | --- | --- | --- |
-| Movement | `punch_ins`, `push_in`, `pop_in` | Keyframes on size and position |
-| Sound | `duck_music`, `smooth_sound_cuts`, `loop_sound`, `room_tone`, `sound_effect` | Music drops while someone speaks; short fades on every cut; six built-in effects whose peak lands on the moment |
-| Graphics | `lower_third`, `callout`, `glass_card`, `progress_bar`, `counter`, `bar_chart`, `end_card`, `watermark` | Places are parts of the picture from 0 to 1, so one request fits both shapes |
-| Colour | `lut`, `smooth_gradients`, `deflicker`, `adjustment_layer`; `POST /api/luts?name=` takes a .cube file | Measured with `measure_colour`, not judged by eye alone |
+| Movement | `punch_ins`, `push_in`, `pop_in`, `follow_object`, `on_surface`, `controller`, `release_controller` | Keyframes on size and position. A title can follow a place you click on in the picture, and a picture can lie on a flat surface whose four corners you mark. A controller is an invisible clip that others follow |
+| Sound | `duck_music`, `split_music`, `smooth_sound_cuts`, `loop_sound`, `room_tone`, `sound_effect` | Music drops while someone speaks; short fades on every cut; six built-in effects whose peak lands on the moment |
+| Hidden cuts | `object_wipe`, `smooth_cut`, `match_cut`; `find_matches`, `GET /api/matches/{clip}` | The footage is looked at first: what crosses the picture, where two faces fit, which shots look alike. It refuses when it can't work |
+| Clean-up | `remove_thing` | A small picture over the thing, that follows the camera. Filled by a model on this computer, or taken from another moment |
+| Graphics | `lower_third`, `callout`, `draw_line`, `morph`, `glass_card`, `progress_bar`, `counter`, `bar_chart`, `end_card`, `watermark` | Places are parts of the picture from 0 to 1, so one request fits both shapes |
+| Colour | `light_face`, `lut`, `smooth_gradients`, `deflicker`, `adjustment_layer`; `POST /api/luts?name=` takes a .cube file | Measured with `measure_colour`, not judged by eye alone |
+| Again | `save_look`, `look`, `saved_title`; `GET` and `POST /api/looks {clip, name}`, `POST /api/looks/delete {name}` | A clip's effects or a whole title, kept under a name for every project |
+
+**Picture lock.** `POST /api/lock {locked}` is only for you. While it is on, an edit that would change the cut or the length of footage is refused and nothing happens, whoever sends it. Titles, colour, effects, captions and sound can still change.
 
 **Speech to text and captions**
 
@@ -166,7 +190,7 @@ A command that opens, writes or downloads a file is not on the list, for you or 
 | `GET /api/transcript`, `get_transcript` | – | Every word on the timeline with its start and end |
 | `POST /api/captions`, `add_captions` | `{version, style: "words" or "lines", color, highlight, wordsAtATime, pop}` | Text clips that begin and end exactly on frames, above the apps' buttons on vertical videos |
 
-Code: `captions.rs`, `design.rs`, `recipes.rs`.
+Code: `captions.rs`, `design.rs`, `recipes.rs`, `joins.rs`, `matches.rs`, `clean.rs`, `stems.rs`, `follow.rs`, `surface.rs`, `controller.rs`.
 
 ## 6. Look and listen
 
@@ -174,15 +198,15 @@ Code: `captions.rs`, `design.rs`, `recipes.rs`.
 
 | Address or AI tool | In | Out |
 | --- | --- | --- |
-| `GET /api/frame?t=&w=` | Ticks and width | JPEG |
+| `GET /api/frame?t=&w=&version=` | Ticks and width; a kept version, if not the video as it is now | JPEG |
 | `GET /api/audio?start=&seconds=` | Seconds, 10 at most | WAV, 48 kHz stereo |
 | `GET /api/scopes?t=`, `measure_colour` | A moment | Brightness, red, green, blue and saturation |
-| `look`, `compare` | Moments | Pictures; before and after the AI's last edit |
+| `look`, `compare` | Moments; `versions_ago` for an earlier version | Pictures; before and after the AI's last edit, or then and now with every difference |
 | `listen` | `{start, seconds}` | Loudness and peaks for each half second |
 
 ## 7. Check before the export
 
-**How it works.** `GET /api/review`, or `check_edit` for the AI, reads the timeline without changing it. Out comes `{result: "pass" | "look" | "fail", findings: [{level, about, text, second}]}`. It looks for black gaps, an empty main track, clips too short to see, missing captions, a slow opening or pace, text under the apps' buttons, missing files, and materials without a source or an AI label. `credits` holds the lines that the post has to give for its voices.
+**How it works.** `GET /api/review`, or `check_edit` for the AI, reads the timeline without changing it. Out comes `{result: "pass" | "look" | "fail", findings: [{level, about, text, second}]}`. It looks for black gaps, an empty main track, clips too short to see, missing captions, choppy files, a slow opening or pace, text under the apps' buttons, missing files, and materials without a source or an AI label. `credits` holds the lines that the post has to give for its voices.
 
 It can't tell whether a video is *good*. You decide that. Code: `review.rs`.
 
@@ -231,6 +255,7 @@ Everything is in `data/`, on your computer, and Git ignores it.
 | `media/`, `proxies/`, `luts/` | Your files |
 | `agent/` | Chats |
 | `exports/`, `export-checks.json` | Finished videos and their checks |
+| `titles.json`, `Effect Presets/` | Looks and titles you kept |
 | `taste.json`, `scores.json` | What v-frames learned, and your scores |
 | `ai-services.json` | Keys for AI services. Only your user can read it on Linux and Mac |
 | `recovery/` | Recovery copies of projects |
@@ -244,4 +269,4 @@ Everything is in `data/`, on your computer, and Git ignores it.
 
 ## Connect another AI
 
-Any program that speaks MCP over HTTP can use the 24 tools at `http://127.0.0.1:3013/mcp` while v-frames is running. It gets the same rules, and it too is refused while a plan waits for your approval.
+Any program that speaks MCP over HTTP can use the 29 tools at `http://127.0.0.1:3013/mcp` while v-frames is running. It gets the same rules, and it too is refused while a plan waits for your approval.

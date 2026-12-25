@@ -20,12 +20,13 @@ The frame feels balanced, the eyes sit where the viewer looks first, and there i
 
 ## Steps
 
-1. Set the size first (F01), then the place. Change `motion` → `position` with `effects.setParam`. It is in pixels of the video, and it moves the whole picture.
-2. Put the eyes on the upper third line, or a little above it in vertical video.
-3. Leave more space on the side the person looks or moves towards.
-4. If a graphic will sit beside the speaker, move the speaker to the other third for that whole shot, not in the middle of a sentence.
-5. If the person walks across the frame, keyframe `position` gently, or try `auto_reframe` and then correct what it misses.
-6. After every move, make sure `scale` still covers the frame. If an edge shows, use `clip.fillFrame` and start again.
+1. Recipe `follow_face` with `clip` and `percent` closer fills the frame, puts the main face in the middle with the eyes about a third from the top, and moves only if the person does. It doesn't leave room in front of a look: do that by hand below.
+2. Set the size first (F01), then the place. Change `motion` → `position` with `effects.setParam`. It is in pixels of the video, and it moves the whole picture.
+3. Put the eyes on the upper third line, or a little above it in vertical video.
+4. Leave more space on the side the person looks or moves towards.
+5. If a graphic will sit beside the speaker, move the speaker to the other third for that whole shot, not in the middle of a sentence.
+6. If the person walks across the frame, keyframe `position` gently, or try `auto_reframe` and then correct what it misses.
+7. After every move, make sure `scale` still covers the frame. If an edge shows, use `clip.fillFrame` and start again.
 
 ## Starting values
 
@@ -36,6 +37,7 @@ The frame feels balanced, the eyes sit where the viewer looks first, and there i
 | Sideways place | On a third, or centred for direct address | Centred, up to 8% off |
 | Space in front of the look | About 60% of the width | Slight, 52 to 55% |
 | Keep free for apps | Bottom 10% | Top 12%, bottom 20%, right 12% |
+| `percent` of `follow_face` | 0 to 15 | 0 to 20 |
 
 ## What separates good from poor
 
@@ -46,11 +48,11 @@ The frame feels balanced, the eyes sit where the viewer looks first, and there i
 
 ## Check
 
-`look` at the last frame of one shot and the first of the next, and compare eye height. `check_edit` warns about text under app buttons, but not about faces.
+`look` at the last frame of one shot and the first of the next, and compare eye height. `check_edit` warns about text under app buttons, faces that are cut off, heads that touch the top, and faces that sit low.
 
 ## Limits today
 
-There is no face detection, so `auto_reframe` can miss the subject. Your eyes are the check.
+`follow_face` and `check_edit` see faces, not products, animals or a person from behind. `check_edit` looks at the middle of each clip on V1 only, for the first 40 clips. Lead room in front of a look is still your judgement.
 
 ## Done when
 

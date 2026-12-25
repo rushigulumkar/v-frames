@@ -7,11 +7,13 @@ use filmcraft_audio_dsp::remix;
 use filmcraft_engine::project::ItemId;
 use filmcraft_engine::render;
 use filmcraft_engine::time::Tick;
-use filmcraft_engine::{EngineError, Session};
+use filmcraft_engine::{EngineError, MediaPool, Session};
+use filmcraft_media::{FrameRequest, SharedSource};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::engine::{Engine, TICKS_PER_SECOND, change, jpeg, round};
+use crate::notes::Source;
 use crate::error::{AppError, Result};
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -69,7 +71,16 @@ impl Kind {
     }
 }
 
-/// Add one file to the project as `kind`. A file of the wrong type is taken out again.
+/// Whether the pictures of this video can really be read. For one that can't be, the engine gives a
+/// card of its own as if all were well, and only its list of unreadable files tells. The first
+/// picture can be damaged when the rest is fine.
+pub fn has_picture(media: &MediaPool, item: ItemId, video: &SharedSource) -> bool {
+    let times = [0, video.info().duration.0 / 2];
+    times.into_iter().any(|time| video.video_frame(FrameRequest { time: Tick(time), scale: 0.1 }).is_ok() && media.offline_status(item).is_none())
+}
+
+/// Add one file to the project as `kind`. A file of the wrong type, or one without a picture that
+/// can be shown, is taken out again.
 pub fn import(s: &mut Session, path: &Path, kind: Kind) -> Result<Value> {
     let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
     let found = s.edit_group(&format!("Add {name}"), |s| {
@@ -85,6 +96,14 @@ pub fn import(s: &mut Session, path: &Path, kind: Kind) -> Result<Value> {
         let engine_type = s.project.item(ItemId(id)).map(|i| i.type_label()).unwrap_or_default();
         if !kind.fits(engine_type) {
             return Err(EngineError::Other(format!("{name} is not {}, so it was not added to {}", kind.wanted(), kind.bin())));
+        }
+        if engine_type == "Movie"
+            && let Some(video) = s.source(ItemId(id))
+            && !has_picture(&s.media, ItemId(id), &video)
+        {
+            return Err(EngineError::Other(format!(
+                "{name} was not added: v-frames can't show this kind of video. Change it to an MP4 file with H.264 video, for example with the free app HandBrake, then add the new file."
+            )));
         }
         Ok(id)
     })?;
@@ -143,6 +162,38 @@ impl Engine {
             return Err(AppError::not_found(format!("There is no file at {}", path.display())));
         }
         self.with(move |s| import(s, &path, kind)).await
+    }
+
+    /// Add a file that was just made for an edit, with where it comes from. The edit was asked for at
+    /// `version`, which moves on with the new file. Nothing is kept when the project has changed since.
+    pub async fn add_made(self: &Arc<Self>, path: PathBuf, kind: Kind, source: Source, version: &mut Option<String>) -> Result<u64> {
+        let (file, asked) = (path.clone(), version.clone());
+        let added = self
+            .with(move |s| {
+                let now = crate::engine::version(s);
+                if asked.is_some_and(|v| v != now) {
+                    return Err(AppError::stale(&now));
+                }
+                let item = import(s, &file, kind)?["item"].as_u64().ok_or_else(|| AppError::internal("The new file could not be added"))?;
+                Ok((item, crate::engine::version(s)))
+            })
+            .await;
+        let (item, now) = match added {
+            Ok(added) => added,
+            Err(e) => {
+                let _ = std::fs::remove_file(path);
+                return Err(e);
+            }
+        };
+        self.change_notes(move |n| {
+            n.sources.insert(item, source);
+            Ok(())
+        })
+        .await?;
+        if version.is_some() {
+            *version = Some(now);
+        }
+        Ok(item)
     }
 
     pub async fn delete_material(self: &Arc<Self>, item: u64) -> Result<Value> {
@@ -205,7 +256,7 @@ impl Engine {
     /// search the same footage again.
     pub async fn study(self: &Arc<Self>, item: u64) -> Result<Value> {
         let known = self.notes().await?.studied.remove(&item);
-        if let Some(known) = known {
+        if let Some(known) = known.filter(|k| k.get("camera").is_some()) {
             return Ok(known);
         }
         let (still, mut found) = self
@@ -219,7 +270,14 @@ impl Engine {
             .await?;
         if !still && !found["picture"].is_null() {
             found["shots"] = self.shots(item).await?["shots"].take();
+            if let Some(share) = self.repeats(item).await? {
+                found["repeatedPictures"] = json!(share);
+                if share >= crate::smooth::SEEN {
+                    found["choppy"] = json!(crate::smooth::said(share));
+                }
+            }
         }
+        found["camera"] = if found["picture"].is_null() { json!(false) } else { self.lens(item).await? };
         if found["hasSound"] == true {
             let peaks = self.waveform(item).await?;
             found["loudestParts"] = json!(loudest(&peaks));
