@@ -11,6 +11,7 @@ mod error;
 mod files;
 mod footage;
 mod hardware;
+mod maker;
 mod materials;
 mod mcp;
 mod notes;
@@ -148,9 +149,11 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/items/{item}/waveform", get(waveform))
         .route("/api/items/{item}/beats", get(beats))
         .route("/api/items/{item}/shots", get(shots))
-        // voice, words and captions
+        // voice, sounds, words and captions
         .route("/api/voices", get(|| async { Json(voice::list()) }))
         .route("/api/voices/speak", post(speak))
+        .route("/api/sounds", get(|State(app): App| async move { Json(maker::describe(&app.engine)) }))
+        .route("/api/sounds/make", post(make_sound))
         .route("/api/transcript", get(transcript).post(transcribe))
         .route("/api/captions", post(caption))
         .route("/api/dictate", get(can_dictate).post(dictate).layer::<_, Infallible>(DefaultBodyLimit::max(dictate::MOST_BYTES)).layer::<_, Infallible>(from_the_web_app))
@@ -414,8 +417,26 @@ struct Speak {
 }
 
 async fn speak(State(app): App, Json(r): Json<Speak>) -> Answer {
-    let mut added = mcp::voice_over(&app.engine, &r.text, &r.voice).await?;
-    if let Some(time) = r.place {
+    let added = mcp::voice_over(&app.engine, &r.text, &r.voice).await?;
+    placed(&app, added, r.place).await
+}
+
+#[derive(Deserialize)]
+struct MakeSound {
+    #[serde(flatten)]
+    sound: maker::Wanted,
+    /// Put it on its usual track at this time, in ticks, or at the next free spot after it.
+    place: Option<i64>,
+}
+
+async fn make_sound(State(app): App, Json(r): Json<MakeSound>) -> Answer {
+    let added = app.engine.make_sound(r.sound).await?;
+    placed(&app, added, r.place).await
+}
+
+/// Put a new material on the timeline, if the person wants that.
+async fn placed(app: &Shared, mut added: Value, place: Option<i64>) -> Answer {
+    if let Some(time) = place {
         let item = added["item"].as_u64().unwrap_or_default();
         added["placed"] = mcp::run_recipe(&app.engine, None, Recipe::Place { item, onto: None, time: Some(time), exact: false }).await?;
     }

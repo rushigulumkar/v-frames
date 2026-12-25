@@ -87,7 +87,14 @@ AI tool: `get_project`. Code: `server/src/engine.rs`.
 | `GET /api/voices` | – | `{ready, tool, voices: [{id, name, language, credit}]}`. All of them may be used for business; `credit` is the line to give, or null |
 | `POST /api/voices/speak` | `{text, voice, place?}`; up to 5000 characters | `{item, name, kind}`: a new WAV among the voiceovers |
 
-AI tool: `make_voiceover`. The AI can't add files; only you can. Code: `materials.rs`, `voice.rs`.
+**Music and sounds from words** are made by audio.cpp, another separate program, with one model for music and one for effects and ambience. v-frames takes the silence off the ends, brings the sound to a normal level and notes the model and its licence. The models fill most of a graphics card, so one sound is made at a time and an export and a sound never run together: the second one is refused with `busy`. The program is stopped before an export and after two quiet minutes.
+
+| Address | In | Out |
+| --- | --- | --- |
+| `GET /api/sounds` | – | `{folder, kinds: [{id, ready, least, most}]}`: what is installed, and the shortest and longest sound in seconds |
+| `POST /api/sounds/make` | `{kind, text, seconds, bpm?, place?}`. Kinds: `music`, `effect`, `ambience` | `{item, name, kind}`: a new WAV among the music or the sound effects |
+
+AI tools: `make_voiceover`, `make_sound`. The AI can't add files; only you can. Code: `materials.rs`, `voice.rs`, `maker.rs`.
 
 ## 2. Study
 

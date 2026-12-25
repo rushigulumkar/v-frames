@@ -52,7 +52,7 @@ Every outside file fits the story, is allowed to be used, and sounds or looks li
 
 ## Limits today
 
-There are six simple effects made by v-frames (recipe `sound_effect`), but no music library and no splitting of one song into parts. The person supplies music.
+There are six simple effects made by v-frames (recipe `sound_effect`), but no music library and no splitting of one song into parts. The person supplies music, or `make_sound` makes an instrumental from words if the sound maker is installed. Made music has no singer and can end a few seconds early. You can't judge whether it is good: ask the person to listen.
 
 ## Done when
 

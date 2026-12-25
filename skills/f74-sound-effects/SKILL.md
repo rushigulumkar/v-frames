@@ -54,7 +54,7 @@ Compare the peak time with the landing frame: within 1 or 2 frames. `listen` for
 
 ## Limits today
 
-Six sounds are built in: whoosh, pop, click, hit, riser and ding. They are plain. For a special sound the person supplies a file. You can measure level and time, but not whether a sound is nice.
+Six sounds are built in: whoosh, pop, click, hit, riser and ding. They are plain. For a special sound the person supplies a file, or `make_sound` makes one from words if the sound maker is installed. Name one event and its material, such as "a ceramic cup set down on a wooden table". You can measure level and time, but not whether a sound is nice.
 
 ## Done when
 

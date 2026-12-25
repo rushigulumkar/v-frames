@@ -33,6 +33,7 @@ const TOOL_WORDS: Record<string, string> = {
   save_brief: "Saved what the video is for",
   speech_to_text: "Turned speech into text",
   make_voiceover: "Made a voiceover",
+  make_sound: "Made a sound",
 };
 
 const NAMES: Record<Tool, string> = {
