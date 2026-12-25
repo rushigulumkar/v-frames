@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useEditor } from "@/lib/editor";
 import { TICKS, type EffectInfo } from "@/lib/types";
 import { get, post, sendFile } from "@/lib/api";
+import { Cuts } from "./Cuts";
 import { People } from "./People";
 import { Action, NumberField } from "./ui";
 
@@ -81,6 +82,8 @@ export function Techniques() {
         </Action>
       </div>
       {need && <p className="hint">{need} for push-ins, ramps and pop-ins.</p>}
+
+      <Cuts />
 
       <People />
 

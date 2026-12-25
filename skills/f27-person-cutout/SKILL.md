@@ -55,7 +55,7 @@ Convincing depth between the subject and what is behind, without a shimmering ed
 
 ## Limits today
 
-The cutout finds people only. Anything else needs a green screen, or a mask on a subject that stands still. Known weak spots: things of the same colour that touch the person, loose hair, glass, and people far away. The person downloads the model once, in Effects under "Person, depth and voice".
+The cutout finds people only. Anything else needs a green screen, or a mask on a subject that stands still. Known weak spots: things of the same colour that touch the person, loose hair, glass, and people far away. The person downloads the model once, in Effects under "Person, depth, sound and clean-up".
 
 ## Done when
 

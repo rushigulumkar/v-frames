@@ -6,16 +6,16 @@ Checked 2026-12-25. Factor IDs match [VIDEO-EDITING-FACTORS.md](VIDEO-EDITING-FA
 
 - **Tested by machine:** the server compiles and passes its own tests on Linux, Windows and macOS. On each of them a test also starts v-frames as a new user would, makes a project, adds a title and plays it in Chromium, Firefox and WebKit. On Linux a test also runs the whole way through the real server: chat, plan, approval, edits, refused edits, and three finished exports with their checks. It uses a drawn picture and made-up music, and stand-ins for the three AI tools and for two kinds of AI service: Claude's own format, and the one most other services share.
 - **Tested by hand:** exports on one NVIDIA card, in Linux inside Windows; real chats with Claude Code and Antigravity; a made-up voice, turned into text and then into captions; the same voice through a pretend microphone into the chat box, in Chrome; a server that crashed during an export, and started again.
-- **Tested on real footage:** the person, depth and voice techniques and following a face, on six seconds of a NASA interview at 720p, by looking at single frames; the voice cleaner against its maker's own program (nearly identical). Titles that follow something, on that interview and on people walking past a security camera; the light on a face; the check for choppy files, on files with and without the fault; lens details, on five photos from five cameras, against another reader. The film and repair effects ran only on drawn pictures with a known fault, where they had to remove most of it.
+- **Tested on real footage:** the person, depth and voice techniques and following a face, on six seconds of a NASA interview at 720p, by looking at single frames; the voice cleaner against its maker's own program (nearly identical). Titles that follow something, on that interview and on people walking past a security camera; the light on a face; the check for choppy files, on files with and without the fault; lens details, on five photos from five cameras, against another reader. Splitting a song, against another build of the same model (nearly identical). Wipes behind people who walk past, smooth cuts between two takes of that interview, taking out a tripod and a table, and matching shots, on that footage and on sample videos of cars and people, by looking at single frames. The film and repair effects ran only on drawn pictures with a known fault, where they had to remove most of it.
 - **Not tested:** other filmed footage, a real chat with Codex or with any service that needs a key, speech to text on a recorded voice, OpenAI's Responses format, a graphics card in Windows, and most single effects. A person has not scored a finished video yet.
 - The screens were checked in a browser against a small stand-in for the server.
 
 | Group | Yes | Partial | No | AI’s job | Total |
 | --- | --- | --- | --- | --- | --- |
-| Editing factors | 85 | 8 | 0 | 4 | 97 |
+| Editing factors | 89 | 4 | 0 | 4 | 97 |
 | Harness factors | 18 | 6 | 0 | 0 | 24 |
-| **All** | 103 | 14 | 0 | 4 | 121 |
-| First version only: editing | 47 | 1 | 0 | 2 | 50 |
+| **All** | 107 | 10 | 0 | 4 | 121 |
+| First version only: editing | 48 | 0 | 0 | 2 | 50 |
 | First version only: harness | 17 | 5 | 0 | 0 | 22 |
 
 | Word | Meaning |
@@ -31,7 +31,7 @@ Checked 2026-12-25. Factor IDs match [VIDEO-EDITING-FACTORS.md](VIDEO-EDITING-FA
 
 - **Not there yet, editing:** none
 - **Not there yet, harness:** none
-- **To finish, editing:** F17 Stock Assets, Music Stems & SFX Packs
+- **To finish, editing:** none
 - **To finish, harness:** H02 Look and listen on demand; H20 Review screen; H21 Long jobs; H22 Same input, same output; H24 Test set with human scores
 
 ## The connections between the web app and the server
@@ -46,6 +46,8 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | Picture, sound shape, beats and shots of a file | `GET /api/items/{id}/thumb`, `waveform`, `beats`, `shots` | Materials |
 | What the camera wrote about its lens | `GET /api/items/{id}/lens` | Materials |
 | Text to speech | `GET /api/voices`, `POST /api/voices/speak` | Voice |
+| Free music, sounds and pictures from Openverse | `GET /api/library?kind=&words=`, `POST /api/library/add` | Materials |
+| Shots that look like the end of a clip | `GET /api/matches/{clip}` | Effects |
 | Music, effects and ambience from words | `GET /api/sounds`, `POST /api/sounds/make` | Sounds |
 | Speech to text | `GET` and `POST /api/transcript` | Captions, Words |
 | Captions | `POST /api/captions` | Captions |
@@ -97,7 +99,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | --- | --- | --- | --- | --- | --- |
 | F01 | Shot Scale & Framing | **Yes** | Clip panel: size, position, turn, fill frame. The AI looks at the shots and saves the size of each with `remember` | The AI judges the size; nothing measures it | 1 |
 | F02 | Focal Length & Lens Compression | **Yes** | Materials: open a video or photo to see its camera, lens and what that lens does. The AI gets the same from `study_material` | Only files straight from a camera or phone still hold it. The rest is decided while filming | 3 |
-| F03 | Depth of Field (DoF) & Bokeh | **Yes** | Effects tab, Person, depth and voice: blur everything but the person (`blur_background`), or blur by distance (`focus`) | Finds people, not objects. Things of the same colour that touch the person can stay sharp | 3 |
+| F03 | Depth of Field (DoF) & Bokeh | **Yes** | Effects tab, Person, depth, sound and clean-up: blur everything but the person (`blur_background`), or blur by distance (`focus`) | Finds people, not objects. Things of the same colour that touch the person can stay sharp | 3 |
 | F04 | Rack Focus | **Yes** | Recipe `focus`, with a second place to move the focus to; `depth_focus` with keyframes | Distance is estimated from the picture. Footage that is already blurred stays blurred | 3 |
 | F05 | 180° Shutter Rule & Motion Blur | **Yes** | The check before the export names choppy files and clips with too few pictures a second; Effects tab: Motion Blur | It can't tell a fast shutter from a slow one | 2 |
 | F06 | Rule of Thirds, Headroom & Lead Room | **Yes** | Effects tab: Keep the face well placed (`follow_face`); the check warns about cut-off faces, no headroom and faces that sit low; safe area lines in the player | Sees faces, not products or animals. Room in front of a look is done by hand | 1 |
@@ -116,7 +118,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | F14 | Compound Clips / Pre-Comps / Nested Sequences | **Yes** | Effects tab: Group (`group`); open it from the list of videos at the top | Nothing known | 2 |
 | F15 | Overlays | **Yes** | Effects tab: Film Grain, Noise, Light Leaks; your own files with a blend mode | The grain doesn't copy one certain film stock | 2 |
 | F16 | Alpha-Channel & Matte Assets | **Yes** | Materials: PNG and video with transparency; Track Matte effect | Nothing known | 1 |
-| F17 | Stock Assets, Music Stems & SFX Packs | Partial | Materials: music and sound effects; six built-in effects; Voice tab; Sounds tab: instrumental music, effects and ambience from words | No stem splitting and no music library. Build: a stem model as a separate program, like the voice tool | 1 |
+| F17 | Stock Assets, Music Stems & SFX Packs | **Yes** | Materials: free music, sounds and pictures from Openverse, each with its credit line (`find_free_media` for the AI); Effects tab: split a song into drums, bass, melody and vocals (`split_music`); six built-in effects; Voice tab; Sounds tab: instrumental music, effects and ambience from words | Openverse allows few searches a day and has no videos. Many pictures are 960 pixels wide. Songs up to 20 minutes can be split | 1 |
 | F18 | LUTs (Look-Up Tables) & Presets/MOGRTs | **Yes** | Effects tab: add a .cube file and apply it to clips (`lut`). Clip tab: keep a clip's effects or a whole title under a name; Effects tab: use it in any project (`look`, `saved_title`) | A saved title fits only videos of the same size. Template files from other programs (MOGRT) can't be opened | 2 |
 | F19 | Proxies & Render Cache | **Yes** | Materials: Make playback lighter, for each video | You press it yourself; it doesn't start by itself for 4K | 1 |
 
@@ -131,8 +133,8 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | F24 | Anchor / Pivot Point | **Yes** | All commands and the AI tool: `effects.setParam` on the anchor point | No field in the Clip panel yet | 1 |
 | F25 | Parenting & Null Objects | Partial | Effects tab: Group moves several clips together | No invisible controller layer | 2 |
 | F26 | Motion Tracking & Planar Tracking | Partial | Effects tab: a title follows what you click on in the picture (`follow_object`); All commands: track a mask; Corner Pin effect | Flat surfaces, such as a screen that turns, aren't tracked. Hands and things that change their shape are lost, and it says at which second | 3 |
-| F27 | Rotoscoping / Object Masking | **Yes** | Effects tab, Person, depth and voice: a new background (`remove_background`), text behind the person (`behind_person`) | People only; anything else needs a green screen or a mask. The first look takes about ten times the clip's length | 2 |
-| F28 | Parallax / 2.5D Z-Space Layering | **Yes** | Effects tab, Person, depth and voice: depth in a still picture (`parallax`); Basic 3D, Rotate 3D; layers with keyframes | No virtual camera. Above about 4% the edges of near things smear | 3 |
+| F27 | Rotoscoping / Object Masking | **Yes** | Effects tab, Person, depth, sound and clean-up: a new background (`remove_background`), text behind the person (`behind_person`) | People only; anything else needs a green screen or a mask. The first look takes about ten times the clip's length | 2 |
+| F28 | Parallax / 2.5D Z-Space Layering | **Yes** | Effects tab, Person, depth, sound and clean-up: depth in a still picture (`parallax`); Basic 3D, Rotate 3D; layers with keyframes | No virtual camera. Above about 4% the edges of near things smear | 3 |
 | F29 | Speed Ramping / Time Remapping | **Yes** | Effects tab: Speed ramp (`speed_ramp`), made of up to 10 small steps | Only for clips without linked sound; not perfectly smooth | 2 |
 
 ### Animations
@@ -166,10 +168,10 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | F44 | Hard Cut | **Yes** | Timeline: Split, trim, move, delete, close gap | Nothing known | 1 |
 | F45 | J-Cut & L-Cut | **Yes** | All commands and the AI tool: trim without the linked sound | No button yet | 1 |
 | F46 | Punch-In / Jump-Cut Reframing | **Yes** | Effects tab: Punch-ins (`punch_ins`) | Nothing known | 1 |
-| F47 | Match Cut | Partial | The AI can look at both shots and cut | No search for similar shapes | 3 |
+| F47 | Match Cut | **Yes** | Effects tab: find shots that look like the end of a clip, by shape, colour and movement, and put one in with the size and place matched (`find_matches`, `match_cut`) | It compares pictures, not meaning, and says when nothing matches well. Tilt isn't corrected | 3 |
 | F48 | Whip-Pan / Swish & Directional Blur Transition | **Yes** | Effects tab: Whip transitions | Nothing known | 2 |
-| F49 | Mask Wipe / Invisible Object Pass-Through | Partial | Effects tab: wipes; masks through All commands | The mask doesn't follow the object by itself | 3 |
-| F50 | Morph Cut / Seamless Optical-Flow Cut | Partial | Effects tab: Morph Cut | No face tracking, so edges can look soft | 3 |
+| F49 | Mask Wipe / Invisible Object Pass-Through | **Yes** | Effects tab: something that crosses the picture pulls in the next shot, with a mask that follows its edge (`object_wipe`); wipes; masks through All commands | Needs a still camera, and something at least half as high as the picture | 3 |
+| F50 | Morph Cut / Seamless Optical-Flow Cut | **Yes** | Effects tab: the cut moves to the nearest moment where both faces fit, then blends (`smooth_cut`); Morph Cut | Hands or a background that moved can show double for some frames, and it says so. Refused when the head jumps too far | 3 |
 | F51 | Cross Dissolve / Luma Fade / Dip to Black or White | **Yes** | Effects tab: dissolves and dips | Nothing known | 1 |
 | F52 | Smash Cut & Cross-Cutting | **Yes** | Timeline tools | Nothing known | 2 |
 
@@ -182,7 +184,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | F55 | Power Windows / Tracked Relighting Masks | **Yes** | Effects tab: a soft light on the face that moves with it (`light_face`); All commands: masks on colour effects, with tracking | No mask drawing in the player | 2 |
 | F56 | Vignette | **Yes** | Effects tab: Color Grading, Vignette | Nothing known | 2 |
 | F57 | Halation, Bloom & Mist Diffusion Simulation | **Yes** | Effects tab: Halation, glows | None | 2 |
-| F58 | Volumetric Fog / Depth-Map Haze | **Yes** | Effects tab, Person, depth and voice: haze that grows with distance (`haze`) | Distance is estimated. Cables and branches get a soft edge | 3 |
+| F58 | Volumetric Fog / Depth-Map Haze | **Yes** | Effects tab, Person, depth, sound and clean-up: haze that grows with distance (`haze`) | Distance is estimated. Cables and branches get a soft edge | 3 |
 | F59 | Deflicker / Flicker Removal | **Yes** | Effects tab: Remove flicker (`deflicker`) for whole frames; Flicker Band Repair for bands that travel | Bands need a camera that is nearly still | 3 |
 
 ### Color Correction & Grading
@@ -205,7 +207,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | F68 | Blend Modes | **Yes** | All commands and the AI tool: blend mode in the opacity setting | No field in the Clip panel yet | 1 |
 | F69 | Light Wrap | **Yes** | Added with a new background (`remove_background`); Effects tab: Light Wrap | Makes no contact shadow | 3 |
 | F70 | Mask Feathering & Edge Choke | **Yes** | All commands: mask feather and expansion; key effects | Nothing known | 1 |
-| F71 | Clean Plate, Object/Rig Removal & Screen Replacement | Partial | Effects tab: Clone, Corner Pin | No automatic removal | 3 |
+| F71 | Clean Plate, Object/Rig Removal & Screen Replacement | Partial | Effects tab: take out something small that stands still, by filling its place or from a moment without it, also with a moving camera (`remove_thing`); Clone, Corner Pin | Not for things that move or change shape. People who walk in front are covered by the patch, and it names the seconds. A new picture on a screen is placed by hand | 3 |
 | F72 | Spatial & Temporal Denoising | **Yes** | Effects tab: Noise Reduction Across Frames, and single-frame noise reduction | Noise stays where things move fast | 2 |
 | F73 | Midtone Detail & Selective Sharpening | **Yes** | Effects tab: Sharpen, Unsharp Mask | Nothing known | 2 |
 
@@ -218,7 +220,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | F76 | Audio Ducking / Sidechain Compression | **Yes** | Effects tab: Lower the music under speech (`duck_music`) | Nothing known | 1 |
 | F77 | EQ | **Yes** | Effects tab: equalisers | Nothing known | 1 |
 | F78 | Compression & Limiting | **Yes** | Effects tab: compressor, limiter | Nothing known | 1 |
-| F79 | De-Esser, De-Reverb & Voice Isolation | **Yes** | Effects tab, Person, depth and voice: keep only the voice (`clean_voice`); Clip panel: Reduce noise; De-esser and De-reverb effects | Can't tell two speakers apart, and takes out music as well | 1 |
+| F79 | De-Esser, De-Reverb & Voice Isolation | **Yes** | Effects tab, Person, depth, sound and clean-up: keep only the voice (`clean_voice`); Clip panel: Reduce noise; De-esser and De-reverb effects | Can't tell two speakers apart, and takes out music as well | 1 |
 | F80 | Micro-Fades & Crossfades | **Yes** | Effects tab: Tiny fades on every sound cut (`smooth_sound_cuts`) | Nothing known | 1 |
 | F81 | Beat-Syncing & Reverb/Delay Tails | **Yes** | Materials: beat times; Effects tab: Cut to the beat (`cut_to_beat`) | No help with ending tails | 1 |
 | F82 | Loudness Normalization | **Yes** | Export: -14 LUFS; the file check measures loudness, peaks and one-speaker sound | Its peak reading is the highest sample, not true peak | 1 |

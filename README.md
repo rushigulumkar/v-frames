@@ -102,14 +102,14 @@ The rules the server keeps:
 - An edit list is one undo step. If one part fails, nothing changes.
 - An edit based on an old version of the project is refused.
 - The AI's edits wait until a person approves its plan, and only a person can export.
-- The AI gets no web or export tools from v-frames, and opens no files. Voiceovers and sounds are the only files it can make.
+- The AI gets no export tools from v-frames, and opens no files. From the web it gets only a search in Openverse's free library; only a person can add what it finds. The only files it can make are voices, sounds, and parts or clean copies of your own material.
 - Only this computer can connect.
 
 ## AI tools, keys and logins
 
 What you connect gets your messages, the words spoken in your footage and small pictures from your video. Your files stay on your computer. With a key for Claude, v-frames turns on Anthropic's fallback: if the model declines a request, another Claude model may answer.
 
-v-frames runs the official, unmodified Claude Code, Codex and Antigravity, and each person signs in to them themselves. In the chat they can use only v-frames' editing tools: no files, terminal or web. v-frames never asks for, stores or shares a login.
+v-frames runs the official, unmodified Claude Code, Codex and Antigravity, and each person signs in to them themselves. In the chat they can use only v-frames' editing tools: no files and no terminal, and of the web only the search in Openverse's free library. v-frames never asks for, stores or shares a login.
 
 **Before selling or hosting v-frames:** OpenAI does not allow the normal Codex login in commercial or hosted products, so Codex would need its "Sign in with ChatGPT" service or an API key. Anthropic requires its Commercial Terms if Claude Code is supplied with a product. H.264 and H.265 may need patent licences.
 
@@ -141,12 +141,15 @@ These bring smaller libraries of their own. [THIRD-PARTY-NOTICES.txt](THIRD-PART
 
 - [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) by Kyutai, for voices. The program is under MIT, and the [speech model](https://huggingface.co/kyutai/pocket-tts) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its makers forbid imitating a real person without their consent, and passing speech off as a real recording.
 - The [recordings behind the voices](https://huggingface.co/kyutai/tts-voices): Alba MacKenna; the CSTR VCTK Corpus, University of Edinburgh; and the CML-TTS dataset, all CC BY 4.0. Others were given to everyone under CC0, by volunteers and by readers of LibriVox. v-frames leaves out four voices of Pocket TTS that may not be used for business or whose licence isn't stated.
-- Models that look and listen, all run on your own computer. The first three are downloaded only when you ask for them:
+- Models that look and listen, all run on your own computer. All but the last are downloaded only when you ask for them:
   - Finding people: [MODNet](https://github.com/ZHKKKe/MODNet) by Zhanghan Ke and others, and [PP-HumanSeg](https://github.com/opencv/opencv_zoo) by PaddlePaddle, both Apache-2.0.
   - Depth: [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2), Apache-2.0. Its larger versions may not be used for business, so v-frames doesn't offer them.
   - Cleaning a voice: [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet) by Hendrik Schröter, MIT or Apache-2.0.
+  - Taking music apart: [HTDemucs](https://github.com/facebookresearch/demucs) by Meta, MIT.
+  - Filling a place in the picture: [LaMa](https://github.com/advimman/lama) by Samsung Research, Apache-2.0, in the [version by Carve](https://huggingface.co/Carve/LaMa-ONNX).
   - Finding faces: [YuNet](https://github.com/opencv/opencv_zoo) by Shiqi Yu and others, MIT. It comes with v-frames, in [server/models/face](server/models/face).
 - [audio.cpp](https://github.com/0xShug0/audio.cpp), for making music and sounds: Apache-2.0. The models are [ACE-Step 1.5](https://huggingface.co/ACE-Step/Ace-Step1.5) for music, MIT, and [MOSS-SoundEffect v2](https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0) by the OpenMOSS team for effects and ambience, Apache-2.0.
+- [Openverse](https://openverse.org) by WordPress, to search for free music, sounds and pictures. Your search words are sent there. Every work keeps its own licence and author.
 - [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), the typeface of the web app, under the SIL Open Font License 1.1. Next.js fetches it from Google Fonts while building and serves it from your computer.
 - [Whisper](https://github.com/openai/whisper) by OpenAI, for speech to text: MIT, and its models Apache-2.0 or MIT.
 - Claude Code by Anthropic, Codex by OpenAI and Antigravity by Google, for the chat.

@@ -2,7 +2,6 @@
 //! away, and which part of a sound is a voice. The looking comes first and takes a while; the edit
 //! after it is one undo step like any other.
 
-use std::io::{Seek, SeekFrom, Write};
 use std::sync::Arc;
 
 use filmcraft_engine::project::{ItemId, Project, Sequence, TrackItem};
@@ -13,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::clean_voice::{Cleaner, RATE};
 use crate::design::{set, ticks};
-use crate::engine::{Engine, TICKS_PER_SECOND, round, wav};
+use crate::engine::{Engine, TICKS_PER_SECOND, WavFile, round};
 use crate::error::{AppError, Result};
 use crate::follow;
 use crate::materials::Kind as Material;
@@ -35,12 +34,23 @@ pub fn find(project: &Project, id: u64) -> Option<(&Sequence, &TrackItem)> {
     seeing::videos(project).find_map(|q| q.video_tracks.iter().flat_map(|t| &t.items).find(|c| c.id.0 == id).map(|c| (q, c)))
 }
 
+/// The sound clips among these, each with its material. A picture clip stands for its own sound.
+pub fn sound_clips(project: &Project, ids: &[u64]) -> Vec<(u64, u64)> {
+    let links: Vec<u64> = ids.iter().filter_map(|id| find(project, *id)?.1.link).collect();
+    seeing::videos(project)
+        .flat_map(|q| &q.audio_tracks)
+        .flat_map(|t| &t.items)
+        .filter(|c| ids.contains(&c.id.0) || c.link.is_some_and(|l| links.contains(&l)))
+        .map(|c| (c.id.0, c.item.0))
+        .collect()
+}
+
 pub fn on_a_picture_track() -> AppError {
     AppError::bad("Choose a clip that is on a video track")
 }
 
 /// Look at whatever this recipe needs to know. Nothing is edited here.
-pub async fn prepare(engine: &Arc<Engine>, recipe: &mut Recipe) -> Result<()> {
+pub async fn prepare(engine: &Arc<Engine>, recipe: &mut Recipe, version: &mut Option<String>) -> Result<()> {
     match recipe {
         Recipe::RemoveBackground { clip, .. } | Recipe::BehindPerson { clip } | Recipe::BlurBackground { clip, .. } => engine.study_clip(*clip, Kind::People).await,
         Recipe::Parallax { clip, .. } => engine.study_clip(*clip, Kind::Depth).await,
@@ -78,8 +88,24 @@ pub async fn prepare(engine: &Arc<Engine>, recipe: &mut Recipe) -> Result<()> {
             *title = Some(Box::new(engine.title(name)?));
             Ok(())
         }
+        Recipe::RemoveThing { clip, area, second, clean_second, patch } => {
+            *patch = engine.make_patch(*clip, *area, *second, *clean_second, version).await?;
+            Ok(())
+        }
+        Recipe::ObjectWipe { clip, pass } => {
+            *pass = engine.find_pass(*clip).await?;
+            Ok(())
+        }
+        Recipe::SmoothCut { clip, frames, join } => {
+            *join = engine.find_join(*clip, *frames).await?;
+            Ok(())
+        }
+        Recipe::SplitMusic { clips, split } => {
+            *split = engine.split_music(clips.clone(), version).await?;
+            Ok(())
+        }
         Recipe::CleanVoice { clips, percent, cleaned } => {
-            *cleaned = engine.clean_voices(clips.clone(), *percent).await?;
+            *cleaned = engine.clean_voices(clips.clone(), *percent, version).await?;
             Ok(())
         }
         _ => Ok(()),
@@ -146,22 +172,13 @@ impl Engine {
     }
 
     /// Clean copies of the recordings behind these clips: each sound clip and its new material.
-    async fn clean_voices(self: &Arc<Self>, ids: Vec<u64>, percent: f64) -> Result<Vec<(u64, u64)>> {
+    async fn clean_voices(self: &Arc<Self>, ids: Vec<u64>, percent: f64, version: &mut Option<String>) -> Result<Vec<(u64, u64)>> {
         if !(1.0..=100.0).contains(&percent) {
             return Err(AppError::bad("The strength must be from 1 to 100 percent"));
         }
         let packed = self.model_files(VOICE)?.remove(0);
         let project = self.snapshot().0;
-        let sequences: Vec<&Sequence> = seeing::videos(&project).collect();
-        // a picture clip stands for the sound that belongs to it
-        let links: Vec<u64> = ids.iter().filter_map(|id| find(&project, *id)?.1.link).collect();
-        let sounds: Vec<(u64, u64)> = sequences
-            .iter()
-            .flat_map(|q| &q.audio_tracks)
-            .flat_map(|t| &t.items)
-            .filter(|c| ids.contains(&c.id.0) || c.link.is_some_and(|l| links.contains(&l)))
-            .map(|c| (c.id.0, c.item.0))
-            .collect();
+        let sounds = sound_clips(&project, &ids);
         if sounds.is_empty() {
             return Err(AppError::bad("Choose clips with speech, on an audio track or with their own sound"));
         }
@@ -180,14 +197,10 @@ impl Engine {
                 let _ = std::fs::remove_file(&path);
                 return Err(e);
             }
-            let added = self.add_material(path, Material::Voiceover).await?["item"].as_u64().ok_or_else(|| AppError::internal("The clean recording could not be added"))?;
-            self.change_notes(move |n| {
-                let was = n.sources.get(&item).cloned().unwrap_or_default();
-                let origin = if was.origin.is_empty() { String::from("Your own recording") } else { was.origin };
-                n.sources.insert(added, Source { origin: format!("{origin}, cleaned with DeepFilterNet3"), licence: was.licence, made_with_ai: was.made_with_ai });
-                Ok(())
-            })
-            .await?;
+            let was = self.notes().await?.sources.remove(&item).unwrap_or_default();
+            let origin = if was.origin.is_empty() { String::from("Your own recording") } else { was.origin };
+            let source = Source { origin: format!("{origin}, cleaned with DeepFilterNet3"), licence: was.licence, made_with_ai: was.made_with_ai };
+            let added = self.add_made(path, Material::Voiceover, source, version).await?;
             new.push((item, added));
         }
         Ok(sounds.into_iter().filter_map(|(clip, item)| Some((clip, new.iter().find(|(old, _)| *old == item)?.1))).collect())
@@ -205,10 +218,8 @@ impl Engine {
         let total = (seconds * f64::from(RATE)).round() as i64;
         self.room_for(total as u64 * 4, "the clean recording")?;
         let cleaner = Cleaner::open(&std::fs::read(packed)?)?;
-        let mut out = std::io::BufWriter::new(std::fs::File::create(to)?);
-        const HEAD: usize = 44;
-        out.write_all(&[0; HEAD])?;
-        let mut done = 0u32;
+        let mut out = WavFile::create(to, RATE)?;
+        let mut done = 0;
         let working = self.working("Cleaning the voice", true);
         let read = |from: i64, samples: usize| {
             let sound = source.audio(from, samples, RATE).map_err(EngineError::from)?;
@@ -220,19 +231,13 @@ impl Engine {
             if seeing::stopped() {
                 return Err(AppError::bad(STOPPED));
             }
-            out.write_all(&wav(RATE, &[clean.to_vec()])[HEAD..])?;
-            done += clean.len() as u32;
-            working.at(f64::from(done) / total.max(1) as f64);
+            out.add(&[clean.to_vec()])?;
+            done += clean.len();
+            working.at(done as f64 / total.max(1) as f64);
             Ok(())
         };
         cleaner.clean_all(total, strength as f32, read, write)?;
-        out.seek(SeekFrom::Start(0))?;
-        let mut head = wav(RATE, &[]);
-        head[4..8].copy_from_slice(&(36 + done * 4).to_le_bytes());
-        head[40..44].copy_from_slice(&(done * 4).to_le_bytes());
-        out.write_all(&head)?;
-        out.flush()?;
-        Ok(())
+        out.finish()
     }
 
     /// Faces that are cut off, or sit badly in the frame. One look at the middle of every clip.

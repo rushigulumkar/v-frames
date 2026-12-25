@@ -34,6 +34,8 @@ export interface Pointing {
   say: string;
   /** The places so far, when several are wanted. Without it, the first click is the answer. */
   points?: [number, number][];
+  /** Two clicks: opposite corners of an area. */
+  area?: boolean;
   done: (points: [number, number][]) => void;
 }
 

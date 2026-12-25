@@ -27,7 +27,7 @@ export function Viewer({ onComment }: { onComment: () => void }) {
   const wish = useRef("");
   const shown = useRef("");
   const at = Math.min(Math.round(playhead / frame) * frame, Math.max(0, duration - frame));
-  const url = `/api/frame?t=${at}&w=${playing ? 360 : 1080}&v=${state?.version}.${seen}`;
+  const url = `/api/frame?t=${at}&w=${playing ? 360 : 1080}&v=${state?.opened}.${state?.version}.${seen}`;
   const load = useCallback(function loadLatest() {
     if (loading.current || wish.current === shown.current) return;
     const next = wish.current;
@@ -119,7 +119,7 @@ export function Viewer({ onComment }: { onComment: () => void }) {
       {pointing && (
         <div className="pointing">
           <p role="status">{pointing.say}</p>
-          {pointing.points && (
+          {pointing.points && !pointing.area && (
             <button
               type="button"
               disabled={pointing.points.length < 2}
@@ -173,12 +173,31 @@ function Point({ to, set }: { to: Pointing; set: (next: Pointing | null) => void
     const box = e.currentTarget.getBoundingClientRect();
     // the keyboard has no place of its own, so it means the middle
     const at: [number, number] = e.detail ? [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height] : [0.5, 0.5];
-    if (to.points) return set({ ...to, points: [...to.points, at] });
+    if (to.area && !e.detail) {
+      set(null);
+      return to.done([[0.4, 0.4], [0.6, 0.6]]);
+    }
+    if (to.points && !(to.area && to.points.length)) return set({ ...to, points: [...to.points, at] });
     set(null);
-    to.done([at]);
+    to.done([...(to.points ?? []), at]);
   };
+  const [over, setOver] = useState<[number, number] | null>(null);
+  const from = to.area ? to.points?.[0] : undefined;
   return (
-    <button type="button" className="point" aria-label={to.say} onClick={click}>
+    <button
+      type="button"
+      className="point"
+      aria-label={to.say}
+      onClick={click}
+      onMouseMove={(e) => {
+        if (!from) return;
+        const box = e.currentTarget.getBoundingClientRect();
+        setOver([(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height]);
+      }}
+    >
+      {from && over && (
+        <b style={{ left: `${Math.min(from[0], over[0]) * 100}%`, top: `${Math.min(from[1], over[1]) * 100}%`, width: `${Math.abs(from[0] - over[0]) * 100}%`, height: `${Math.abs(from[1] - over[1]) * 100}%` }} />
+      )}
       {to.points && (
         <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
           <polyline points={to.points.map((p) => p.join(",")).join(" ")} />

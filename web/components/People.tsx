@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { get, post } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
+import { TICKS } from "@/lib/types";
 import { Action, NumberField } from "./ui";
 
 interface Model {
-  id: "person" | "depth" | "voice";
+  id: "person" | "depth" | "voice" | "music" | "fill";
   name: string;
   does: string;
   licence: string;
@@ -16,7 +17,7 @@ interface Model {
 
 /** Techniques that look at the footage with a free model on this computer. */
 export function People() {
-  const { selected, clips, items, recipe, tell, fail, looking, seek, setPointing } = useEditor();
+  const { selected, clips, items, recipe, tell, fail, looking, seek, playhead, setPointing } = useEditor();
   const [models, setModels] = useState<Model[]>([]);
   const [behind, setBehind] = useState("color");
   const [color, setColor] = useState("#e8dcc0");
@@ -28,6 +29,8 @@ export function People() {
   const [light, setLight] = useState(30);
   const [size, setSize] = useState(12);
   const [clean, setClean] = useState(100);
+  const [free, setFree] = useState(false);
+  const [without, setWithout] = useState(0);
 
   useEffect(() => {
     get<Model[]>("/api/models").then(setModels, fail);
@@ -63,11 +66,34 @@ export function People() {
         }),
     });
   };
+  /** The area is where the thing is at the playhead, so the playhead has to be on the clip. */
+  const takeOut = async () => {
+    const shot = clip === null ? undefined : clips.get(clip)?.clip;
+    if (!shot) return;
+    if (playhead < shot.start || playhead >= shot.start + shot.duration) seek(shot.start);
+    const second = Math.min(Math.max(playhead, shot.start), shot.start + shot.duration - 1) / TICKS;
+    setPointing({
+      say: "Click two opposite corners around what should go, with a little room on each side.",
+      points: [],
+      area: true,
+      done: ([a, b]) =>
+        void recipe("remove_thing", {
+          clip,
+          area: { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), width: Math.abs(a[0] - b[0]), height: Math.abs(a[1] - b[1]) },
+          second,
+          ...(free ? { clean_second: without } : {}),
+        }).then((r) => {
+          if (!r) return;
+          const { warning, passes } = (r as unknown as { results: { warning?: string; passes?: [number, number][] } }).results;
+          tell(warning ?? (passes ? `The patch covers what passes in front at ${passes.map(([from, to]) => `${from} to ${to} s`).join(", ")}. Cut it out there.` : "It is gone. The patch lies on the track above."));
+        }),
+    });
+  };
   const remove = () => recipe("remove_background", { clip, ...(behind === "color" ? { color } : behind === "below" ? {} : { behind: Number(behind) }) });
 
   return (
     <>
-      <h3>Person, depth and voice</h3>
+      <h3>Person, depth, sound and clean-up</h3>
       <p className="hint">These look at the footage first, which takes about ten times as long as the clip. Everything stays on this computer.</p>
       {models.some((m) => !m.installed) && (
         <ul className="models">
@@ -155,6 +181,28 @@ export function People() {
         <NumberField label="Keep only the voice in the selected clips" unit="%" value={clean} min={1} max={100} onCommit={setClean} />
         <Action disabled={!selected.length || !has("voice") || !!looking} onPress={() => recipe("clean_voice", { clips: selected, percent: clean })}>
           Clean
+        </Action>
+      </div>
+      <div className="technique">
+        <span>Split the selected music into drums, bass, melody and vocals</span>
+        <Action
+          disabled={!selected.length || !has("music") || !!looking}
+          onPress={async () => (await recipe("split_music", { clips: selected })) && tell("Each part is on its own track. The song itself is switched off.")}
+        >
+          Split
+        </Action>
+      </div>
+      <div className="technique">
+        <label className="field">
+          <span>Take out something small that stands still</span>
+          <select value={free ? "moment" : "fill"} onChange={(e) => setFree(e.target.value === "moment")}>
+            <option value="fill">Fill with what is around it</option>
+            <option value="moment">Use a moment without it</option>
+          </select>
+        </label>
+        {free && <NumberField label="It isn’t there at" unit="s" value={without} min={0} step={0.1} onCommit={setWithout} />}
+        <Action disabled={clip === null || (!free && !has("fill")) || !!looking} onPress={takeOut}>
+          Show it
         </Action>
       </div>
       {clip === null && <p className="hint">Select one clip on a video track first.</p>}

@@ -54,7 +54,7 @@ Double the pixel values for a 2160 px short side.
 
 ## Limits today
 
-The cutout finds people, not objects or animals. Things of the same colour that touch the person can stay sharp with them. Loose hair and see-through things are the hardest: look closely. The person downloads the two models once, in Effects under "Person, depth and voice".
+The cutout finds people, not objects or animals. Things of the same colour that touch the person can stay sharp with them. Loose hair and see-through things are the hardest: look closely. The person downloads the two models once, in Effects under "Person, depth, sound and clean-up".
 
 ## Done when
 

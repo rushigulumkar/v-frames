@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::engine::{Engine, TICKS_PER_SECOND, change, jpeg, round};
+use crate::notes::Source;
 use crate::error::{AppError, Result};
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -143,6 +144,38 @@ impl Engine {
             return Err(AppError::not_found(format!("There is no file at {}", path.display())));
         }
         self.with(move |s| import(s, &path, kind)).await
+    }
+
+    /// Add a file that was just made for an edit, with where it comes from. The edit was asked for at
+    /// `version`, which moves on with the new file. Nothing is kept when the project has changed since.
+    pub async fn add_made(self: &Arc<Self>, path: PathBuf, kind: Kind, source: Source, version: &mut Option<String>) -> Result<u64> {
+        let (file, asked) = (path.clone(), version.clone());
+        let added = self
+            .with(move |s| {
+                let now = crate::engine::version(s);
+                if asked.is_some_and(|v| v != now) {
+                    return Err(AppError::stale(&now));
+                }
+                let item = import(s, &file, kind)?["item"].as_u64().ok_or_else(|| AppError::internal("The new file could not be added"))?;
+                Ok((item, crate::engine::version(s)))
+            })
+            .await;
+        let (item, now) = match added {
+            Ok(added) => added,
+            Err(e) => {
+                let _ = std::fs::remove_file(path);
+                return Err(e);
+            }
+        };
+        self.change_notes(move |n| {
+            n.sources.insert(item, source);
+            Ok(())
+        })
+        .await?;
+        if version.is_some() {
+            *version = Some(now);
+        }
+        Ok(item)
     }
 
     pub async fn delete_material(self: &Arc<Self>, item: u64) -> Result<Value> {

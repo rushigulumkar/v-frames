@@ -24,12 +24,13 @@ A small removal in one sentence that nobody notices.
 
 ## Steps
 
-1. Move the cut to a moment where the mouth is closed or in the same shape on both sides. Use `timeline.roll`, with the sound cut left in its own best place.
-2. Level the two heads first: small `position` and `scale` changes on the second clip.
-3. `sequence.applyVideoTransition` with `effect` "morph_cut" and `frames`.
-4. `look` at every frame inside it.
-5. If you see a double eye, a soft mouth or a waving background, shorten it by 2 frames and try once more.
-6. If it still fails, remove it with `sequence.removeTransition` and use a punch-in (F46) or a supporting shot (F11).
+1. Recipe `smooth_cut` {clip: the one before the cut, frames} does steps 2 to 4: it looks at both faces, moves the cut to the best moment near it and blends. `headJumpsPercent` says how far the head jumps. Read `warning`.
+2. By hand: move the cut to a moment where the mouth is closed or in the same shape on both sides. Use `timeline.roll`, with the sound cut left in its own best place.
+3. Level the two heads first: small `position` and `scale` changes on the second clip.
+4. `sequence.applyVideoTransition` with `effect` "morph_cut" and `frames`.
+5. `look` at every frame inside it.
+6. If you see a double eye, a soft mouth or a waving background, shorten it by 2 frames and try once more.
+7. If it still fails, remove it with `sequence.removeTransition` and use a punch-in (F46) or a supporting shot (F11).
 
 ## Starting values
 
@@ -52,7 +53,7 @@ A small removal in one sentence that nobody notices.
 
 ## Limits today
 
-The engine blends pictures without following the face, so edges can turn soft. In most cases another solution is better, and you should say so.
+`smooth_cut` fits the face only. Hands, hair or a background that moved can show double in the middle frames, and it refuses when the head jumps too far. In most cases another solution is better, and you should say so.
 
 ## Done when
 

@@ -3,6 +3,7 @@
 mod agent;
 mod captions;
 mod check;
+mod clean;
 mod clean_voice;
 mod design;
 mod dictate;
@@ -13,9 +14,12 @@ mod files;
 mod follow;
 mod footage;
 mod hardware;
+mod joins;
 mod lens;
+mod library;
 mod looks;
 mod maker;
+mod matches;
 mod materials;
 mod mcp;
 mod models;
@@ -31,6 +35,7 @@ mod seeing;
 mod skills;
 mod smooth;
 mod sounds;
+mod stems;
 mod taste;
 mod voice;
 
@@ -140,6 +145,9 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/projects/versions", get(versions).post(go_back))
         .route("/api/projects/versions/keep", post(name_version))
         .route("/api/footage", get(footage))
+        .route("/api/matches/{clip}", get(|State(app): App, Path(clip): Path<u64>| async move { app.engine.matches_of(clip).await.map(Json) }))
+        .route("/api/library", get(|Query(wanted): Query<Wanted>| async move { library::find(wanted.kind, &wanted.words).await.map(Json) }))
+        .route("/api/library/add", post(|State(app): App, Json(chosen): Json<Chosen>| async move { app.engine.add_free(chosen.kind, &chosen.id).await.map(Json) }))
         .route("/api/video", post(open_video))
         .route("/api/notes", get(notes))
         .route("/api/notes/brief", post(brief))
@@ -293,6 +301,20 @@ async fn versions(State(app): App, Query(p): Query<Name>) -> Answer {
 async fn name_version(State(app): App, Json(label): Json<Name>) -> Answer {
     app.engine.name_version(&label.name).await?;
     Ok(Json(json!(app.engine.versions(&app.engine.project_name().await?)?)))
+}
+
+/// A search in the free library.
+#[derive(Deserialize)]
+struct Wanted {
+    kind: Kind,
+    words: String,
+}
+
+/// A work of the free library.
+#[derive(Deserialize)]
+struct Chosen {
+    kind: Kind,
+    id: String,
 }
 
 async fn footage(State(app): App, Query(wanted): Query<Name>) -> Answer {

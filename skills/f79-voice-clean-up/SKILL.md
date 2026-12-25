@@ -56,7 +56,7 @@ The words are clear, and the voice still sounds human.
 
 ## Limits today
 
-`clean_voice` keeps voices. It can't tell two people apart, takes out music as well, and can't bring back words that the noise covered. The person downloads its model once, in Effects under "Person, depth and voice".
+`clean_voice` keeps voices. It can't tell two people apart, takes out music as well, and can't bring back words that the noise covered. The person downloads its model once, in Effects under "Person, depth, sound and clean-up".
 
 ## Done when
 

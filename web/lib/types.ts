@@ -102,6 +102,8 @@ export interface RenderDevices {
 
 export interface ProjectState {
   version: string;
+  /** Another one each time a project is opened: numbers of files and versions start again with it. */
+  opened: string;
   dirty: boolean;
   project: { name: string; path: string | null; root: Bin };
   sequence: Sequence | null;

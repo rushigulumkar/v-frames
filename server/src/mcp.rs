@@ -16,6 +16,7 @@ use crate::captions;
 use crate::design;
 use crate::engine::{self, EditRequest, Engine, TICKS_PER_SECOND, round};
 use crate::error::{AppError, Result};
+use crate::library;
 use crate::materials::{self, Kind};
 use crate::notes::{Approval, Brief, Finding, Plan};
 use crate::policy;
@@ -29,6 +30,7 @@ pub const TOOLS: &[&str] = &[
     "get_project", "get_transcript", "find_commands", "edit", "recipe", "save_look", "add_captions", "look", "measure_colour", "listen", "find_beats",
     "find_footage", "find_shots", "study_material", "compare", "check_edit", "propose_plan", "remember", "learn_taste", "undo_my_last_edit",
     "find_skills", "read_skill", "save_brief", "speech_to_text", "make_voiceover", "make_sound",
+    "find_free_media", "find_matches",
 ];
 
 const RECIPES: &[&str] = &[
@@ -37,6 +39,7 @@ const RECIPES: &[&str] = &[
     "loop_sound", "smooth_gradients", "deflicker", "room_tone", "sound_effect", "remove_background", "behind_person", "blur_background", "focus",
     "haze", "parallax", "follow_face", "clean_voice",
     "light_face", "follow_object", "draw_line", "morph", "look", "saved_title",
+    "object_wipe", "smooth_cut", "match_cut", "remove_thing", "split_music",
 ];
 
 /// How long an AI waits for speech to become text before it is told to come back later.
@@ -193,6 +196,11 @@ impl Tools {
                 text(&voice_over(engine, &wanted.text, &wanted.voice).await?)
             }
             "make_sound" => text(&engine.make_sound(read(args)?).await?),
+            "find_free_media" => {
+                let wanted: FreeMedia = read(args)?;
+                text(&library::find(wanted.kind, &wanted.words).await?)
+            }
+            "find_matches" => text(&engine.matches_of(read::<ClipOf>(args)?.clip).await?),
             "save_look" => {
                 let wanted: SaveLook = read(args)?;
                 text(&engine.save_look(wanted.clip, &wanted.name).await?)
@@ -278,6 +286,16 @@ fn is_lut(path: &std::path::Path) -> bool {
 
 /// Run a recipe, looking up the music's beats first when it needs them.
 pub async fn run_recipe(engine: &Arc<Engine>, version: Option<String>, mut recipe: Recipe) -> Result<Value> {
+    let mut version = version;
+    if let Some(asked) = version.clone() {
+        // before minutes of work, not after
+        engine
+            .with(move |s| {
+                let now = engine::version(s);
+                if asked == now { Ok(()) } else { Err(AppError::stale(&now)) }
+            })
+            .await?;
+    }
     if let Recipe::CutToBeat { music, beats, .. } = &mut recipe {
         let found = engine.beats(*music).await?;
         *beats = found["beats"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
@@ -285,7 +303,7 @@ pub async fn run_recipe(engine: &Arc<Engine>, version: Option<String>, mut recip
     if let Recipe::Lut { name, path, .. } = &mut recipe {
         *path = crate::engine::clean_name(name).map(|n| engine.folders.luts.join(n)).filter(|p| is_lut(p));
     }
-    scene::prepare(engine, &mut recipe).await?;
+    scene::prepare(engine, &mut recipe, &mut version).await?;
     if let Recipe::SoundEffect(effects) = &mut recipe {
         effects.file = Some(engine.sound_file(effects.sound)?);
         let done = engine.with(move |s| recipes::run(s, version.as_deref(), recipe)).await?;
@@ -394,6 +412,17 @@ struct Part {
 #[derive(Deserialize)]
 struct Item {
     item: u64,
+}
+
+#[derive(Deserialize)]
+struct ClipOf {
+    clip: u64,
+}
+
+#[derive(Deserialize)]
+struct FreeMedia {
+    kind: Kind,
+    words: String,
 }
 
 #[derive(Deserialize)]
@@ -534,13 +563,18 @@ light_face {clip, percent: 100 is one stop brighter} puts a soft light on the ma
 follow_object {clip: a title or graphic, at: [across,down] where the thing is when that title begins, size of the thing as a part of the shorter side, 0.12 unless given} makes a title follow something in the footage below it. `lostAt` in its answer is the second where it lost it. \
 More graphics: draw_line {points: [[across,down],...] from 0 to 1, arrow, draw: seconds it takes, color, start, seconds} draws a line or arrow by itself; \
 morph {shape and to_shape: box|circle|triangle|star, area, to_area, change: seconds it takes, color, start, seconds} turns one shape into another. \
+Hiding a cut: object_wipe {clip} lets something that crosses the picture near the end of this shot, in front of a still camera, pull in the shot that follows; \
+smooth_cut {clip, frames: 8 unless given} hides a jump between two takes of the same face at the best moment near the cut; \
+match_cut {clip, item, second, seconds, zoom, shift} puts a shot found with find_matches right after the clip. \
+remove_thing {clip, area around the thing with a little room, second: when it is there, clean_second: a second of a still shot when it is not there} covers something small that stands still, such as a sign, cable or stain, and goes along with a moving camera. Without clean_second it fills the place, which needs a free model that only the person can download. \
+split_music {clips} takes a song apart into drums, bass, melody and vocals, each on its own track, and switches the song off; it takes about half as long as the song and needs a free model too. \
 Saved with save_look: look {clips, name} gives clips a saved look; saved_title {name, start, texts} adds a saved title with other words. \
 While get_project says pictureLocked, footage can't be cut, moved, added or removed; titles, colour, effects and sound can still change.",
             inputs(&[
-                ("number", &["start", "seconds", "percent", "from", "to", "level", "size", "draw", "change"]),
+                ("number", &["start", "seconds", "percent", "from", "to", "level", "size", "draw", "change", "second", "clean_second", "zoom"]),
                 ("string", &["title", "subtitle", "text", "color", "mark", "layout", "corner", "prefix", "suffix", "onto", "name"]),
                 ("boolean", &["top", "copy", "circle", "arrow"]),
-                ("integer", &["width", "height", "item", "time", "track", "clip", "music", "beats_per_cut", "stagger_frames", "behind"]),
+                ("integer", &["width", "height", "item", "time", "track", "clip", "music", "beats_per_cut", "stagger_frames", "behind", "frames"]),
             ], json!({"version": version,
                 "recipe": {"type": "string", "enum": RECIPES},
                 "area": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"}, "height": {"type": "number"}}},
@@ -550,7 +584,7 @@ While get_project says pictureLocked, footage can't be cut, moved, added or remo
                 "texts": {"type": "array", "items": {"type": "string"}},
                 "bars": {"type": "array", "items": {"type": "object", "properties": {"label": {"type": "string"}, "value": {"type": "number"}}}},
                 "clips": {"type": "array", "items": {"type": "integer"}}, "items": {"type": "array", "items": {"type": "integer"}},
-                "at": {"type": "array", "items": {"type": "number"}}, "then": {"type": "array", "items": {"type": "number"}},
+                "shift": {"type": "array", "items": {"type": "number"}}, "at": {"type": "array", "items": {"type": "number"}}, "then": {"type": "array", "items": {"type": "number"}},
                 "sound": {"type": "string", "enum": ["whoosh", "pop", "click", "hit", "riser", "ding"]}})),
             &["version", "recipe"], true),
         tool("save_look", "Keep a clip's colour and effects, or a whole title with its design and movement, under a name for every project. Use it when the person likes one, then use it again with the recipes look and saved_title.",
@@ -607,6 +641,11 @@ It isn't on the timeline yet: use the recipe place. For a plain whoosh, pop, cli
                 "text": {"type": "string", "description": "What it should sound like, in English. Music: style, instruments, mood, pace. Effect: one event and what it is made of. Ambience: the place and what is heard there."},
                 "seconds": {"type": "number", "description": "Music 10 to 120, effect 1 to 10, ambience 5 to 30"},
                 "bpm": {"type": "integer", "description": "Beats a minute, for music"}}), &["kind", "text", "seconds"], true),
+        tool("find_free_media", "Search Openverse for real music, sounds and pictures that may be used in any video, ads too. Few searches a day are allowed, so use one or two plain words. \
+Nothing is downloaded: tell the person which one fits and why, and that they can add it under Materials, Free music and pictures. A CC BY work needs its credit line in the video's description.",
+            json!({"kind": {"type": "string", "enum": ["music", "sound", "image"]}, "words": {"type": "string", "description": "In English, such as: calm piano"}}), &["kind", "words"], false),
+        tool("find_matches", "Look through all videos for moments that look like the end of this clip: the same shape in the same place, colours and movement. For a match cut. It takes a few seconds for each minute of footage.",
+            json!({"clip": {"type": "integer"}}), &["clip"], false),
     ]
 }
 

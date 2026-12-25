@@ -1,6 +1,7 @@
 //! The one open project, shared by the browser and the AI tool. Both go through the same checks.
 
 use std::collections::{BTreeMap, HashMap};
+use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -246,6 +247,11 @@ impl Engine {
     /// Tell every open browser. Nobody listening is fine.
     pub fn announce(&self, event: Value) {
         let _ = self.events.send(event);
+    }
+
+    /// Whether the pictures of this video can really be read. Some files open and still have none.
+    pub fn can_see(&self, item: u64) -> bool {
+        self.source(item).is_ok_and(|v| v.video_frame(filmcraft_media::FrameRequest { time: Tick(0), scale: 0.1 }).is_ok())
     }
 
     /// Show how far something slow is, until the result is dropped.
@@ -923,6 +929,13 @@ pub fn version(s: &Session) -> String {
     format!("{}.{}.{}", s.document_epoch, s.revision, s.state.active_sequence.map_or(0, |id| id.0))
 }
 
+/// One key for each time a project is opened. The numbers of files, clips and versions start again
+/// with every project and every start, so a browser needs it to tell the pictures apart.
+fn opened(s: &Session) -> String {
+    static STARTED: std::sync::LazyLock<u128> = std::sync::LazyLock::new(|| std::time::UNIX_EPOCH.elapsed().unwrap_or_default().as_millis());
+    format!("{:x}-{}", *STARTED, s.document_epoch)
+}
+
 pub fn state(s: &mut Session) -> Result<Value> {
     let mut project = s.execute("project.inspect", json!({}))?;
     if let Ok(path) = project_path(s) {
@@ -934,6 +947,7 @@ pub fn state(s: &mut Session) -> Result<Value> {
     let last = |key: &str| history[key].as_array().and_then(|a| a.last()).cloned().unwrap_or_default();
     Ok(json!({
         "version": version(s),
+        "opened": opened(s),
         "dirty": s.is_dirty(),
         "project": project,
         "sequence": sequence,
@@ -1189,6 +1203,40 @@ pub fn jpeg(image: &render::Image) -> Result<Vec<u8>> {
         .encode(&rgb, image.w as u32, image.h as u32, image::ExtendedColorType::Rgb8)
         .map_err(AppError::internal)?;
     Ok(out)
+}
+
+/// A WAV that is written piece by piece.
+pub struct WavFile {
+    out: std::io::BufWriter<std::fs::File>,
+    rate: u32,
+    bytes: u32,
+}
+
+impl WavFile {
+    const HEAD: usize = 44;
+
+    pub fn create(path: &Path, rate: u32) -> Result<Self> {
+        let mut out = std::io::BufWriter::new(std::fs::File::create(path)?);
+        out.write_all(&[0; Self::HEAD])?;
+        Ok(Self { out, rate, bytes: 0 })
+    }
+
+    pub fn add(&mut self, channels: &[Vec<f32>]) -> Result<()> {
+        let part = wav(self.rate, channels);
+        self.out.write_all(&part[Self::HEAD..])?;
+        self.bytes += (part.len() - Self::HEAD) as u32;
+        Ok(())
+    }
+
+    pub fn finish(mut self) -> Result<()> {
+        self.out.seek(SeekFrom::Start(0))?;
+        let mut head = wav(self.rate, &[]);
+        head[4..8].copy_from_slice(&(36 + self.bytes).to_le_bytes());
+        head[40..44].copy_from_slice(&self.bytes.to_le_bytes());
+        self.out.write_all(&head)?;
+        self.out.flush()?;
+        Ok(())
+    }
 }
 
 /// 16-bit stereo WAV.

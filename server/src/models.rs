@@ -76,7 +76,33 @@ pub const VOICE: &About = &About {
     }],
 };
 
-const ALL: [&About; 3] = [PERSON, DEPTH, VOICE];
+pub const MUSIC: &About = &About {
+    id: "music",
+    name: "Music parts",
+    does: "Takes a song apart: drums, bass, melody and vocals, each on its own track",
+    licence: "HTDemucs by Meta, MIT",
+    files: &[File {
+        name: "htdemucs.onnx",
+        from: "https://huggingface.co/Ghilda/htdemucs-onnx/resolve/850cd89461d0817276337061c29e6abceb86d75f/htdemucs.onnx",
+        sha256: "e528a932a7d091e15938369135569884b62c2193fb11044c3d4a0d4c7b9221af",
+        bytes: 174_266_088,
+    }],
+};
+
+pub const FILL: &About = &About {
+    id: "fill",
+    name: "Fill the picture",
+    does: "Takes small things out of a video and fills the place with what is around it",
+    licence: "LaMa by Samsung Research, Apache 2.0",
+    files: &[File {
+        name: "lama.onnx",
+        from: "https://huggingface.co/Carve/LaMa-ONNX/resolve/c3c0c9e468934d62e79c329e35d82dd09ff8c444/lama_fp32.onnx",
+        sha256: "1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6",
+        bytes: 208_044_816,
+    }],
+};
+
+const ALL: [&About; 5] = [PERSON, DEPTH, VOICE, MUSIC, FILL];
 
 /// Each model downloads once, however often the button is pressed.
 static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -107,7 +133,7 @@ impl Engine {
             return Err(AppError::new(
                 axum::http::StatusCode::CONFLICT,
                 "no_model",
-                format!("This needs the free model “{}” ({size} MB) on this computer first. Only the person can download it: in the Editor, open Effects, then Person, depth and voice.", about.name),
+                format!("This needs the free model “{}” ({size} MB) on this computer first. Only the person can download it: in the Editor, open Effects, then Person, depth, sound and clean-up.", about.name),
             ));
         }
         Ok(about.files.iter().map(|f| self.model_path(f.name)).collect())

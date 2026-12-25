@@ -4,15 +4,19 @@ use filmcraft_engine::{EngineError, Session};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::clean::{self, Patch};
 use crate::follow::Followed;
+use crate::joins::{self, Join, Pass};
 use crate::looks::{self, Title};
+use crate::matches;
 use crate::seeing::Face;
-use crate::design;
+use crate::design::{self, Area};
 use crate::engine::{self, TICKS_PER_SECOND};
 use crate::error::{AppError, Result};
 use crate::materials::{self, Kind};
 use crate::scene;
 use crate::sounds;
+use crate::stems::{self, Split};
 
 pub type Step<T> = std::result::Result<T, EngineError>;
 
@@ -181,6 +185,49 @@ pub enum Recipe {
         #[serde(skip)]
         cleaned: Vec<(u64, u64)>,
     },
+    /// Lay a patch over something that shouldn't be in the shot.
+    RemoveThing {
+        clip: u64,
+        area: Area,
+        /// The second at which the thing is in this area. Without it, the start of the clip.
+        second: Option<f64>,
+        /// A second at which the thing isn't there. Without it, the place is filled.
+        clean_second: Option<f64>,
+        #[serde(skip)]
+        patch: Patch,
+    },
+    /// Put a shot that looks alike right after this one.
+    MatchCut {
+        clip: u64,
+        item: u64,
+        second: f64,
+        #[serde(default = "three")]
+        seconds: f64,
+        #[serde(default = "one")]
+        zoom: f64,
+        #[serde(default)]
+        shift: [f64; 2],
+    },
+    /// Something that passes the camera pulls the next shot in.
+    ObjectWipe {
+        clip: u64,
+        #[serde(skip)]
+        pass: Pass,
+    },
+    /// Go from one take of a face to the next without a visible jump.
+    SmoothCut {
+        clip: u64,
+        #[serde(default = "a_moment")]
+        frames: i64,
+        #[serde(skip)]
+        join: Join,
+    },
+    /// Take a song apart: drums, bass, melody and vocals, each on its own track.
+    SplitMusic {
+        clips: Vec<u64>,
+        #[serde(skip)]
+        split: Split,
+    },
     /// Fill the gaps on A1 with the sound of the empty room.
     RoomTone {
         /// Found by the server: the recording and where its quiet second begins.
@@ -195,6 +242,18 @@ const fn a_light() -> f64 {
 
 const fn a_thing() -> f64 {
     0.12
+}
+
+const fn one() -> f64 {
+    1.0
+}
+
+const fn three() -> f64 {
+    3.0
+}
+
+const fn a_moment() -> i64 {
+    8
 }
 
 const fn half() -> f64 {
@@ -336,6 +395,11 @@ pub fn run(s: &mut Session, version: Option<&str>, recipe: Recipe) -> Result<Val
             let title = title.ok_or_else(|| AppError::not_found("There is no saved title with that name"))?;
             engine::change(s, version, "Add a saved title", |s| looks::place(s, &title, start, &texts))
         }
+        Recipe::RemoveThing { clip, patch, .. } => engine::change(s, version, "Take something out of the picture", |s| clean::remove_thing(s, clip, &patch)),
+        Recipe::MatchCut { clip, item, second, seconds, zoom, shift } => engine::change(s, version, "Match cut", |s| matches::match_cut(s, clip, item, second, seconds, zoom, shift)),
+        Recipe::ObjectWipe { clip, pass } => engine::change(s, version, "Wipe with a passing object", |s| joins::object_wipe(s, clip, &pass)),
+        Recipe::SmoothCut { clip, frames, join } => engine::change(s, version, "Smooth a cut", |s| joins::smooth_cut(s, clip, frames, &join)),
+        Recipe::SplitMusic { split, .. } => engine::change(s, version, "Take the music apart", |s| stems::lay_out(s, &split)),
         recipe @ Recipe::CleanVoice { .. } => engine::change(s, version, "Clean the voice", |s| scene::run(s, &recipe)),
         Recipe::Group { clips: ids, name } => engine::change(s, version, "Group clips", |s| {
             if ids.is_empty() {

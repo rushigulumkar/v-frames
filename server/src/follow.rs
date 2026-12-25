@@ -119,16 +119,17 @@ impl Engine {
     }
 }
 
-type Look = (usize, usize, Vec<f32>);
+/// Width, height and brightness.
+pub type Look = (usize, usize, Vec<f32>);
 
 /// Something that is followed from frame to frame. Small errors would add up, so each time the
 /// picture is also compared with how the thing looked at first.
-struct Hunt {
+pub struct Hunt {
     spot: Vec2,
     reach: f64,
     /// How it looked at first, and the way from there to the last frame it was seen in.
     first: Look,
-    moved: Affine,
+    pub moved: Affine,
     /// That frame, ready to compare and as it is.
     last: Prepared,
     seen: Look,
@@ -137,7 +138,7 @@ struct Hunt {
 }
 
 impl Hunt {
-    fn new(first: Look, spot: Vec2, reach: f64) -> Self {
+    pub fn new(first: Look, spot: Vec2, reach: f64) -> Self {
         let last = Prepared::new(Gray::new(first.0, first.1, first.2.clone()));
         Self { spot, reach, seen: first.clone(), first, moved: Affine::IDENTITY, last, hidden: 0 }
     }
@@ -148,7 +149,7 @@ impl Hunt {
     }
 
     /// Where the thing is in this picture, or None when it can't be seen.
-    fn next(&mut self, look: Look) -> Option<Vec2> {
+    pub fn next(&mut self, look: Look) -> Option<Vec2> {
         let now = Prepared::new(Gray::new(look.0, look.1, look.2.clone()));
         let moved = self.stepped(&now).or_else(|| self.found_again(&look))?;
         let moved = self.corrected(&look, &moved).unwrap_or(moved);

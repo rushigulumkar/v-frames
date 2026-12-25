@@ -6,6 +6,7 @@ import { get, post, upload } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
 import { TICKS, type Kind, type Material } from "@/lib/types";
 import { KINDS, length } from "@/lib/values";
+import { FreeMedia } from "./FreeMedia";
 import { placeMaterial } from "./place";
 import { Action } from "./ui";
 
@@ -39,6 +40,7 @@ export function Materials() {
   return (
     <>
       {items.size > 0 && <FindFootage onOpen={setOpen} />}
+      <FreeMedia />
       {KINDS.map(({ kind, name, one, accept }) => {
     const mine = [...items.values()].filter((m) => m.kind === kind);
     const busy = Object.entries(uploads).filter(([k]) => k.startsWith(`${kind} `));
@@ -108,7 +110,7 @@ interface Moment {
 
 /** Looks through the assistant's notes about each shot, the spoken words and the file names. */
 function FindFootage({ onOpen }: { onOpen: (item: number) => void }) {
-  const { fail } = useEditor();
+  const { state, fail } = useEditor();
   const [words, setWords] = useState("");
   const [found, setFound] = useState<{ moments: Moment[]; notLookedAtYet: string[] } | null>(null);
   const look = async (e: FormEvent) => {
@@ -138,7 +140,7 @@ function FindFootage({ onOpen }: { onOpen: (item: number) => void }) {
       {found?.moments.map((m, i) => (
         <button key={i} type="button" className="material-row" onClick={() => onOpen(m.item)}>
           {m.kind === "video" || m.kind === "image" || m.kind === "reference" ? (
-            <Image src={`/api/items/${m.item}/thumb?t=${Math.round((m.second ?? 0) * TICKS)}`} alt="" width={44} height={32} />
+            <Image src={`/api/items/${m.item}/thumb?t=${Math.round((m.second ?? 0) * TICKS)}&v=${state?.opened}`} alt="" width={44} height={32} />
           ) : (
             <i className="swatch wide" data-kind={m.kind} />
           )}
@@ -209,7 +211,7 @@ function Item({ material: m, open, onToggle }: { material: Material; open: boole
         draggable={m.kind !== "reference"}
         onDragStart={(e) => e.dataTransfer.setData("application/x-vframes-item", String(m.item))}
       >
-        {picture ? <Image src={`/api/items/${m.item}/thumb?t=${Math.min(TICKS, Math.floor(m.duration / 2))}`} alt="" width={44} height={32} /> : <i className="swatch wide" data-kind={m.kind} />}
+        {picture ? <Image src={`/api/items/${m.item}/thumb?t=${Math.min(TICKS, Math.floor(m.duration / 2))}&v=${editor.state?.opened}`} alt="" width={44} height={32} /> : <i className="swatch wide" data-kind={m.kind} />}
         <span>{m.name}</span>
         {m.kind !== "image" && <small>{length(m.duration)}</small>}
       </button>

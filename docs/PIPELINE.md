@@ -18,7 +18,7 @@ web app (Next.js) ──/api──► Rust server (127.0.0.1:3013) ◄──/mcp
       9 the finished file is checked ─► 10 your score and taste, used for the next video
 ```
 
-**One project, two ways in.** You and the AI change the same project through the same engine. The AI has 26 tools and nothing else: no files, no terminal, no web.
+**One project, two ways in.** You and the AI change the same project through the same engine. The AI has 28 tools and nothing else: no files, no terminal, and of the web only a search in Openverse's free library.
 
 **Rules that hold in every stage**
 
@@ -94,7 +94,14 @@ AI tool: `get_project`. Code: `server/src/engine.rs`.
 | `GET /api/sounds` | – | `{folder, kinds: [{id, ready, least, most}]}`: what is installed, and the shortest and longest sound in seconds |
 | `POST /api/sounds/make` | `{kind, text, seconds, bpm?, place?}`. Kinds: `music`, `effect`, `ambience` | `{item, name, kind}`: a new WAV among the music or the sound effects |
 
-AI tools: `make_voiceover`, `make_sound`. The AI can't add files; only you can. Code: `materials.rs`, `voice.rs`, `maker.rs`.
+**Free music, sounds and pictures** come from Openverse. Only works under CC0, CC BY or in the public domain are listed. A CC BY work needs its credit line in the video's description, and v-frames keeps that line with the file. Openverse allows few searches a day from one place.
+
+| Address | In | Out |
+| --- | --- | --- |
+| `GET /api/library` | `kind`: `music`, `sound` or `image`; `words` | `{works: [{id, title, by, page, licence, credit, seconds or width and height}]}`. The words are sent to Openverse |
+| `POST /api/library/add` | `{kind, id}` | `{item, name, kind}`. The licence is asked for again before the file is downloaded |
+
+AI tools: `make_voiceover`, `make_sound`, and `find_free_media`, which only searches. The AI can't add files; only you can. Code: `materials.rs`, `voice.rs`, `maker.rs`, `library.rs`.
 
 ## 2. Study
 
@@ -154,7 +161,9 @@ A command that opens, writes or downloads a file is not on the list, for you or 
 | Part | Recipes and tools | How it works |
 | --- | --- | --- |
 | Movement | `punch_ins`, `push_in`, `pop_in`, `follow_object` | Keyframes on size and position. A title can follow a place you click on in the picture |
-| Sound | `duck_music`, `smooth_sound_cuts`, `loop_sound`, `room_tone`, `sound_effect` | Music drops while someone speaks; short fades on every cut; six built-in effects whose peak lands on the moment |
+| Sound | `duck_music`, `split_music`, `smooth_sound_cuts`, `loop_sound`, `room_tone`, `sound_effect` | Music drops while someone speaks; short fades on every cut; six built-in effects whose peak lands on the moment |
+| Hidden cuts | `object_wipe`, `smooth_cut`, `match_cut`; `find_matches`, `GET /api/matches/{clip}` | The footage is looked at first: what crosses the picture, where two faces fit, which shots look alike. It refuses when it can't work |
+| Clean-up | `remove_thing` | A small picture over the thing, that follows the camera. Filled by a model on this computer, or taken from another moment |
 | Graphics | `lower_third`, `callout`, `draw_line`, `morph`, `glass_card`, `progress_bar`, `counter`, `bar_chart`, `end_card`, `watermark` | Places are parts of the picture from 0 to 1, so one request fits both shapes |
 | Colour | `light_face`, `lut`, `smooth_gradients`, `deflicker`, `adjustment_layer`; `POST /api/luts?name=` takes a .cube file | Measured with `measure_colour`, not judged by eye alone |
 | Again | `save_look`, `look`, `saved_title`; `GET` and `POST /api/looks {clip, name}`, `POST /api/looks/delete {name}` | A clip's effects or a whole title, kept under a name for every project |
@@ -169,7 +178,7 @@ A command that opens, writes or downloads a file is not on the list, for you or 
 | `GET /api/transcript`, `get_transcript` | – | Every word on the timeline with its start and end |
 | `POST /api/captions`, `add_captions` | `{version, style: "words" or "lines", color, highlight, wordsAtATime, pop}` | Text clips that begin and end exactly on frames, above the apps' buttons on vertical videos |
 
-Code: `captions.rs`, `design.rs`, `recipes.rs`.
+Code: `captions.rs`, `design.rs`, `recipes.rs`, `joins.rs`, `matches.rs`, `clean.rs`, `stems.rs`.
 
 ## 6. Look and listen
 
@@ -248,4 +257,4 @@ Everything is in `data/`, on your computer, and Git ignores it.
 
 ## Connect another AI
 
-Any program that speaks MCP over HTTP can use the 26 tools at `http://127.0.0.1:3013/mcp` while v-frames is running. It gets the same rules, and it too is refused while a plan waits for your approval.
+Any program that speaks MCP over HTTP can use the 28 tools at `http://127.0.0.1:3013/mcp` while v-frames is running. It gets the same rules, and it too is refused while a plan waits for your approval.

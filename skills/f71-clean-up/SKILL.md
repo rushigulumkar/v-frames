@@ -24,12 +24,13 @@ The distraction is gone and nobody sees where it was.
 ## Steps
 
 1. Easiest: enlarge and move the shot so the thing is outside the frame.
-2. Still camera, clean moment available: place the same clip above itself, freeze the clean frame with `clip.frameHold`, and mask only the small area with a soft edge.
-3. Clean area beside it: place the clip above itself, shift it with `position` so that clean background covers the thing, and mask it.
-4. Moving camera: track the mask (F26). Test only on short shots.
-5. Add light grain over the patch, so it doesn't look frozen.
-6. Screen replacement: new picture above, `corner_pin` for the four corners, brightness lowered to a believable screen, slight blur, and the old reflections back on top with "Screen" at low strength.
-7. Text on the new screen must be real and approved by the person.
+2. Something small that stands still: recipe `remove_thing` {clip, area, second}. `area` is a box around it with a little room, and `second` a moment when it is there. It fills the place and follows a moving camera. If a still shot shows the place empty at another moment, add `clean_second`: that is always truer.
+3. `passes` names the seconds when someone walks in front. The patch would cover them, so cut it out there or end the shot earlier.
+4. By hand, still camera, clean moment available: place the same clip above itself, freeze the clean frame with `clip.frameHold`, and mask only the small area with a soft edge.
+5. Clean area beside it: place the clip above itself, shift it with `position` so that clean background covers the thing, and mask it.
+6. Add light grain over the patch, so it doesn't look frozen.
+7. Screen replacement: new picture above, `corner_pin` for the four corners, brightness lowered to a believable screen, slight blur, and the old reflections back on top with "Screen" at low strength.
+8. Text on the new screen must be real and approved by the person.
 
 ## Starting values
 
@@ -53,7 +54,7 @@ The distraction is gone and nobody sees where it was.
 
 ## Limits today
 
-There is no automatic object removal. The `clone` effect only repeats the picture in a grid; it isn't a retouching brush.
+`remove_thing` doesn't work on things that move or change their shape, and `followsCamera` fails where the place has no detail. Filling needs a free model that only the person can download, and it invents what was behind: say so. The `clone` effect only repeats the picture in a grid; it isn't a retouching brush.
 
 ## Done when
 

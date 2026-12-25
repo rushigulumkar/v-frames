@@ -162,7 +162,7 @@ function ForThePost({ credits }: { credits: string[] }) {
     <section className="stack">
       <h3>For the post</h3>
       <div className="row">
-        <a className="button" href={`/api/frame?t=${playhead}&w=4096`} download={`${state?.project.name ?? "Video"} cover.jpg`}>
+        <a className="button" href={`/api/frame?t=${playhead}&w=4096&v=${state?.opened}.${state?.version}`} download={`${state?.project.name ?? "Video"} cover.jpg`}>
           Save the picture at the playhead
         </a>
         {chapters.length > 0 && (
