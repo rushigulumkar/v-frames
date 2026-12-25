@@ -636,7 +636,7 @@ mod tests {
             let mut layers: Vec<_> = initial.into_iter().map(make).collect();
             assert!(ensure_layer_uids(&mut layers));
             let uids: Vec<_> = layers.iter().map(crate::gtemplate::layer_uid).collect();
-            assert_eq!(uids.iter().copied().collect::<std::collections::BTreeSet<_>>().len(), 4, "{uids:?}");
+            assert_eq!(uids.iter().copied().collect::<std::collections::BTreeSet<_>>().len(), 4);
             assert_eq!(uids[initial.iter().position(|uid| *uid == 1).unwrap()], 1);
             assert_eq!(uids[initial.iter().position(|uid| *uid == 2).unwrap()], 2);
             assert!(!ensure_layer_uids(&mut layers), "a second pass must preserve identity");
@@ -657,7 +657,7 @@ mod tests {
         let uids: Vec<u64> = effects.iter().filter(|e| is_layer(e)).map(crate::gtemplate::layer_uid).collect();
         assert!(uids.iter().all(|uid| *uid != 0));
         let unique: std::collections::BTreeSet<u64> = uids.iter().copied().collect();
-        assert_eq!(unique.len(), uids.len(), "every layer keeps its own identity: {uids:?}");
+        assert_eq!(unique.len(), uids.len(), "every layer keeps its own identity");
         // Idempotent: a second pass changes nothing.
         assert!(!ensure_layer_uids(&mut effects));
     }
