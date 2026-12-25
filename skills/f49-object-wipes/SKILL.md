@@ -12,7 +12,7 @@ The passing object seems to pull the next scene in.
 ## When to use it
 
 - An object fills the whole height of the frame while passing, or the lens is covered for a moment.
-- Not when the object covers only part of the frame, or crosses slowly with a ragged edge.
+- Not when the object covers only part of the frame, crosses slowly with a ragged edge, or turns back before it has left.
 
 ## Look first
 

@@ -573,19 +573,25 @@ impl Engine {
         Ok((mixed.sample_rate, mixed.channels))
     }
 
-    /// Loudness over time, for an AI tool that can't listen: one reading every half second.
-    pub async fn sound_levels(self: &Arc<Self>, start: f64, seconds: f64) -> Result<Value> {
+    /// Loudness over time, for an AI tool that can't listen: one reading every half second, or
+    /// finer to find the edge of a word.
+    pub async fn sound_levels(self: &Arc<Self>, start: f64, seconds: f64, every: Option<f64>) -> Result<Value> {
         let engine = self.clone();
         tokio::task::spawn_blocking(move || {
             const STEP: f64 = 0.5;
-            let seconds = seconds.clamp(STEP, 120.0);
+            const MOST: f64 = 240.0;
+            let every = every.unwrap_or(STEP).clamp(0.01, STEP);
+            let seconds = seconds.clamp(every, 120.0);
+            // whole frames of sound, and never more readings than can be read
+            let every = every.max((seconds / MOST * 100.0).ceil() / 100.0);
+            let long = (10.0 / every + 1e-6).floor() * every;
             let mut readings = Vec::new();
             let mut tones = Vec::new();
             let mut at = 0.0;
             while at < seconds {
-                let part = (seconds - at).min(10.0);
+                let part = (seconds - at).min(long);
                 let (rate, channels) = engine.mix(start + at, part)?;
-                let window = (STEP * f64::from(rate)) as usize;
+                let window = (every * f64::from(rate)).round() as usize;
                 let samples = channels.first().map_or(0, Vec::len);
                 for from in (0..samples).step_by(window.max(1)) {
                     let to = (from + window).min(samples);
@@ -596,13 +602,16 @@ impl Engine {
                         count += 1;
                     }
                     let time = start + at + from as f64 / f64::from(rate);
-                    let parts: Vec<&[f32]> = channels.iter().map(|c| &c[from..to]).collect();
-                    tones.push((decibels((sum / count.max(1) as f64).sqrt()), crate::tone::bands(&parts, rate)));
+                    // the tone of a few hundredths of a second says nothing
+                    if every >= STEP {
+                        let parts: Vec<&[f32]> = channels.iter().map(|c| &c[from..to]).collect();
+                        tones.push((decibels((sum / count.max(1) as f64).sqrt()), crate::tone::bands(&parts, rate)));
+                    }
                     readings.push(json!({"second": round(time), "averageDb": decibels((sum / count.max(1) as f64).sqrt()), "peakDb": decibels(f64::from(peak))}));
                 }
                 at += part;
             }
-            Ok(json!({"every": STEP, "silenceIsBelowDb": -45, "clippingIsAtDb": 0, "readings": readings, "tone": crate::tone::summary(&tones)}))
+            Ok(json!({"every": every, "silenceIsBelowDb": -45, "clippingIsAtDb": 0, "readings": readings, "tone": crate::tone::summary(&tones)}))
         })
         .await
         .map_err(AppError::internal)?

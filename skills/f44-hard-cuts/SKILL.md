@@ -17,7 +17,7 @@ The viewer follows the thought or the movement, not the join.
 ## Look first
 
 1. `get_transcript` around the join: where does the word really end, and where is the breath?
-2. `listen` around it. Word times can be off by a tenth of a second or two; quiet in the sound is the safer place.
+2. `listen` around it with `every` 0.02 for one or two seconds. One call shows where the word ends and the next begins. Word times can be off by a tenth of a second or two; quiet in the sound is the safer place.
 3. `look` at the last frame out and the first frame in.
 
 ## Steps

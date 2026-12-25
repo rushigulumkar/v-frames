@@ -24,7 +24,7 @@ Decide what you need to know, then choose the cheapest tool that answers it. One
 1. Choose the tool:
    - `look` for what is visible, in the edit or in one file with `item`.
    - `get_transcript` for what is said and when.
-   - `listen` for loudness over time.
+   - `listen` for loudness over time. With `every` 0.02 it shows the edges of words and hits in one call.
    - `measure_colour` for brightness and colour as numbers.
    - `find_beats` and `find_shots` for music and source cuts.
    - `compare` for before and after.
