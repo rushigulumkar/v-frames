@@ -86,6 +86,10 @@ export function Timeline() {
     else await edit("Trim clip", { id: "timeline.trim", params: { clip: clip.clip, edge: mode, mode: "regular", delta: by, linked: true } });
     setDrag(null);
   };
+  const addText = async () => {
+    const r = await edit("Add text", { id: "graphics.newText", params: { text: "New text", time: snap(playhead, frame), seconds: 3, newClip: true } });
+    if (r?.added.length) select(r.added);
+  };
   const dropMaterial = (e: DragEvent, track: string) => {
     const m = items.get(Number(e.dataTransfer.getData("application/x-vframes-item")));
     if (!m) return;
@@ -105,7 +109,7 @@ export function Timeline() {
         <button type="button" className="quiet" disabled={!selected.length} onClick={() => void edit("Delete and close the gap", { id: "timeline.delete", params: { clips: selected, ripple: true } })}>
           Delete and close gap
         </button>
-        <button type="button" className="quiet" onClick={() => void edit("Add text", { id: "graphics.newText", params: { text: "New text", time: snap(playhead, frame), seconds: 3, newClip: true } })}>
+        <button type="button" className="quiet" onClick={() => void addText()}>
           Add text
         </button>
         <button

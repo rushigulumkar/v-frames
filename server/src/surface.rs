@@ -18,7 +18,7 @@ use crate::error::{AppError, Result};
 use crate::follow::{Look, fewer, sample};
 use crate::recipes::{Step, chosen, clips, refuse};
 use crate::scene::{find, on_a_picture_track};
-use crate::seeing::{self, STOPPED};
+use crate::seeing;
 
 /// The longest shot, in seconds.
 const LONGEST: f64 = 60.0;
@@ -365,7 +365,7 @@ impl Engine {
         let small = f64::from((SIDE / shape.0.max(shape.1).max(1) as f32).min(1.0));
         let look = |t: Tick| -> Result<Look> {
             if seeing::stopped() {
-                return Err(AppError::bad(STOPPED));
+                return Err(AppError::stopped());
             }
             let image = render::render_item(&project, shot.item, shot.source_time_at(t), small as f32, &provider).ok_or_else(|| AppError::bad("This footage can't be read"))?;
             Ok((image.w, image.h, Gray::from_rgba8(image.w, image.h, &image.over_black_rgba8()).px))

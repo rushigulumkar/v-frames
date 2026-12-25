@@ -440,12 +440,22 @@ summary { cursor: pointer; }
 .notices p { padding: 9px 14px; border-radius: 5px; background: var(--bright); color: var(--on-bright); }
 .notices p[data-problem] { background: var(--bad); }
 
+/* there is no free space over the picture here, so the progress gets a row of its own */
+@media (max-width: 1100px) {
+  .studio > .notices, .chat-app > .notices { display: contents; }
+  .studio > .notices > [role="status"], .chat-app > .notices > [role="status"] { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 10; width: max-content; max-width: min(560px, calc(100vw - 24px)); pointer-events: none; }
+  .studio > .notices > .looking, .chat-app > .notices > .looking { border: 0; border-radius: 0; }
+  .studio > .notices > .looking { grid-area: looking; }
+  .chat-app > .notices > .looking { grid-area: 3 / 1 / 4 / -1; }
+}
 @media (max-width: 1100px) and (min-width: 761px) {
+  .studio:has(> .notices > .looking) { grid-template-rows: auto auto minmax(0, 1fr) min(var(--bottom, max(230px, 34vh)), 75dvh); grid-template-areas: "top top top" "looking looking looking" "library viewer side" "bottom bottom bottom"; }
   .studio { grid-template-columns: min(var(--library, 250px), 40vw) minmax(0, 1fr) min(var(--side, 290px), 40vw); }
   .topbar .all-commands { display: none; }
 }
 @media (max-width: 760px) {
   .studio { grid-template: "top" auto "viewer" 42dvh "panel" minmax(0, 1fr) "nav" auto / minmax(0, 1fr); }
+  .studio:has(> .notices > .looking) { grid-template: "top" auto "looking" auto "viewer" 42dvh "panel" minmax(0, 1fr) "nav" auto / minmax(0, 1fr); }
   .library, .side, .bottom { grid-area: panel; display: none; }
   .divider { display: none; }
   [data-phone="library"] .library, [data-phone="side"] .side, [data-phone="bottom"] .bottom { display: flex; }

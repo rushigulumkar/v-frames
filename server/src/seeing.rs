@@ -23,7 +23,6 @@ use crate::models::{About, DEPTH, PERSON, Runner};
 
 /// The longest part of a clip that is looked at in one go.
 const MOST_SECONDS: f64 = 300.0;
-pub const STOPPED: &str = "Stopped. Nothing was changed.";
 /// YuNet from OpenCV's model zoo (MIT licence, see models/face), small enough to come with v-frames.
 const FACES: &[u8] = include_bytes!("../models/face/face_detection_yunet_2023mar.onnx");
 
@@ -482,7 +481,7 @@ impl Engine {
                 }
             }
             if (line.packed.len() as u64) < count {
-                return Err(AppError::bad(STOPPED));
+                return Err(AppError::stopped());
             }
             Ok(line.packed)
         })

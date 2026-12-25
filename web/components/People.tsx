@@ -59,6 +59,7 @@ export function People() {
   const follow = async () => {
     const title = clip === null ? undefined : clips.get(clip)?.clip;
     if (!title) return;
+    if (items.get(title.item)?.kind === "video") return tell("Select the title that should follow, not the footage. The footage belongs on a track below it.", true);
     seek(title.start);
     setPointing({
       say: "Click on what the title should follow, in the picture.",

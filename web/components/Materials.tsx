@@ -156,12 +156,21 @@ function FindFootage({ onOpen }: { onOpen: (item: number) => void }) {
   );
 }
 
+interface LensFacts {
+  camera: string;
+  lens: string;
+  focalLength: number | null;
+  /** The focal length as it would be on a full-frame camera, which is what `says` goes by. */
+  fullFrame: number | null;
+  says: string;
+}
+
 /** What the camera wrote into the file. Most files that were edited or sent before have nothing. */
 function Lens({ item }: { item: number }) {
-  const [lens, setLens] = useState<{ camera: string; lens: string; focalLength: number | null; says: string } | null>(null);
+  const [lens, setLens] = useState<LensFacts | null>(null);
   useEffect(() => {
     let current = true;
-    get<{ camera: string; lens: string; focalLength: number | null; says: string } | null>(`/api/items/${item}/lens`).then(
+    get<LensFacts | null>(`/api/items/${item}/lens`).then(
       (found) => current && setLens(found),
       () => {},
     );
@@ -169,10 +178,11 @@ function Lens({ item }: { item: number }) {
       current = false;
     };
   }, [item]);
+  const like = lens?.fullFrame && lens.fullFrame !== lens.focalLength ? `like ${Math.round(lens.fullFrame)} mm on a full-frame camera` : "";
   return (
     lens && (
       <p>
-        {[lens.camera, lens.lens || (lens.focalLength && `${lens.focalLength} mm`)].filter(Boolean).join(", ")}. {lens.says && `${lens.says}.`}
+        {[lens.camera, lens.lens || (lens.focalLength && `${lens.focalLength} mm`), like].filter(Boolean).join(", ")}. {lens.says && `${lens.says}.`}
       </p>
     )
   );

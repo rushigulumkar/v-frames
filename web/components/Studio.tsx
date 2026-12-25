@@ -60,7 +60,6 @@ function Workspace() {
       <>
         <Chat onView={open} onExport={() => setDialog("export")} />
         {dialog === "export" && <ExportDialog onClose={() => setDialog(null)} />}
-        <Notices />
       </>
     );
 

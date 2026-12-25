@@ -16,7 +16,7 @@ use crate::engine::{Engine, TICKS_PER_SECOND, round};
 use crate::error::{AppError, Result};
 use crate::recipes::{Clip, Step, chosen, clips, refuse};
 use crate::scene::{find, on_a_picture_track};
-use crate::seeing::{self, Face, STOPPED};
+use crate::seeing::{self, Face};
 
 /// How far back from the end of a shot a passing object is looked for, in seconds.
 const LOOK_BACK: f64 = 30.0;
@@ -193,7 +193,7 @@ impl Engine {
         let mut all = Vec::with_capacity(times.len());
         for (i, t) in times.iter().enumerate() {
             if seeing::stopped() {
-                return Err(AppError::bad(STOPPED));
+                return Err(AppError::stopped());
             }
             all.push(look(*t)?);
             if i % 10 == 0 {
@@ -261,7 +261,7 @@ impl Engine {
         let mut tried: Vec<(f64, i64, Side, Side)> = Vec::new();
         for (i, d) in places.iter().enumerate() {
             if seeing::stopped() {
-                return Err(AppError::bad(STOPPED));
+                return Err(AppError::stopped());
             }
             let at = cut + Tick(d * frame);
             if let ((a, Some(fa)), (b, Some(fb))) = (look(one, at - Tick(frame))?, look(two, at)?)
