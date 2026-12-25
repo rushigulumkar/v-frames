@@ -19,7 +19,7 @@ use crate::materials::Kind as Material;
 use crate::models::VOICE;
 use crate::notes::Source;
 use crate::recipes::{Clip, Recipe, Step, chosen, clips, refuse};
-use crate::seeing::{self, Face, STOPPED};
+use crate::seeing::{self, Face};
 
 /// How often a face is looked for while it is followed, in seconds, and how often at most.
 const STEP: f64 = 0.5;
@@ -233,7 +233,7 @@ impl Engine {
         };
         let write = |clean: &[f32]| {
             if seeing::stopped() {
-                return Err(AppError::bad(STOPPED));
+                return Err(AppError::stopped());
             }
             out.add(&[clean.to_vec()])?;
             done += clean.len();

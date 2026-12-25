@@ -18,7 +18,7 @@ use crate::joins::make_room;
 use crate::materials::{Kind, items_of};
 use crate::recipes::{Step, chosen, refuse};
 use crate::scene::{find, on_a_picture_track};
-use crate::seeing::{self, STOPPED};
+use crate::seeing;
 
 /// How many moments are looked at in all, and how close together at most.
 const MOST: usize = 480;
@@ -243,7 +243,7 @@ impl Engine {
         let mut found: Vec<(f64, f64, f64, f64, [f64; 2], u64, f64)> = Vec::new();
         for (i, part) in moments.chunks(16).enumerate() {
             if seeing::stopped() {
-                return Err(AppError::bad(STOPPED));
+                return Err(AppError::stopped());
             }
             let pictures = part.iter().map(|(item, second)| Ok((read(*item, *second)?, *item, *second))).collect::<Result<Vec<_>>>()?;
             found.par_extend(pictures.par_iter().map(|(p, item, second)| {

@@ -21,7 +21,7 @@ use crate::materials::Kind;
 use crate::models::{MUSIC, Runner};
 use crate::notes::Source;
 use crate::recipes::{Step, clips, refuse};
-use crate::seeing::{self, STOPPED};
+use crate::seeing;
 
 const RATE: u32 = 44_100;
 /// What the model hears in one go, and how far on the next piece begins.
@@ -272,7 +272,7 @@ impl Engine {
         };
         splitter.split(total, read, |parts| {
             if seeing::stopped() {
-                return Err(AppError::bad(STOPPED));
+                return Err(AppError::stopped());
             }
             for ((file, part), loud) in out.iter_mut().zip(parts).zip(&mut loud) {
                 *loud = part.iter().flatten().fold(*loud, |most, v| most.max(v.abs()));

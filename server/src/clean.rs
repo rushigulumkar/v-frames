@@ -25,7 +25,7 @@ use crate::models::{FILL, Runner};
 use crate::notes::Source;
 use crate::recipes::{Step, chosen, refuse};
 use crate::scene::{find, on_a_picture_track};
-use crate::seeing::{self, STOPPED};
+use crate::seeing;
 
 /// The fill model works on pictures of this size.
 const SIDE: usize = 512;
@@ -180,7 +180,7 @@ impl Engine {
             let mut seen: Vec<[f64; 2]> = Vec::new();
             for i in 0..=(clip.duration.0 - frame) / step {
                 if seeing::stopped() {
-                    return Err(AppError::bad(STOPPED));
+                    return Err(AppError::stopped());
                 }
                 let t = clip.start + Tick(i * step);
                 if changed(first, &read(t, *small as f32)?, hole, *small) {
@@ -212,7 +212,7 @@ impl Engine {
                     break;
                 }
                 if seeing::stopped() {
-                    return Err(AppError::bad(STOPPED));
+                    return Err(AppError::stopped());
                 }
                 let look = gray(read(t, *small as f32)?);
                 if hunt.next(look).is_some() {

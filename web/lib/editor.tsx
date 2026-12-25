@@ -83,13 +83,14 @@ function useEditorState() {
   const tell = useCallback((text: string, problem = false) => {
     const id = ++noticeId.current;
     setNotices((all) => [...all.slice(-3), { id, text, problem }]);
-    setTimeout(() => setNotices((all) => all.filter((n) => n.id !== id)), problem ? 9000 : 4000);
+    // a long message needs more time to read
+    setTimeout(() => setNotices((all) => all.filter((n) => n.id !== id)), Math.max(problem ? 9000 : 4000, 1500 + text.length * 65));
   }, []);
 
   const fail = useCallback(
     (e: unknown) => {
       if (isOffline(e)) setStatus("offline");
-      else tell(e instanceof Error ? e.message : String(e), true);
+      else tell(e instanceof Error ? e.message : String(e), !(e instanceof ApiError && e.code === "stopped"));
     },
     [tell],
   );

@@ -15,7 +15,7 @@ use crate::engine::{Engine, TICKS_PER_SECOND, round};
 use crate::error::{AppError, Result};
 use crate::recipes::{Step, chosen, refuse};
 use crate::scene::{find, on_a_picture_track};
-use crate::seeing::{self, Face, STOPPED};
+use crate::seeing::{self, Face};
 
 /// The longest stretch that is followed in one go, in seconds.
 const LONGEST: f64 = 60.0;
@@ -56,7 +56,7 @@ impl Engine {
             .rev()
             .filter(|t| t.enabled)
             .find_map(|t| t.item_at(title.start).filter(filmed))
-            .ok_or_else(|| AppError::bad("There is no footage on the tracks below when this clip begins"))?;
+            .ok_or_else(|| AppError::bad("There is no footage below this clip when it begins. Choose the title that should follow, on a track above the footage."))?;
         let (from, to) = (title.start, title.end().min(shot.end()));
         if (to - from).seconds() > LONGEST {
             return Err(AppError::bad(format!("At most {LONGEST} seconds can be followed. Make the title shorter.")));
@@ -88,7 +88,7 @@ impl Engine {
         let working = self.working("Following the picture", true);
         for (i, t) in times.iter().enumerate().skip(1) {
             if seeing::stopped() {
-                return Err(AppError::bad(STOPPED));
+                return Err(AppError::stopped());
             }
             match hunt.next(look(*t)?) {
                 Some(p) => {

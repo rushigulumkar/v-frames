@@ -21,20 +21,32 @@ export function Notices() {
   );
 }
 
-/** How far the look at the footage is. */
 function Looking() {
-  const { looking, fail } = useEditor();
-  if (!looking) return null;
+  const { looking } = useEditor();
+  return looking && <Progress {...looking} />;
+}
+
+/** How far the look at the footage is. It stops after the pictures it is working on, which takes a few seconds. */
+function Progress({ what, done, canStop }: { what: string; done: number; canStop?: boolean }) {
+  const { fail } = useEditor();
+  const [stopping, setStopping] = useState(false);
+  const stop = () => {
+    setStopping(true);
+    post("/api/looking/stop", {}).catch((e) => {
+      setStopping(false);
+      fail(e);
+    });
+  };
   return (
     <div className="looking">
       <label>
-        {looking.what}
-        <progress value={looking.done} />
+        {what}
+        <progress value={done} />
       </label>
-      {looking.canStop && (
-        <Action className="quiet" onPress={() => post("/api/looking/stop", {}).catch(fail)}>
-          Stop
-        </Action>
+      {canStop && (
+        <button type="button" className="quiet" disabled={stopping} onClick={stop}>
+          {stopping ? "Stopping…" : "Stop"}
+        </button>
       )}
     </div>
   );
