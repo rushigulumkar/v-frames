@@ -296,11 +296,31 @@ pub fn moves(first: &(usize, usize, Vec<u8>), last: &(usize, usize, Vec<u8>)) ->
     let (w, h) = (first.0 as f64, first.1 as f64);
     let all = [Vec2::new(4.0, 4.0), Vec2::new(w - 4.0, 4.0), Vec2::new(w - 4.0, h - 4.0), Vec2::new(4.0, h - 4.0)];
     track_step(&gray(first), &gray(last), &all, TrackMethod::PositionScaleRotation).filter(|s| s.inliers >= 8 && s.inliers * 2 >= s.tracked).is_some_and(|s| {
-        all.iter().any(|p| {
+        let far = all.iter().any(|p| {
             let to = s.transform.apply(*p);
             (to.x - p.x).hypot(to.y - p.y) > w * 0.01
-        })
+        });
+        // what walks through the picture can be tracked too: only when the whole picture fits
+        // better in the new place did the camera move
+        far && apart(first, last, |p| s.transform.apply(p)) < apart(first, last, |p| p) * 0.75
     })
+}
+
+/// How different most of the picture is when each place is looked for somewhere else.
+fn apart(first: &(usize, usize, Vec<u8>), last: &(usize, usize, Vec<u8>), to: impl Fn(Vec2) -> Vec2) -> f64 {
+    let (w, h) = (first.0, first.1);
+    let light = |p: &[u8], i: usize| i32::from(p[i * 3]) + i32::from(p[i * 3 + 1]) + i32::from(p[i * 3 + 2]);
+    let mut off: Vec<i32> = (0..w * h)
+        .filter_map(|i| {
+            let at = to(Vec2::new((i % w) as f64 + 0.5, (i / w) as f64 + 0.5));
+            let there = at.x >= 0.0 && at.y >= 0.0 && at.x < last.0 as f64 && at.y < last.1 as f64;
+            there.then(|| (light(&first.2, i) - light(&last.2, at.y as usize * last.0 + at.x as usize)).abs())
+        })
+        .collect();
+    off.sort_unstable();
+    // the middle half: neither what passes nor the empty wall
+    let part = &off[off.len() / 4..off.len() * 3 / 4];
+    f64::from(part.iter().sum::<i32>()) / part.len().max(1) as f64
 }
 
 /// One side of a cut.
@@ -447,11 +467,15 @@ pub fn make_room(s: &mut Session, clip: &Clip, by: i64) -> Step<usize> {
 /// title that runs over the cut stays where it is. Tells how many tracks stayed.
 fn close_up(s: &mut Session, clip: &Clip, by: i64) -> Step<usize> {
     let end = clip.start + clip.length;
-    // the sound of the shot and of the next one goes with the picture
-    let with: Vec<u64> = {
+    // the sound of the shot and of the next ones goes with the picture, also when it starts or
+    // ends a little beside the cut
+    let (mine, theirs): (Vec<u64>, Vec<u64>) = {
         let sequence = s.active_sequence().ok_or(EngineError::NoSequence)?;
-        let links: Vec<_> = sequence.video_tracks.get(clip.track).into_iter().flat_map(|t| &t.items).filter(|c| c.end().0 >= end).filter_map(|c| c.link).collect();
-        sequence.audio_tracks.iter().flat_map(|t| &t.items).filter(|c| c.link.is_some_and(|l| links.contains(&l))).map(|c| c.id.0).collect()
+        let sound = |later: bool| -> Vec<u64> {
+            let links: Vec<_> = sequence.video_tracks.get(clip.track).into_iter().flat_map(|t| &t.items).filter(|c| if later { c.start.0 >= end } else { c.id.0 == clip.id }).filter_map(|c| c.link).collect();
+            sequence.audio_tracks.iter().flat_map(|t| &t.items).filter(|c| c.link.is_some_and(|l| links.contains(&l))).map(|c| c.id.0).collect()
+        };
+        (sound(false), sound(true))
     };
     let mut moves = Vec::new();
     let mut stay = 0;
@@ -459,16 +483,17 @@ fn close_up(s: &mut Session, clip: &Clip, by: i64) -> Step<usize> {
         let all = clips(s, kind)?;
         for track in 0..=all.iter().map(|c| c.track).max().unwrap_or(0) {
             let on: Vec<&Clip> = all.iter().filter(|c| c.track == track).collect();
-            let later: Vec<&&Clip> = on.iter().filter(|c| c.start >= end).collect();
+            let after = |c: &Clip| c.start >= end || theirs.contains(&c.id);
+            let later: Vec<&&Clip> = on.iter().filter(|c| after(c)).collect();
             // what the trim below makes shorter isn't in the way
-            let own = |c: &Clip| c.id == clip.id || (with.contains(&c.id) && c.start + c.length == end);
-            let over = on.iter().any(|c| c.start < end && c.start + c.length > end && !own(c));
+            let own = |c: &Clip| c.id == clip.id || mine.contains(&c.id);
+            let over = on.iter().any(|c| c.start < end && c.start + c.length > end && !own(c) && !after(c));
             stay += usize::from(over);
             let Some(first) = later.iter().map(|c| c.start).min() else { continue };
-            let free = on.iter().filter(|c| c.start < end && !own(c)).all(|c| c.start + c.length <= first - by);
+            let free = on.iter().filter(|c| !own(c) && !after(c)).all(|c| c.start + c.length <= first - by);
             if free {
                 moves.extend(later.iter().map(|c| json!({"clip": c.id, "track": format!("{}{}", if kind == "video" { "V" } else { "A" }, track + 1), "time": c.start - by})));
-            } else if later.iter().any(|c| with.contains(&c.id)) {
+            } else if later.iter().any(|c| theirs.contains(&c.id)) {
                 return Err(refuse("The sound of one of these shots runs over the cut. Move it to a track of its own first."));
             } else {
                 stay += usize::from(!over);
@@ -575,6 +600,27 @@ pub mod tests {
         assert!(crossing(&walk(5, true), 40).unwrap_err().contains("too little"));
         // someone who comes in and stays doesn't cross
         assert!(crossing(&walk(ROWS, true)[..24], 24).unwrap_err().contains("Nothing crosses"));
+    }
+
+    #[test]
+    fn a_camera_moves_and_a_passer_by_does_not_move_it() {
+        const WIDTH: usize = 320;
+        // a wall with patches, and someone dark in front of it
+        let wall = |shift: usize, person: Option<usize>| {
+            let px = (0..180 * WIDTH)
+                .flat_map(|i| {
+                    let (x, y) = (i % WIDTH + shift, i / WIDTH);
+                    let patch = ((x / 13 * 7919 + y / 11 * 104_729) % 97 * 2 + 40) as u8;
+                    let there = person.is_some_and(|p| (p..p + 90).contains(&(i % WIDTH)) && y > 20);
+                    if there { [(x % 9 * 6) as u8, (y % 7 * 7) as u8, 20] } else { [patch, patch / 2 + 60, 200 - patch / 2] }
+                })
+                .collect();
+            (WIDTH, 180, px)
+        };
+        assert!(moves(&wall(0, None), &wall(12, None)));
+        assert!(moves(&wall(0, Some(40)), &wall(12, Some(60))));
+        assert!(!moves(&wall(0, None), &wall(0, None)));
+        assert!(!moves(&wall(0, Some(40)), &wall(0, Some(150))));
     }
 
     #[test]

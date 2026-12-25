@@ -19,13 +19,13 @@ The viewer feels a connection first and understands it a moment later.
 
 1. Read your saved notes from `get_project` for shots with round objects, doors, turning heads, falling things, strong single colours.
 2. `look` at the candidates and write down for each: place and size of the shape (0 to 1), direction, colour, brightness.
-3. `find_matches` {clip} looks through every video for moments like the end of this clip, by shape, colour and movement. `alike` goes to 100; under 55 is a weak match.
+3. `find_matches` {clip} looks through every video for moments like the end of this clip, by shape, colour and movement. `alike` goes to 100; under 55 is a weak match. `shares` says whether one thing matches, such as a ball in front of another background, or the whole picture.
 4. For a sound match, find two sounds with the same rhythm or tone: a knock and a drum hit.
 
 ## Steps
 
 1. Choose what is shared: shape, movement, colour or sound. One strong match is enough.
-2. Shape found with `find_matches`: recipe `match_cut` with its `item`, `second`, `zoom` and `shift` puts it right after the clip, at the same place and size. By hand: bring both to the same place and size with `scale` and `position`. Correct tilt with `rotation`.
+2. Shape or thing found with `find_matches`: recipe `match_cut` with its `item`, `second`, `zoom` and `shift` puts it right after the clip, at the same place and size. By hand: bring both to the same place and size with `scale` and `position`. Correct tilt with `rotation`.
 3. Movement: leave the first shot in the middle of a movement and enter the second at the same stage of its movement. Use `timeline.slip` on the second clip to find the frame.
 4. Colour: compare with `measure_colour` and bring the first frames closer, then return to the normal grade over about a second.
 5. Sound: let one sound run over the cut, or put the hit exactly on it.

@@ -43,6 +43,8 @@ pub struct Match {
     pub shape: f64,
     pub colour: f64,
     pub movement: f64,
+    /// Whether one thing in the picture matches, or the picture as a whole.
+    pub shares: &'static str,
     /// How the shot has to be framed to lie over the other one.
     pub zoom: f64,
     pub shift: [f64; 2],
@@ -183,6 +185,113 @@ fn together(a: &[Option<[f64; 2]>], b: &[Option<[f64; 2]>]) -> f64 {
     if both.len() < 3 { 0.5 } else { both.iter().sum::<f64>() / both.len() as f64 }
 }
 
+const FORM: usize = 8;
+
+/// One thing of one colour that stands out from what is around it. Places are parts of the picture,
+/// `size` is a part of its height.
+#[derive(Clone, Debug)]
+struct Thing {
+    at: [f64; 2],
+    size: f64,
+    tall: f64,
+    /// How much of each part of its box it fills.
+    form: [f64; FORM * FORM],
+    colour: [f64; 3],
+    clear: f64,
+}
+
+/// The things that stand out most in a picture.
+fn things(p: &Small) -> Vec<Thing> {
+    const SAME: f32 = 0.13;
+    // smaller or paler, it isn't what people look at
+    const SIZE: f64 = 0.15;
+    const CLEAR: f64 = 0.4;
+    const KEPT: usize = 4;
+    let off = |a: [f32; 3], b: [f32; 3]| (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>().sqrt();
+    let (w, h) = (p.w, p.h);
+    let mut of = vec![usize::MAX; w * h];
+    let mut found = Vec::new();
+    for start in 0..w * h {
+        if of[start] != usize::MAX {
+            continue;
+        }
+        let (mut open, mut all, mut sum) = (vec![start], Vec::new(), [0f64; 3]);
+        of[start] = start;
+        while let Some(i) = open.pop() {
+            all.push(i);
+            (0..3).for_each(|k| sum[k] += f64::from(p.px[i][k]));
+            let mean: [f32; 3] = std::array::from_fn(|k| (sum[k] / all.len() as f64) as f32);
+            let (x, y) = (i % w, i / w);
+            for j in [(x > 0).then(|| i - 1), (x + 1 < w).then(|| i + 1), (y > 0).then(|| i - w), (y + 1 < h).then(|| i + w)].into_iter().flatten() {
+                if of[j] == usize::MAX && off(p.px[j], mean) < SAME {
+                    of[j] = start;
+                    open.push(j);
+                }
+            }
+        }
+        let share = all.len() as f64 / (w * h) as f64;
+        if !(0.006..0.35).contains(&share) {
+            continue;
+        }
+        let range = |v: &dyn Fn(usize) -> usize| all.iter().map(|i| v(*i)).fold((usize::MAX, 0), |(a, b), v| (a.min(v), b.max(v)));
+        let ((left, right), (top, bottom)) = (range(&|i| i % w), range(&|i| i / w));
+        // cut off at the edge, its shape is not known
+        if left == 0 || top == 0 || right + 1 == w || bottom + 1 == h {
+            continue;
+        }
+        let (wide, high) = ((right - left + 1) as f64, (bottom - top + 1) as f64);
+        if (all.len() as f64) < 0.45 * wide * high || !(0.25..4.0).contains(&(high / wide)) {
+            continue;
+        }
+        let colour = sum.map(|v| v / all.len() as f64);
+        // how far the colour is from what lies around it
+        let around: Vec<f64> = (0..32)
+            .map(|k| {
+                let turn = f64::from(k) / 32.0 * std::f64::consts::TAU;
+                let x = ((left + right) as f64 / 2.0 + turn.cos() * (wide / 2.0 + 3.0) * 1.1).clamp(0.0, w as f64 - 1.0) as usize;
+                let y = ((top + bottom) as f64 / 2.0 + turn.sin() * (high / 2.0 + 3.0) * 1.1).clamp(0.0, h as f64 - 1.0) as usize;
+                f64::from(off(p.px[y * w + x], colour.map(|v| v as f32)))
+            })
+            .collect();
+        let clear = around.iter().sum::<f64>() / around.len() as f64;
+        let size = (all.len() as f64).sqrt() / h as f64;
+        if clear < CLEAR || size < SIZE {
+            continue;
+        }
+        let mut form = [0.0; FORM * FORM];
+        for i in &all {
+            // a small thing has fewer pixels than parts, so each is spread over what it covers
+            for k in 0..4 {
+                let part = |at: usize, long: f64, half: usize| (((at as f64 + 0.25 + 0.5 * half as f64) / long * FORM as f64) as usize).min(FORM - 1);
+                form[part(i / w - top, high, k / 2) * FORM + part(i % w - left, wide, k % 2)] += (FORM * FORM) as f64 / (4.0 * wide * high);
+            }
+        }
+        found.push(Thing { at: [((left + right + 1) as f64) / 2.0 / w as f64, ((top + bottom + 1) as f64) / 2.0 / h as f64], size, tall: high / wide, form: form.map(|v| v.min(1.0)), colour, clear });
+    }
+    found.sort_by(|a, b| (b.clear * b.size.sqrt()).total_cmp(&(a.clear * a.size.sqrt())));
+    found.truncate(KEPT);
+    found
+}
+
+/// The two things that are most alike, from 0 to 1, and the framing that lays one over the other.
+fn same_thing(here: &[Thing], there: &[Thing]) -> Option<(f64, f64, [f64; 2])> {
+    let near = |off: f64, most: f64| (1.0 - off.abs() / most).max(0.0);
+    here.iter()
+        .flat_map(|a| there.iter().map(move |b| (a, b)))
+        .filter_map(|(a, b)| {
+            let zoom = (a.size / b.size).clamp(1.0, ZOOMS[ZOOMS.len() - 1]);
+            let room = (zoom - 1.0) / 2.0;
+            let shift: [f64; 2] = std::array::from_fn(|k| (a.at[k] - 0.5 - (b.at[k] - 0.5) * zoom).clamp(-room, room));
+            let left = (0..2).map(|k| (a.at[k] - 0.5 - (b.at[k] - 0.5) * zoom - shift[k]).powi(2)).sum::<f64>().sqrt();
+            let colour = (0..3).map(|k| (a.colour[k] - b.colour[k]).powi(2)).sum::<f64>().sqrt();
+            let parts = [near(colour, 0.35), near((a.tall / b.tall).ln(), 0.6), near(a.form.iter().zip(&b.form).map(|(a, b)| (a - b).abs()).sum::<f64>() / a.form.len() as f64, 0.25), near(left, 0.15), near((a.size / b.size / zoom).ln(), 0.4)];
+            let least = parts.iter().copied().fold(1.0, f64::min);
+            let rate = (least + parts.iter().sum::<f64>() / parts.len() as f64) / 2.0 * (a.clear.min(b.clear) / 0.55).min(1.0) * (a.size / 0.25).min(1.0);
+            (least > 0.2).then_some((rate, zoom, shift))
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+}
+
 impl Engine {
     /// The list for the person and the AI.
     pub async fn matches_of(self: &Arc<Self>, clip: u64) -> Result<Value> {
@@ -220,6 +329,7 @@ impl Engine {
         let apart = Tick((0.12 * TICKS_PER_SECOND) as i64);
         let going = movement(&shown((end - apart).max(clip.start))?, &last);
         let look = Look::new(&last);
+        let stands = things(&last);
 
         // the part of the material that this clip already shows
         let used = |item: u64, second: f64| {
@@ -240,7 +350,7 @@ impl Engine {
             let shape = project.source_size(ItemId(item)).unwrap_or((1, 1));
             small(&project, ItemId(item), Tick(ticks(second)), &cover(shape, wide), w * 3 / 2, h * 3 / 2, &provider)
         };
-        let mut found: Vec<(f64, f64, f64, f64, [f64; 2], u64, f64)> = Vec::new();
+        let mut found: Vec<(f64, f64, f64, f64, [f64; 2], u64, f64, &'static str)> = Vec::new();
         for (i, part) in moments.chunks(16).enumerate() {
             if seeing::stopped() {
                 return Err(AppError::stopped());
@@ -248,7 +358,14 @@ impl Engine {
             let pictures = part.iter().map(|(item, second)| Ok((read(*item, *second)?, *item, *second))).collect::<Result<Vec<_>>>()?;
             found.par_extend(pictures.par_iter().map(|(p, item, second)| {
                 let (rate, shape, colour, zoom, shift) = best_framing(&look, p, w, h);
-                (rate, shape, colour, zoom, shift, *item, *second)
+                // the same thing in front of another background is the best match of all
+                match same_thing(&stands, &things(p)).map(|(same, zoom, shift)| (0.5 + 0.45 * same, zoom, shift)) {
+                    Some((better, zoom, shift)) if better > rate && better > 0.7 => {
+                        let other = Look::new(&p.framed(zoom, shift, w, h));
+                        (better, look.shape(&other), look.colours(&other), zoom, shift, *item, *second, "one thing")
+                    }
+                    _ => (rate, shape, colour, zoom, shift, *item, *second, "whole picture"),
+                }
             }));
             working.at((i * 16) as f64 / moments.len() as f64);
         }
@@ -257,7 +374,7 @@ impl Engine {
         found.sort_by(|a, b| b.0.total_cmp(&a.0));
         // only the best are worth a look at how they move
         let mut kept: Vec<Match> = Vec::new();
-        for (rate, shape, colour, zoom, shift, item, second) in found {
+        for (rate, shape, colour, zoom, shift, item, second, shares) in found {
             if kept.len() >= SHOWN * 3 {
                 break;
             }
@@ -270,7 +387,7 @@ impl Engine {
             let movement = together(&going, &moving);
             let percent = |v: f64| (v * 100.0).round();
             let name = project.item(ItemId(item)).map(|i| i.name.clone()).unwrap_or_default();
-            kept.push(Match { item, name, second: round(second), alike: percent(rate * 0.85 + movement * 0.15), shape: percent(shape), colour: percent(colour), movement: percent(movement), zoom, shift: shift.map(round) });
+            kept.push(Match { item, name, second: round(second), alike: percent(rate * 0.85 + movement * 0.15), shape: percent(shape), colour: percent(colour), movement: percent(movement), shares, zoom: round(zoom), shift: shift.map(|v| (v.abs().min((round(zoom) - 1.0) / 2.0) * 1000.0).floor() / 1000.0 * v.signum()) });
         }
         kept.sort_by(|a, b| b.alike.total_cmp(&a.alike));
         kept.truncate(SHOWN);
@@ -395,6 +512,26 @@ mod tests {
         // stripes are no disc
         let stripes = Small { w: 144, h: 81, px: (0..144 * 81).map(|i| [if i % 144 / 9 % 2 == 0 { 0.9 } else { 0.1 }; 3]).collect() };
         assert!(best_framing(&look, &stripes, w, h).1 < small.1 - 0.2);
+    }
+
+    #[test]
+    fn the_same_thing_is_found_in_front_of_another_background() {
+        // an orange ball over stripes, and one over a checked floor, smaller and higher
+        let ball = |w: usize, h: usize, x: f64, y: f64, r: f64, checked: bool, colour: [f32; 3]| {
+            let mut p = disc(w, h, x, y, r);
+            for (i, c) in p.px.iter_mut().enumerate() {
+                let back = if checked { (i % w / 7 + i / w / 7) % 2 == 0 } else { i % w / 5 % 2 == 0 };
+                *c = if c[0] > 0.5 { colour } else if back { [0.1, 0.2, 0.4] } else { [0.4, 0.45, 0.6] };
+            }
+            p
+        };
+        let orange = [1.0, 0.55, 0.1];
+        let here = things(&ball(96, 54, 0.5, 0.45, 0.2, false, orange));
+        let (rate, zoom, shift) = same_thing(&here, &things(&ball(144, 81, 0.42, 0.42, 0.15, true, orange))).unwrap();
+        assert!(rate > 0.7 && (zoom - 1.33).abs() < 0.08 && (shift[0] - 0.107).abs() < 0.02, "{rate} {zoom} {shift:?}");
+        // a green one is something else, and a floor alone is nothing
+        assert!(same_thing(&here, &things(&ball(144, 81, 0.42, 0.42, 0.15, true, [0.1, 0.8, 0.2]))).is_none());
+        assert!(same_thing(&here, &things(&ball(144, 81, 0.42, 0.42, 0.0, true, orange))).is_none());
     }
 
     #[test]

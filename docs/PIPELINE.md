@@ -202,7 +202,7 @@ Code: `captions.rs`, `design.rs`, `recipes.rs`, `joins.rs`, `matches.rs`, `clean
 | `GET /api/audio?start=&seconds=` | Seconds, 10 at most | WAV, 48 kHz stereo |
 | `GET /api/scopes?t=`, `measure_colour` | A moment | Brightness, red, green, blue and saturation |
 | `look`, `compare` | Moments; `versions_ago` for an earlier version | Pictures; before and after the AI's last edit, or then and now with every difference |
-| `listen` | `{start, seconds}` | Loudness and peaks for each half second |
+| `listen` | `{start, seconds, every}` | Loudness and peaks for each half second, or finer with `every` |
 
 ## 7. Check before the export
 

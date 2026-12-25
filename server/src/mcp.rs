@@ -180,7 +180,7 @@ impl Tools {
             }
             "listen" => {
                 let part: Part = read(args)?;
-                text(&engine.sound_levels(part.start, part.seconds).await?)
+                text(&engine.sound_levels(part.start, part.seconds, part.every).await?)
             }
             "find_beats" => text(&engine.beats(read::<Item>(args)?.item).await?),
             "find_footage" => text(&engine.find_footage(read::<Search>(args)?.search).await?),
@@ -447,6 +447,7 @@ struct Moment {
 struct Part {
     start: f64,
     seconds: f64,
+    every: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -664,8 +665,8 @@ While get_project says pictureLocked, footage can't be cut, moved, added or remo
             json!({"seconds": {"type": "array", "items": {"type": "number"}}, "item": {"type": "integer"}}), &["seconds"], false),
         tool("measure_colour", "Exact brightness and colour readings at one moment: red, green and blue levels, clipping and overall tint. Use it to match shots and to check a colour change. With `area` it also reads one spot alone, such as a white wall, a face or the space behind a text: `look` first to find it.",
             json!({"second": {"type": "number"}, "area": {"type": "object", "description": "From 0 to 1, from the top left corner", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"}, "height": {"type": "number"}}, "required": ["x", "y", "width", "height"]}}), &["second"], false),
-        tool("listen", "How loud the finished sound is every half second, and its tone: the level of rumble, warmth, middle, clarity and air in the loud parts and in the pauses. Shows silence, clipping, hum, a dull voice and music that covers speech. It can't judge how the sound feels.",
-            json!({"start": {"type": "number"}, "seconds": {"type": "number"}}), &["start", "seconds"], false),
+        tool("listen", "How loud the finished sound is every half second, or finer with `every` to find where a word ends or a hit lands in one call, and its tone: the level of rumble, warmth, middle, clarity and air in the loud parts and in the pauses. Shows silence, clipping, hum, a dull voice and music that covers speech. It can't judge how the sound feels.",
+            json!({"start": {"type": "number"}, "seconds": {"type": "number"}, "every": {"type": "number", "minimum": 0.01, "maximum": 0.5, "description": "Seconds between readings. 0.02 over one or two seconds shows the edges of words. Without it, 0.5 with the tone."}}), &["start", "seconds"], false),
         tool("find_beats", "The beat times and tempo of a piece of music.", item.clone(), &["item"], false),
         tool("find_footage", "Search all footage for a moment: in the notes about what each shot shows, in the spoken words and in the file names. Gives the material and the second, and names the files nobody has looked at yet. Use it to find B-roll for a sentence.",
             json!({"search": {"type": "string", "description": "A few plain words, such as: hands dough close-up"}}), &["search"], false),
