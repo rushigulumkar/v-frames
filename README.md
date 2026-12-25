@@ -132,6 +132,7 @@ v-frames stands on other people's work. Thank you to all of them.
 | [Tokio](https://tokio.rs), [axum](https://github.com/tokio-rs/axum), [tower-http](https://github.com/tower-rs/tower-http) | The server | MIT |
 | [Rust](https://www.rust-lang.org), [Serde](https://serde.rs), [reqwest](https://github.com/seanmonstar/reqwest), [image](https://github.com/image-rs/image) | The server | MIT or Apache-2.0 |
 | [wgpu](https://wgpu.rs) | Drawing on the graphics card | MIT or Apache-2.0 |
+| [oxideav-mpeg4video](https://github.com/OxideAV/oxideav-mpeg4video) by Mark Karpelès | Reading old DivX and Xvid videos | MIT |
 | [Anthropic's library for Rust](https://crates.io/crates/anthropic) | Talking to Claude | Apache-2.0 |
 | [Next.js](https://nextjs.org), [React](https://react.dev) | The web app | MIT |
 | [TypeScript](https://www.typescriptlang.org) | The web app's language | Apache-2.0 |

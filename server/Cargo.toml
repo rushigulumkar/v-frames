@@ -31,9 +31,14 @@ wgpu = { version = "30", features = ["wgsl", "metal", "vulkan", "dx12"] }
 filmcraft-render = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
 # Reading media files.
 filmcraft-media = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+# Old kinds of video the engine has no picture for: see src/old_video.rs.
+filmcraft-codecs = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-frame = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+filmcraft-isobmff = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+oxideav-mpeg4video = "0.1.12"
 # Beat analysis and loudness measuring.
 filmcraft-audio-dsp = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
-craft-media = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa", default-features = false, features = ["mpegts", "mxf", "ogg"] }
+craft-media = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa", default-features = false, features = ["avi", "mpegts", "mxf", "ogg"] }
 # Dictation, with the engine's own speech models.
 craft-asr = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
 

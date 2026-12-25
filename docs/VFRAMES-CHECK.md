@@ -207,7 +207,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | F68 | Blend Modes | **Yes** | All commands and the AI tool: blend mode in the opacity setting | No field in the Clip panel yet | 1 |
 | F69 | Light Wrap | **Yes** | Added with a new background (`remove_background`); Effects tab: Light Wrap | Makes no contact shadow | 3 |
 | F70 | Mask Feathering & Edge Choke | **Yes** | All commands: mask feather and expansion; key effects | Nothing known | 1 |
-| F71 | Clean Plate, Object/Rig Removal & Screen Replacement | Partial | Effects tab: take out something small that stands still, by filling its place or from a moment without it, also with a moving camera (`remove_thing`); Clone, Corner Pin | Not for things that move or change shape. People who walk in front are covered by the patch, and it names the seconds. A new picture on a screen is placed by hand | 3 |
+| F71 | Clean Plate, Object/Rig Removal & Screen Replacement | Partial | Effects tab: take out something small that stands still, by filling its place or from a moment without it, also with a moving camera (`remove_thing`); Clone, Corner Pin | Not for things that move or change shape. People who walk in front are covered by the patch, and it names the seconds. A new picture on a screen is placed with `on_surface` (F26), without its light and reflections | 3 |
 | F72 | Spatial & Temporal Denoising | **Yes** | Effects tab: Noise Reduction Across Frames, and single-frame noise reduction | Noise stays where things move fast | 2 |
 | F73 | Midtone Detail & Selective Sharpening | **Yes** | Effects tab: Sharpen, Unsharp Mask | Nothing known | 2 |
 

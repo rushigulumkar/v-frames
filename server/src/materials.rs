@@ -7,7 +7,8 @@ use filmcraft_audio_dsp::remix;
 use filmcraft_engine::project::ItemId;
 use filmcraft_engine::render;
 use filmcraft_engine::time::Tick;
-use filmcraft_engine::{EngineError, Session};
+use filmcraft_engine::{EngineError, MediaPool, Session};
+use filmcraft_media::{FrameRequest, SharedSource};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -70,7 +71,16 @@ impl Kind {
     }
 }
 
-/// Add one file to the project as `kind`. A file of the wrong type is taken out again.
+/// Whether the pictures of this video can really be read. For one that can't be, the engine gives a
+/// card of its own as if all were well, and only its list of unreadable files tells. The first
+/// picture can be damaged when the rest is fine.
+pub fn has_picture(media: &MediaPool, item: ItemId, video: &SharedSource) -> bool {
+    let times = [0, video.info().duration.0 / 2];
+    times.into_iter().any(|time| video.video_frame(FrameRequest { time: Tick(time), scale: 0.1 }).is_ok() && media.offline_status(item).is_none())
+}
+
+/// Add one file to the project as `kind`. A file of the wrong type, or one without a picture that
+/// can be shown, is taken out again.
 pub fn import(s: &mut Session, path: &Path, kind: Kind) -> Result<Value> {
     let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
     let found = s.edit_group(&format!("Add {name}"), |s| {
@@ -86,6 +96,14 @@ pub fn import(s: &mut Session, path: &Path, kind: Kind) -> Result<Value> {
         let engine_type = s.project.item(ItemId(id)).map(|i| i.type_label()).unwrap_or_default();
         if !kind.fits(engine_type) {
             return Err(EngineError::Other(format!("{name} is not {}, so it was not added to {}", kind.wanted(), kind.bin())));
+        }
+        if engine_type == "Movie"
+            && let Some(video) = s.source(ItemId(id))
+            && !has_picture(&s.media, ItemId(id), &video)
+        {
+            return Err(EngineError::Other(format!(
+                "{name} was not added: v-frames can't show this kind of video. Change it to an MP4 file with H.264 video, for example with the free app HandBrake, then add the new file."
+            )));
         }
         Ok(id)
     })?;

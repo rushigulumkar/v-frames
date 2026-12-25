@@ -71,6 +71,16 @@ AI tool: `get_project`. Code: `server/src/engine.rs`.
 
 **How it works.** Each kind has its own folder in `data/media` and its own bin in the project, so a reference video can never be mistaken for footage. The file is opened when it is added. One that can't be read, or is of the wrong kind, is refused and removed again.
 
+**Which video files work.** The kind of video inside a file matters more than the ending of its name:
+
+| File | Video inside that works |
+| --- | --- |
+| `.mp4`, `.mov` | H.264, H.265, AV1, VP9, ProRes, DNxHD and DNxHR, Motion JPEG, MPEG-1, MPEG-2, MPEG-4 part 2 (DivX, Xvid) |
+| `.mkv`, `.webm` | H.264, H.265, AV1, VP8, VP9, ProRes, Motion JPEG, MPEG-1, MPEG-2 |
+| `.avi` | H.264, H.265, Motion JPEG, MPEG-1, MPEG-2, MPEG-4 part 2 (DivX, Xvid), and video that isn't compressed |
+
+A video whose picture can't be shown is refused, and the message says what to change it to: an MP4 file with H.264 video. Old AVI files with DivX 3, Cinepak, DV or Windows Media video are among these. Code: `old_video.rs`.
+
 | Address | In | Out |
 | --- | --- | --- |
 | `POST /api/materials/{kind}?name=clip.mp4` | The file itself as the body. Kinds: `video`, `image`, `reference`, `voiceover`, `music`, `sound` | `{item, name, kind}` |

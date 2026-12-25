@@ -25,6 +25,7 @@ mod materials;
 mod mcp;
 mod models;
 mod notes;
+mod old_video;
 mod past;
 mod policy;
 mod programs;

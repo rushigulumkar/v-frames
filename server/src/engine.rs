@@ -187,6 +187,7 @@ impl Engine {
             std::fs::create_dir_all(dir)?;
         }
         let cut_off = clear_half_export(&folders);
+        crate::old_video::register();
         filmcraft_engine::render::maps::keep_in(crate::seeing::folder(data));
         let mut session = Session::default();
         session.presets.set_dir(data);
@@ -256,7 +257,8 @@ impl Engine {
 
     /// Whether the pictures of this video can really be read. Some files open and still have none.
     pub fn can_see(&self, item: u64) -> bool {
-        self.source(item).is_ok_and(|v| v.video_frame(filmcraft_media::FrameRequest { time: Tick(0), scale: 0.1 }).is_ok())
+        let media = self.lock().media.clone();
+        self.source(item).is_ok_and(|video| crate::materials::has_picture(&media, ItemId(item), &video))
     }
 
     /// Show how far something slow is, until the result is dropped.
