@@ -19,12 +19,12 @@ use std::time::{Duration, Instant};
 use anthropic::types::beta::messages::BetaMessageParam;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::Notify;
+use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::engine::{Engine, clean_name};
 use crate::error::{AppError, Result};
-use crate::mcp::{self, Tools};
+use crate::mcp::{self, Line, Tools};
 use crate::{programs, skills};
 use process::{Program, asks};
 pub use services::Change;
@@ -230,10 +230,10 @@ struct Job {
 }
 
 impl Agent {
-    pub fn new(engine: Arc<Engine>, tools: Arc<Tools>, port: u16) -> Arc<Self> {
+    pub fn new(engine: Arc<Engine>, tools: Arc<Tools>, lines: UnboundedReceiver<Line>, port: u16) -> Arc<Self> {
         let services = Services::open(&engine.folders.data);
         let agent = Arc::new(Self { engine, port, chat: Mutex::default(), tools, services, memory: tokio::sync::Mutex::default(), answered: AtomicU64::default(), limits: Default::default() });
-        tokio::spawn(keep_edits(agent.engine.subscribe(), Arc::downgrade(&agent)));
+        tokio::spawn(keep_lines(lines, Arc::downgrade(&agent)));
         agent
     }
 
@@ -435,15 +435,14 @@ impl Agent {
         tokio::spawn(async move {
             let job = Job { project: project.clone(), tool, session, text };
             let ended = tokio::select! {
-                ended = agent.run(job.clone(), &with, &earlier) => ended,
-                () = tokio::time::sleep(MAX_TIME) => Err(AppError::internal("This took too long, so it was stopped. Look at what is done so far, then tell the assistant how to go on.")),
-                () = stop.notified() => {
-                    agent.add(&job.project, json!({"from": "note", "text": "Stopped"}));
-                    Ok(())
-                }
+                ended = agent.run(job.clone(), &with, &earlier) => ended.err().map(|e| json!({"from": "problem", "text": tool.explain(&e.message)})),
+                () = tokio::time::sleep(MAX_TIME) => Some(json!({"from": "problem", "text": "This took too long, so it was stopped. Look at what is done so far, then tell the assistant how to go on."})),
+                () = stop.notified() => Some(json!({"from": "note", "text": "Stopped"})),
             };
-            if let Err(e) = ended {
-                agent.add(&job.project, json!({"from": "problem", "text": tool.explain(&e.message)}));
+            // an AI that was cut off didn't wait for the line of its last edit
+            agent.tools.write(None).await;
+            if let Some(line) = ended {
+                agent.add(&job.project, line);
             }
             let _ = agent.engine.measure_video().await;
             {
@@ -578,22 +577,15 @@ impl Agent {
 }
 
 /// Every edit an AI makes, and every lesson it learned about the person, becomes a line in the chat, also when the AI is connected from outside.
-async fn keep_edits(mut events: broadcast::Receiver<Value>, agent: Weak<Agent>) {
-    loop {
-        let event = match events.recv().await {
-            Ok(event) => event,
-            Err(RecvError::Lagged(_)) => continue,
-            Err(RecvError::Closed) => return,
-        };
+async fn keep_lines(mut lines: UnboundedReceiver<Line>, agent: Weak<Agent>) {
+    while let Some((line, kept)) = lines.recv().await {
         let Some(agent) = agent.upgrade() else { return };
-        let line = match event["type"].as_str() {
-            Some("edited") => json!({"from": "edit", "edit": event["edit"]}),
-            Some("learned") => json!({"from": "learned", "lessons": event["lessons"]}),
-            _ => continue,
-        };
-        if let Ok(project) = agent.follow_project().await {
+        if let Some(line) = line
+            && let Ok(project) = agent.follow_project().await
+        {
             agent.add(&project, line);
         }
+        let _ = kept.send(());
     }
 }
 
@@ -730,6 +722,7 @@ fn first_message(tool: Tool, earlier: &str, text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::NewProject;
 
     #[test]
     fn a_tool_that_joins_later_reads_what_was_said() {
@@ -738,6 +731,41 @@ mod tests {
         assert!(text.starts_with(mcp::GUIDE));
         assert!(text.contains("Person: Make it shorter\nAssistant: Done"));
         assert!(text.ends_with("The person says:\nAdd music"));
+    }
+
+    #[tokio::test]
+    async fn what_an_ai_did_is_in_the_chat_before_it_says_more() {
+        let data = std::env::temp_dir().join(format!("vframes-lines-{}", std::process::id()));
+        let engine = Engine::open(&data).unwrap();
+        engine.new_project(NewProject { name: "Reel".into(), width: 1080, height: 1920, fps: 30.0 }).await.unwrap();
+        let (tools, lines) = Tools::new(engine.clone());
+        let agent = Agent::new(engine.clone(), tools.clone(), lines, 0);
+        let chat = || agent.chat().saved.messages.iter().map(|m| m["from"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+
+        // from outside, without a message in the chat: the line is there when the tool answers
+        let version = engine.with(|s| Ok(crate::engine::version(s))).await.unwrap();
+        let title = json!({"id": "graphics.newText", "params": {"text": "Hello", "seconds": 2, "newClip": true}});
+        tools.call("edit", json!({"version": version, "label": "Add a title", "edits": [title]})).await.unwrap();
+        assert_eq!(chat(), ["edit"]);
+
+        // an AI that answers at once
+        let job = Job { project: "Reel".into(), tool: Tool::Codex, session: None, text: String::new() };
+        let lesson = json!({"kind": "like", "topic": "motion", "text": "Slow zooms", "said": []});
+        tools.call("learn_taste", json!({"lessons": [lesson]})).await.unwrap();
+        Turn::new(&agent, &job).take(Step::Says("Done".into())).unwrap();
+        assert_eq!(chat(), ["edit", "learned", "assistant"]);
+
+        // an AI that is stopped before its tool answers
+        tokio::select! {
+            biased;
+            () = tools.write(Some(json!({"from": "edit"}))) => panic!("it didn't wait"),
+            () = std::future::ready(()) => {}
+        }
+        assert_eq!(chat().len(), 3);
+        tools.write(None).await;
+        assert_eq!(chat()[3..], ["edit"]);
+        engine.close();
+        std::fs::remove_dir_all(&data).unwrap();
     }
 
     #[test]

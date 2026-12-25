@@ -98,10 +98,10 @@ async fn main() -> std::io::Result<()> {
     std::fs::create_dir_all(&data)?;
     let engine = Engine::open(&std::path::absolute(data)?)?;
     engine.open_last().await;
-    let tools = Arc::new(Tools::new(engine.clone()));
+    let (tools, lines) = Tools::new(engine.clone());
     let shared = Arc::new(Shared {
         engine: engine.clone(),
-        agent: Agent::new(engine.clone(), tools.clone(), PORT),
+        agent: Agent::new(engine.clone(), tools.clone(), lines, PORT),
         tools,
     });
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", PORT)).await?;
