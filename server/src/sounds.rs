@@ -279,4 +279,50 @@ mod tests {
         assert!(effects(&[]).add(&mut s).is_err() && effects(&[-1.0]).add(&mut s).is_err());
         std::fs::remove_file(file).unwrap();
     }
+
+    #[test]
+    fn a_repeated_sound_keeps_its_level_and_blends() {
+        use crate::recipes::{Recipe, run};
+        let mut s = Session::default();
+        s.execute("file.newSequence", json!({"name": "Test", "width": 1080, "height": 1920, "fps": 30})).unwrap();
+        s.execute("graphics.newText", json!({"text": "Hi", "seconds": 9, "newClip": true})).unwrap();
+        let file = std::env::temp_dir().join(format!("vframes-repeat-{}.wav", std::process::id()));
+        std::fs::write(&file, wav(RATE, &[vec![0.1; RATE as usize * 4]])).unwrap();
+        let item = s.execute("file.import", json!({"paths": [file.to_string_lossy()]})).unwrap()["items"][0].as_u64().unwrap();
+        s.execute("timeline.place", json!({"item": item, "track": "A1", "time": 0})).unwrap();
+        let first = clips(&mut s, "audio").unwrap()[0].id;
+        s.execute("clip.audioGain", json!({"clips": [first], "mode": "set", "db": -20})).unwrap();
+        run(&mut s, None, Recipe::LoopSound { clip: first }).unwrap();
+        let all = s.execute("sequence.inspect", json!({})).unwrap();
+        let mut placed: Vec<(f64, f64, f64)> = Vec::new();
+        for clip in all["audio"].as_array().unwrap().iter().flat_map(|t| t["items"].as_array().unwrap()) {
+            let seconds = |key: &str| clip[key].as_f64().unwrap() / TICKS_PER_SECOND;
+            placed.push((seconds("start"), seconds("end"), clip["gainDb"].as_f64().unwrap()));
+        }
+        placed.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(placed, [(0.0, 4.0, -20.0), (3.5, 7.5, -20.0), (7.0, 9.0, -20.0)]);
+        let fades = all["audio"].as_array().unwrap().iter().map(|t| t["transitions"].as_array().map_or(0, Vec::len)).sum::<usize>();
+        assert_eq!(fades, 6, "each end of each piece fades");
+        assert!(run(&mut s, None, Recipe::LoopSound { clip: first }).is_err(), "it is not repeated on top of its own copies");
+        std::fs::remove_file(file).unwrap();
+    }
+
+    #[test]
+    fn touching_pieces_get_the_shortest_fade() {
+        use crate::recipes::{Recipe, run};
+        let mut s = Session::default();
+        s.execute("file.newSequence", json!({"name": "Test", "width": 1080, "height": 1920, "fps": 30})).unwrap();
+        let file = std::env::temp_dir().join(format!("vframes-cuts-{}.wav", std::process::id()));
+        std::fs::write(&file, wav(RATE, &[vec![0.1; RATE as usize * 9]])).unwrap();
+        let item = s.execute("file.import", json!({"paths": [file.to_string_lossy()]})).unwrap()["items"][0].as_u64().unwrap();
+        let second = TICKS_PER_SECOND as i64;
+        for (at, from) in [(0, 1), (2, 5)] {
+            s.execute("timeline.place", json!({"item": item, "track": "A1", "time": at * second, "sourceIn": from * second, "duration": 2 * second})).unwrap();
+        }
+        run(&mut s, None, Recipe::SmoothSoundCuts).unwrap();
+        let all = s.execute("sequence.inspect", json!({})).unwrap();
+        let frames: Vec<i64> = all["audio"][0]["transitions"].as_array().unwrap().iter().map(|t| t["duration"].as_i64().unwrap() * 30 / second).collect();
+        assert_eq!(frames, [3, 1, 3]);
+        std::fs::remove_file(file).unwrap();
+    }
 }

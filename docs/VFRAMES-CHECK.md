@@ -192,12 +192,12 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
 | F60 | Color Management & CST | **Yes** | Color Grading, with the engine's camera log conversions | No choice of camera on upload | 1 |
-| F61 | White Balance | **Yes** | Effects tab: Color Grading, temperature and tint | No automatic white balance | 1 |
+| F61 | White Balance | **Yes** | Effects tab: Color Grading, temperature and tint; the AI makes a white or grey spot neutral (`white_balance`) | No button or colour picker for it yet | 1 |
 | F62 | Shot Matching | **Yes** | All commands and the AI tool: Apply Match; the AI can measure colours | No button yet | 2 |
 | F63 | Color Density (Subtractive) vs. Saturation | **Yes** | Effects tab: Film Density, which protects skin; Color Grading curves | None | 3 |
 | F64 | Skin Tone Alignment & Qualifiers | **Yes** | Color Grading, HSL settings | No colour picker in the player | 2 |
 | F65 | Color Harmony & Split Toning | **Yes** | Color Grading, colour wheels | Shown as numbers, not wheels | 2 |
-| F66 | Video Scopes | **Yes** | Player: Colour graphs, with the red, green and blue levels and a histogram; the AI tool `measure_colour` | The colour circle is measured but not drawn | 1 |
+| F66 | Video Scopes | **Yes** | Player: Colour graphs, with the red, green and blue levels and a histogram; the AI tool `measure_colour`, for the whole picture or one area | The colour circle is measured but not drawn | 1 |
 | F67 | Debanding / Dithering | **Yes** | Effects tab: Light grain (`smooth_gradients`) | Nothing known | 2 |
 
 ### Compositing & Invisible Polish
@@ -216,9 +216,9 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
 | F74 | Micro Sound Effects | **Yes** | Six sounds made by v-frames, in Effects and as recipe `sound_effect`, which puts the peak on the moment; effects from words in Sounds; your own files in Materials | The built-in sounds are plain. Sounds from words need a graphics card with 8 GB and take about a minute each | 1 |
-| F75 | Ambience Beds & Foley | **Yes** | Clip panel: Repeat until the video ends (`loop_sound`); room tone; the ambience of a place from words in Sounds | Made ambience has one channel, so it isn't wide. There is no library | 2 |
+| F75 | Ambience Beds & Foley | **Yes** | Clip panel: Repeat until the video ends (`loop_sound`), at the same level and with blended joins; room tone; the ambience of a place from words in Sounds | Made ambience has one channel, so it isn't wide. There is no library | 2 |
 | F76 | Audio Ducking / Sidechain Compression | **Yes** | Effects tab: Lower the music under speech (`duck_music`) | Nothing known | 1 |
-| F77 | EQ | **Yes** | Effects tab: equalisers | Nothing known | 1 |
+| F77 | EQ | **Yes** | Effects tab: equalisers; the AI reads rumble, warmth, clarity and air with `listen` | The reading has six wide bands, so a single ringing note is not named | 1 |
 | F78 | Compression & Limiting | **Yes** | Effects tab: compressor, limiter | Nothing known | 1 |
 | F79 | De-Esser, De-Reverb & Voice Isolation | **Yes** | Effects tab, Person, depth, sound and clean-up: keep only the voice (`clean_voice`); Clip panel: Reduce noise; De-esser and De-reverb effects | Can't tell two speakers apart, and takes out music as well | 1 |
 | F80 | Micro-Fades & Crossfades | **Yes** | Effects tab: Tiny fades on every sound cut (`smooth_sound_cuts`) | Nothing known | 1 |

@@ -4,6 +4,7 @@ use filmcraft_engine::{EngineError, Session};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::balance;
 use crate::clean::{self, Patch};
 use crate::follow::Followed;
 use crate::joins::{self, Join, Pass};
@@ -71,6 +72,8 @@ pub enum Recipe {
     Controller { clips: Vec<u64> },
     /// These clips follow no controller any more.
     ReleaseController { clips: Vec<u64> },
+    /// Make something that should be white or grey neutral.
+    WhiteBalance { clips: Vec<u64>, second: f64, area: design::Area },
     /// Clips pop in with a slight overshoot, one after another.
     PopIn { clips: Vec<u64>, stagger_frames: i64 },
     LowerThird(design::LowerThird),
@@ -297,7 +300,6 @@ pub struct Clip {
     pub item: u64,
     pub start: i64,
     pub length: i64,
-    source: i64,
     pub scale: f64,
     linked: bool,
     pub track: usize,
@@ -346,9 +348,13 @@ pub fn run(s: &mut Session, version: Option<&str>, recipe: Recipe) -> Result<Val
         Recipe::DuckMusic => engine::change(s, version, "Lower music under speech", duck),
         Recipe::SmoothSoundCuts => engine::change(s, version, "Smooth every sound cut", |s| {
             let (mut smoothed, mut left_alone) = (0, 0);
-            for clip in clips(s, "audio")? {
-                for edge in ["in", "out"] {
-                    match s.execute("sequence.applyAudioTransition", json!({"clip": clip.id, "effect": "constant_power", "frames": 3, "edge": edge})) {
+            let all = clips(s, "audio")?;
+            for clip in &all {
+                for (edge, at) in [("in", clip.start), ("out", clip.start + clip.length)] {
+                    // where two pieces touch, the fade plays sound from beyond the cut: keep it too short for a stray word
+                    let touches = all.iter().any(|c| c.track == clip.track && if edge == "in" { c.start + c.length == at } else { c.start == at });
+                    let frames = if touches { 1 } else { 3 };
+                    match s.execute("sequence.applyAudioTransition", json!({"clip": clip.id, "effect": "constant_power", "frames": frames, "edge": edge})) {
                         Ok(_) => smoothed += 1,
                         // a cut that already has a fade, or a clip shorter than the fade
                         Err(_) => left_alone += 1,
@@ -428,6 +434,7 @@ pub fn run(s: &mut Session, version: Option<&str>, recipe: Recipe) -> Result<Val
             s.execute("timeline.select", json!({"clips": ids}))?;
             s.execute("clip.nest", json!({"name": name}))
         }),
+        Recipe::WhiteBalance { clips, second, area } => engine::change(s, version, "Balance the white", |s| balance::white(s, &clips, second, area)),
         Recipe::Controller { clips } => engine::change(s, version, "Add a controller", |s| controller::add(s, &clips)),
         Recipe::ReleaseController { clips } => engine::change(s, version, "Release from the controller", |s| controller::release(s, &clips)),
         Recipe::PopIn { clips: ids, stagger_frames } => engine::change(s, version, "Pop clips in", |s| {
@@ -601,21 +608,51 @@ fn loop_sound(s: &mut Session, id: u64) -> Step<Value> {
     const MOST: usize = 200;
     let sound = clips(s, "audio")?.into_iter().find(|c| c.id == id).ok_or_else(|| refuse("Choose a clip on a sound track"))?;
     let end = clips(s, "video")?.iter().map(|c| c.start + c.length).max().unwrap_or(0);
-    let track = format!("A{}", sound.track + 1);
-    let (mut at, mut made) = (sound.start + sound.length, Vec::new());
-    while at < end {
+    if sound.start + sound.length >= end {
+        return Err(refuse("This sound already reaches the end of the video"));
+    }
+    // each copy starts before the last one ends, and the two blend, so the join has no hole or bump
+    let rate = s.sequence_rate();
+    let frame = rate.tick_of(1).0.max(1);
+    let half_second = (crate::engine::TICKS_PER_SECOND / 2.0) as i64;
+    let blend = (half_second.min(sound.length / 4) / frame * frame).max(frame);
+    let step = sound.length - blend;
+    let first = format!("A{}", sound.track + 1);
+    let busy: Vec<usize> = clips(s, "audio")?.iter().filter(|c| c.id != id && c.start < end && c.start + c.length > sound.start).map(|c| c.track).collect();
+    if busy.contains(&sound.track) {
+        return Err(refuse("Something else is on this track later on. Move the sound to an empty track first"));
+    }
+    let tracks = s.execute("sequence.inspect", json!({}))?["audio"].as_array().map_or(0, Vec::len);
+    let mut second = (sound.track + 1..tracks).find(|t| !busy.contains(t)).map_or_else(|| "new".to_string(), |t| format!("A{}", t + 1));
+    let (mut at, mut made) = (sound.start + step, Vec::new());
+    while at + blend < end {
         if made.len() >= MOST {
             return Err(refuse("This sound is too short to repeat for the whole video"));
         }
-        let length = sound.length.min(end - at);
-        let placed = s.execute("timeline.place", json!({"item": sound.item, "track": track, "time": at, "sourceIn": sound.source, "duration": length, "video": false}))?;
-        made.push(placed["clips"][0].clone());
-        at += length;
+        let track = if made.len() % 2 == 0 { second.clone() } else { first.clone() };
+        // a copy keeps the level, the effects and the kind of sound
+        s.execute("timeline.move", json!({"moves": [{"clip": id, "track": track, "time": at}], "copy": true, "linked": false, "insert": false}))?;
+        let copy = clips(s, "audio")?.into_iter().find(|c| c.item == sound.item && c.start == at && c.id != id).ok_or_else(|| refuse("The sound could not be copied"))?;
+        second = if made.is_empty() { format!("A{}", copy.track + 1) } else { second };
+        if at + copy.length > end {
+            s.execute("timeline.trim", json!({"clip": copy.id, "edge": "out", "mode": "regular", "delta": end - at - copy.length, "linked": false}))?;
+        }
+        made.push(copy.id);
+        at += step;
     }
-    if made.is_empty() {
-        return Err(refuse("This sound already reaches the end of the video"));
+    let frames = (blend / frame).max(1);
+    let last = made.len();
+    for (i, clip) in std::iter::once(id).chain(made.iter().copied()).enumerate() {
+        for edge in ["in", "out"] {
+            // a fade that is already there stays
+            let outside = (i == 0 && edge == "in") || (i == last && edge == "out");
+            let faded = s.execute("sequence.applyAudioTransition", json!({"clip": clip, "effect": "constant_power", "frames": frames, "edge": edge}));
+            if !outside {
+                faded?;
+            }
+        }
     }
-    Ok(json!({"clips": made}))
+    Ok(json!({"clips": made, "blendSeconds": blend as f64 / crate::engine::TICKS_PER_SECOND}))
 }
 
 fn key(s: &mut Session, clip: &Clip, param: &str, time: i64, value: f64, ease: &str) -> Step<Value> {
@@ -648,7 +685,6 @@ fn clip(track: usize, c: &Value) -> Option<Clip> {
         item: c["item"].as_u64()?,
         start: c["start"].as_i64()?,
         length: c["duration"].as_i64()?,
-        source: c["sourceIn"].as_i64().unwrap_or(0),
         scale: motion.and_then(|m| number(m["params"]["scale"]["value"].as_str()?)).unwrap_or(100.0),
         linked: !c["link"].is_null(),
         track,

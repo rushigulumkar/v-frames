@@ -16,7 +16,7 @@ The voice sounds like the person standing in front of you, on any speaker.
 
 ## Look first
 
-1. `listen` for the level. Ask what the person hears: "muffled", "boomy", "sharp", "like in a box". Their words choose the band.
+1. `listen` over speech and pauses, and read `tone`. In a natural voice, compared with "middle" in the loud parts: "warmth" is within 3 dB, "clarity" is 7 to 11 dB lower, "low" is 4 to 10 dB lower and "rumble" at least 20 dB lower. What is far off is the fault. The person's words ("muffled", "boomy", "like in a box") must agree with it.
 2. Same microphone in all clips? Then one setting fits all. If not, one setting per microphone.
 
 ## Steps
@@ -25,6 +25,7 @@ The voice sounds like the person standing in front of you, on any speaker.
 2. Rumble: `hp_on` true and `hp_freq` at the values below.
 3. Boxy or muddy: use one band in the low middle: `b1_on` true, `b1_freq` 300, `b1_gain` −2 to −4, `b1_q` 1.
 4. Clarity: `b4_on` true, `b4_freq` 3000, `b4_gain` +1 to +3.
+   Then `listen` again and compare `tone`. If a band is still more than 3 dB off, correct by the rest of the difference. A strong fault needs more than the starting values.
 5. Sharp or hissing: lower 5 to 8 kHz slightly or use the `deesser` (F79). Don't boost clarity and then fight the hiss.
 6. Air, only on clean recordings: `high_on` true, `high_freq` 10000, `high_gain` +1 to +2.
 7. Quick alternative: `essentialSound.setType` "dialogue", then `essentialSound.set` with `key` "clarity.eqPreset" and "Balanced Voice", "Warm Voice", "Clear Muddiness" or "Soften Harshness". Use the preset or your own bands, not both.
@@ -48,15 +49,15 @@ The voice sounds like the person standing in front of you, on any speaker.
 
 ## Check
 
-`listen` before and after for the level. Then ask the person to compare one sentence on headphones and on a phone speaker, and give the exact seconds.
+`listen` before and after: `tone` is closer to a natural voice, and the level is the same. Then ask the person to compare one sentence on headphones and on a phone speaker, and give the exact seconds.
 
 ## Limits today
 
-You get no frequency reading, only loudness. The choice of bands rests on the person's description and careful standard values.
+`tone` shows six wide bands, not a single ringing note. Music or noise under the voice changes the reading, so measure the voice alone.
 
 ## Done when
 
-Rumble is removed, no change is larger than about 5 dB without a reason, all clips from one microphone match, and the person has heard it.
+Rumble is removed, no change is larger than about 5 dB unless `tone` asks for it, all clips from one microphone match, and the person has heard it.
 
 ## Related skills
 

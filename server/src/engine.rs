@@ -521,6 +521,22 @@ impl Engine {
         .map_err(AppError::internal)?
     }
 
+    /// The colour of one part of the picture, or of all of it, without captions.
+    pub async fn spot(self: &Arc<Self>, time: i64, area: Option<crate::design::Area>) -> Result<Value> {
+        let engine = self.clone();
+        let _turn = self.renders.acquire().await.map_err(AppError::internal)?;
+        tokio::task::spawn_blocking(move || {
+            let (project, provider, id, t) = {
+                let s = engine.lock();
+                let id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
+                (s.project.clone(), s.media.provider(s.project.clone(), s.services.clone()), id, s.sequence_rate().snap(Tick(time.max(0))))
+            };
+            Ok(crate::balance::read(&render::render_sequence(&project, id, t, RenderOptions { scale: 0.5, ..Default::default() }, &provider), area))
+        })
+        .await
+        .map_err(AppError::internal)?
+    }
+
     /// A small picture of one media file.
     pub async fn thumbnail(self: &Arc<Self>, item: u64, time: i64) -> Result<Vec<u8>> {
         self.apart(move |engine| {
@@ -564,6 +580,7 @@ impl Engine {
             const STEP: f64 = 0.5;
             let seconds = seconds.clamp(STEP, 120.0);
             let mut readings = Vec::new();
+            let mut tones = Vec::new();
             let mut at = 0.0;
             while at < seconds {
                 let part = (seconds - at).min(10.0);
@@ -579,11 +596,13 @@ impl Engine {
                         count += 1;
                     }
                     let time = start + at + from as f64 / f64::from(rate);
+                    let parts: Vec<&[f32]> = channels.iter().map(|c| &c[from..to]).collect();
+                    tones.push((decibels((sum / count.max(1) as f64).sqrt()), crate::tone::bands(&parts, rate)));
                     readings.push(json!({"second": round(time), "averageDb": decibels((sum / count.max(1) as f64).sqrt()), "peakDb": decibels(f64::from(peak))}));
                 }
                 at += part;
             }
-            Ok(json!({"every": STEP, "silenceIsBelowDb": -45, "clippingIsAtDb": 0, "readings": readings}))
+            Ok(json!({"every": STEP, "silenceIsBelowDb": -45, "clippingIsAtDb": 0, "readings": readings, "tone": crate::tone::summary(&tones)}))
         })
         .await
         .map_err(AppError::internal)?
@@ -1025,12 +1044,28 @@ fn run_edits(s: &mut Session, request: EditRequest, check: impl Fn(&Value) -> st
         for (i, edit) in request.edits.iter().enumerate() {
             let result = with_results(&edit.params, &results)
                 .and_then(|params| check(&params).map(|()| params))
+                .and_then(|params| known_choice(&edit.id, &params).map(|()| params))
                 .and_then(|params| s.execute(&edit.id, object(params)).map_err(|e| e.to_string()))
                 .map_err(|e| EngineError::Other(format!("Edit {} ({}) failed, so nothing was changed: {e}", i + 1, edit.id)))?;
             results.push(result);
         }
         Ok(json!(results))
     })
+}
+
+/// The engine takes any number for a setting with fixed choices and then uses the last one, so a
+/// hum filter asked for 50 (Hz) quietly works at 60.
+fn known_choice(id: &str, params: &Value) -> std::result::Result<(), String> {
+    use filmcraft_engine::project::{ParamKind, effect_defs};
+    let (Some(effect), Some(param), Some(value)) = (params["effect"].as_str(), params["param"].as_str(), params["value"].as_u64()) else { return Ok(()) };
+    if id != "effects.setParam" || !params["mask"].is_null() {
+        return Ok(());
+    }
+    let setting = effect_defs().iter().find(|e| e.id == effect).and_then(|e| e.params.iter().find(|p| p.id == param));
+    match setting.map(|p| &p.kind) {
+        Some(ParamKind::Choice(names)) if value >= names.len() as u64 => Err(format!("`{param}` is a choice. Send one of these names: {}", names.join(", "))),
+        _ => Ok(()),
+    }
 }
 
 pub const LOCKED: &str = "The picture is locked, so no cut, clip or length of footage can change. Colour, effects, titles, captions and sound still can. Only the person can unlock it, with Unlock picture above the timeline.";
@@ -1305,6 +1340,14 @@ mod tests {
 
     fn text(params: Value) -> Edit {
         Edit { id: "graphics.newText".into(), params }
+    }
+
+    #[test]
+    fn a_choice_that_does_not_exist_is_refused_with_its_names() {
+        let set = |value: Value| known_choice("effects.setParam", &json!({"clip": 1, "effect": "dehummer", "param": "freq", "value": value}));
+        assert!(set(json!(50)).unwrap_err().contains("50 Hz, 60 Hz"));
+        assert!(set(json!(0)).is_ok() && set(json!("50 Hz")).is_ok());
+        assert!(known_choice("effects.setParam", &json!({"effect": "dehummer", "param": "q", "value": 50})).is_ok());
     }
 
     #[test]

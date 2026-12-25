@@ -18,24 +18,24 @@ White things look white, skin looks alive, and the mood of the place stays.
 ## Look first
 
 1. Find something that should be neutral: paper, a white shirt, a grey wall, teeth, the white of an eye.
-2. `measure_colour` for the overall tint: more red than blue is warm, more green than red and blue is green.
+2. `measure_colour` with the `area` of that thing: more red than blue is warm, more green than red and blue is green. The reading of the whole frame can mislead: a blue shirt hides an orange cast.
 3. `look` at the skin. In mixed light, one side can be warm and the other cool.
 
 ## Steps
 
 1. Convert log footage first (F60), and set the exposure roughly (F54).
-2. In `lumetri`, set `temperature`: negative is cooler, positive is warmer. Move in steps of 3 to 5.
-3. Then `tint`: negative towards green, positive towards magenta. Office light usually needs a little magenta.
+2. Recipe `white_balance` with the `clips`, the `second` and the `area` of the neutral thing. It works out temperature and tint, also for a very strong cast, and gives all these clips the same correction. Choose a spot that is not burnt out, and in the same light as the face.
+3. Nothing neutral in the picture, or a little warmth to put back: set `temperature` (negative is cooler) and `tint` (negative is greener) in `lumetri` by hand, in steps of 3 to 5.
 4. Look at skin, not only at the white object. If white is perfect and the face looks ill, trust the face.
 5. Mixed light: correct for the face. Treat the other area with a mask (F55), or leave it as background colour.
-6. Use the same values on all clips from the same camera, place and time.
+6. Use the same correction on all clips from the same camera, place and time.
 7. For a deliberate mood, make it neutral first and add the mood later on purpose (F65).
 
 ## Starting values
 
 | | Long-form 16:9 | Short-form 9:16 |
 |---|---|---|
-| Normal correction | Up to ±15 `temperature`, ±8 `tint` | Same |
+| Correction by hand | Up to ±15 `temperature`, ±8 `tint` | Same |
 | Red, green and blue on a neutral thing | Within 3% of each other | Within 4% |
 | Warmth left for a friendly face | 2 to 5 | 2 to 6 |
 
@@ -48,11 +48,11 @@ White things look white, skin looks alive, and the mood of the place stays.
 
 ## Check
 
-`compare` on a frame with skin and something neutral. `measure_colour` on that frame. Then `look` at the clips before and after it: does the colour jump at the cut?
+`compare` on a frame with skin and something neutral. `measure_colour` on the neutral `area` again, and on a second neutral thing elsewhere: both within the values. Then `look` at the clips before and after it: does the colour jump at the cut?
 
 ## Limits today
 
-There is no automatic suggestion and no colour picker for a neutral spot in the chat tools. `measure_colour` describes the whole frame, so a large blue wall makes it look too cool.
+v-frames can't tell by itself what should be white. You choose the spot, so `look` first. A burnt-out spot has lost its colour and is refused.
 
 ## Done when
 

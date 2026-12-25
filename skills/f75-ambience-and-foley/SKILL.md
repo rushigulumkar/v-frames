@@ -25,7 +25,7 @@ Each place can be heard, and nobody thinks about it.
 
 1. Use the real sound if possible: place the clip's own sound on a free audio track, low.
 2. Place the ambience on its own track, starting 5 to 15 frames before the scene and ending after it, with fades (F45).
-3. Short file: recipe `loop_sound` with `clip` repeats it to the end. Choose a stretch without single noticeable sounds, such as one bird or horn.
+3. Short file: set its level and kind first, then recipe `loop_sound` with `clip` repeats it to the end. Every copy keeps the level, and the joins overlap by up to half a second on two tracks. Choose a stretch without single noticeable sounds, such as one bird or horn.
 4. Foley: put each action sound on the exact frame of contact: foot on floor, cup on table, key pressed.
 5. Match distance: far things are quieter, duller (`lowpass`) and have more room (`studio_reverb`).
 6. Mark the clips: `essentialSound.setType` with "ambience" or "sfx".

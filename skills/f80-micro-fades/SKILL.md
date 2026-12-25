@@ -20,7 +20,7 @@ The ear can't find a single edit.
 
 ## Steps
 
-1. Recipe `smooth_sound_cuts`. It puts a 3-frame fade on each edge of every sound clip and reports how many it did and how many it left alone.
+1. Recipe `smooth_sound_cuts`. It puts a 3-frame fade on each free edge of every sound clip and 1 frame where two pieces touch, and reports how many it did and how many it left alone.
 2. Look at those left alone: clips shorter than the fade, or cuts that already have one.
 3. For single cuts use `sequence.applyAudioTransition` with `clip`, `edge`, `frames` and "constant_power". For two pieces of the same steady sound, "constant_gain" can be more even.
 4. Music joined to music: longer, and on a beat (F81).
@@ -32,7 +32,8 @@ The ear can't find a single edit.
 
 | Join | Long-form 16:9 | Short-form 9:16 |
 |---|---|---|
-| Speech, at 30 fps | 2 to 4 frames | 1 to 3 frames |
+| Speech, free edge, at 30 fps | 2 to 4 frames | 1 to 3 frames |
+| Speech, two pieces touching | 1 frame | 1 frame |
 | Room tone and ambience | 6 to 20 frames | 4 to 10 frames |
 | Music to music | 0.5 to 2 s, or a cut on the beat | 0.1 to 0.5 s |
 | End of the video | 0.5 to 2 s | 0.1 to 0.5 s |

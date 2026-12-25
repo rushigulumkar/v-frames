@@ -40,7 +40,7 @@ const RECIPES: &[&str] = &[
     "loop_sound", "smooth_gradients", "deflicker", "room_tone", "sound_effect", "remove_background", "behind_person", "blur_background", "focus",
     "haze", "parallax", "follow_face", "clean_voice",
     "light_face", "follow_object", "draw_line", "morph", "look", "saved_title",
-    "object_wipe", "smooth_cut", "match_cut", "remove_thing", "split_music", "controller", "release_controller", "on_surface",
+    "object_wipe", "smooth_cut", "match_cut", "remove_thing", "split_music", "controller", "release_controller", "on_surface", "white_balance",
 ];
 
 /// How long an AI waits for speech to become text before it is told to come back later.
@@ -174,7 +174,9 @@ impl Tools {
                 let wanted: Moment = read(args)?;
                 let time = (wanted.second.max(0.0) * TICKS_PER_SECOND) as i64;
                 let scopes = json!({"scopes": ["parade", "vectorscopeYuv", "histogram"], "bins": false, "columns": 4, "peaks": 4, "scale": 0.25, "time": time});
-                text(&engine.with(move |s| Ok(s.execute("scopes.read", scopes)?)).await?)
+                let mut read = engine.with(move |s| Ok(s.execute("scopes.read", scopes)?)).await?;
+                read[if wanted.area.is_some() { "inTheArea" } else { "inTheWholePicture" }] = engine.spot(time, wanted.area).await?;
+                text(&read)
             }
             "listen" => {
                 let part: Part = read(args)?;
@@ -438,6 +440,7 @@ struct Moment {
     second: f64,
     /// 1 is the newest version that was kept.
     versions_ago: Option<usize>,
+    area: Option<crate::design::Area>,
 }
 
 #[derive(Deserialize)]
@@ -559,7 +562,32 @@ fn find_commands(search: &str) -> Value {
         .collect();
     found.sort_by(|a, b| b.0.cmp(&a.0));
     let commands: Vec<Value> = found.into_iter().take(25).map(|(_, c)| c).collect();
-    json!({"commands": commands, "note": "Use these in `edit`. For effects, `effects.apply` takes a name such as gaussian_blur."})
+    json!({"commands": commands, "effects": find_effects(&wanted),
+        "note": "Use the commands in `edit`. An effect goes on a clip with `effects.apply`, a transition with `sequence.applyVideoTransition` or `sequence.applyAudioTransition`. Change a setting with `effects.setParam`; a choice takes its name."})
+}
+
+/// The effects whose name has one of these words, with their settings: the AI can't guess those.
+fn find_effects(wanted: &[String]) -> Vec<Value> {
+    use filmcraft_engine::project::{ParamKind, effect_defs};
+    let setting = |p: &filmcraft_engine::project::ParamDef| match &p.kind {
+        ParamKind::Choice(names) => format!("{}: {}", p.id, names.join(" | ")),
+        ParamKind::Float { min, max, unit, .. } => format!("{}: {min} to {max} {unit}", p.id).trim_end().to_string(),
+        ParamKind::Bool => format!("{}: true | false", p.id),
+        ParamKind::Color => format!("{}: colour", p.id),
+        ParamKind::Point => format!("{}: [x, y]", p.id),
+        ParamKind::Angle => format!("{}: degrees", p.id),
+        _ => p.id.to_string(),
+    };
+    let mut found: Vec<(usize, Value)> = effect_defs()
+        .iter()
+        .filter_map(|e| {
+            let about = format!("{} {}", e.id, e.name).to_lowercase();
+            let hits = wanted.iter().filter(|w| w.len() > 2 && !matches!(w.as_str(), "effect" | "effects" | "audio" | "video") && about.contains(w.as_str())).count();
+            (hits > 0).then(|| (hits, json!({"id": e.id, "name": e.name, "kind": format!("{:?}", e.kind), "settings": e.params.iter().map(setting).collect::<Vec<_>>()})))
+        })
+        .collect();
+    found.sort_by_key(|(hits, _)| std::cmp::Reverse(*hits));
+    found.into_iter().take(8).map(|(_, e)| e).collect()
 }
 
 /// Plain inputs by their type, added to the ones that need more words.
@@ -584,13 +612,13 @@ pub fn list() -> Vec<Value> {
     vec![
         tool("get_project", "The brief, plan, materials and whole timeline, with the version that edits need.", json!({}), &[], false),
         tool("get_transcript", "Every spoken word on the timeline with its index and times.", json!({}), &[], false),
-        tool("find_commands", "Search the editing commands and see their inputs. Use words such as: trim, speed, color, blur, text, transition, mask, volume.",
+        tool("find_commands", "Search the editing commands and the effects, and see their inputs and settings. Use words such as: trim, speed, color, blur, text, transition, mask, volume, compressor.",
             json!({"search": {"type": "string"}}), &["search"], false),
         tool("edit", "Run editing commands as one undo step. If one fails, none happen. A later command can use an earlier result: \"$1/clips/0\" is the first clip command 1 made.",
             json!({"version": version, "label": {"type": "string", "description": "What this edit does, in a few words for the person"},
                 "edits": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "params": {"type": "object"}}, "required": ["id"]}}}),
             &["version", "label", "edits"], true),
-        tool("recipe", "A finished technique as one undo step. place {item,onto,time in ticks} puts a material on its usual track (V1 footage with its sound on A1, A2 voice, A3 music, A4 effects) at the next free spot, or an effect at its exact time on the first free track from A4; format {width,height,copy}; punch_ins {track (0 is V1),percent}; push_in {clips,percent}; speed_ramp {clip,from,to in percent}; cut_to_beat {items,music,beats_per_cut}; duck_music; smooth_sound_cuts; adjustment_layer adds an empty layer over the whole video for effects; group {clips,name} makes one clip of several; pop_in {clips,stagger_frames}. Graphics use seconds for start and seconds, colours like #ffd400, and areas as {x,y,width,height} from 0 to 1: lower_third {title,subtitle,start,seconds,color}; callout {mark: box|circle|underline|arrow|spotlight,area,start,seconds,color}; glass_card {area,text,start,seconds}; progress_bar {color,top}; counter {from,to,prefix,suffix,start,seconds}; bar_chart {bars:[{label,value}],start,seconds,color}; end_card {title,subtitle,seconds,color} adds time at the end; watermark {text or item,corner: top_left|top_right|bottom_left|bottom_right}; split_screen {clips on different tracks at the same time,layout: stacked|side_by_side|grid|picture_in_picture}. Finishing: lut {clips,name of an uploaded .cube file}; loop_sound {clip} repeats an ambience to the end; smooth_gradients (light grain against banding); deflicker {clip}; room_tone fills the gaps on A1 with the sound of the empty room. Sound effects: sound_effect {sound: whoosh|pop|click|hit|riser|ding, at: [seconds where something lands], level in dB (-8 unless given)} makes the sound and puts its peak exactly on each moment, on A4 or below. \
+        tool("recipe", "A finished technique as one undo step. place {item,onto,time in ticks} puts a material on its usual track (V1 footage with its sound on A1, A2 voice, A3 music, A4 effects) at the next free spot, or an effect at its exact time on the first free track from A4; format {width,height,copy}; punch_ins {track (0 is V1),percent}; push_in {clips,percent}; speed_ramp {clip,from,to in percent}; cut_to_beat {items,music,beats_per_cut}; duck_music; smooth_sound_cuts; adjustment_layer adds an empty layer over the whole video for effects; group {clips,name} makes one clip of several; pop_in {clips,stagger_frames}. Graphics use seconds for start and seconds, colours like #ffd400, and areas as {x,y,width,height} from 0 to 1: lower_third {title,subtitle,start,seconds,color}; callout {mark: box|circle|underline|arrow|spotlight,area,start,seconds,color}; glass_card {area,text,start,seconds}; progress_bar {color,top}; counter {from,to,prefix,suffix,start,seconds}; bar_chart {bars:[{label,value}],start,seconds,color}; end_card {title,subtitle,seconds,color} adds time at the end; watermark {text or item,corner: top_left|top_right|bottom_left|bottom_right}; split_screen {clips on different tracks at the same time,layout: stacked|side_by_side|grid|picture_in_picture}. Finishing: lut {clips,name of an uploaded .cube file}; loop_sound {clip} repeats an ambience to the end at the same level, with blended joins on two tracks; smooth_gradients (light grain against banding); deflicker {clip}; room_tone fills the gaps on A1 with the sound of the empty room. Sound effects: sound_effect {sound: whoosh|pop|click|hit|riser|ding, at: [seconds where something lands], level in dB (-8 unless given)} makes the sound and puts its peak exactly on each moment, on A4 or below. \
 These look at the footage first, which takes about ten times as long as the clip, and need a free model that only the person can download: \
 remove_background {clip, behind: item or color} keeps the person and puts a new background under them; behind_person {clip} copies only the person to the top, so text in between is behind them; \
 blur_background {clip,percent}; focus {clip, at: [across,down] from 0 to 1 in the video or nothing for the face, then: a second place to move the focus to, start, seconds, percent of blur}; \
@@ -606,7 +634,7 @@ match_cut {clip, item, second, seconds, zoom, shift} puts a shot found with find
 remove_thing {clip, area around the thing with a little room, second: when it is there, clean_second: a second of a still shot when it is not there} covers something small that stands still, such as a sign, cable or stain, and goes along with a moving camera. Without clean_second it fills the place, which needs a free model that only the person can download. \
 split_music {clips} takes a song apart into drums, bass, melody and vocals, each on its own track, and switches the song off; it takes about half as long as the song and needs a free model too. \
 on_surface {clip: the footage, item: a picture or video, corners: [[across,down],...] of the flat surface in the video from 0 to 1, always top left, top right, bottom right, bottom left, second: when the corners are there} puts the material on a screen, page, sign or wall and follows it with its perspective, and needs no download. Look at that second first and mark the corners exactly. `lostAt` in its answer is where it lost the surface. \
-controller {clips} adds one empty clip above them that they all follow: change or keyframe its motion, and the clips move, turn and grow together around its middle, each keeping its own movement. release_controller {clips} lets them go again. \
+white_balance {clips,second,area} makes a spot that should be white or grey neutral, at any strength, and gives all the clips the same correction; controller {clips} adds one empty clip above them that they all follow: change or keyframe its motion, and the clips move, turn and grow together around its middle, each keeping its own movement. release_controller {clips} lets them go again. \
 Saved with save_look: look {clips, name} gives clips a saved look; saved_title {name, start, texts} adds a saved title with other words. \
 While get_project says pictureLocked, footage can't be cut, moved, added or removed; titles, colour, effects and sound can still change.",
             inputs(&[
@@ -634,9 +662,9 @@ While get_project says pictureLocked, footage can't be cut, moved, added or remo
             &["version", "style"], true),
         tool("look", "See the video at 1 to 8 moments, or one material if you give its item id.",
             json!({"seconds": {"type": "array", "items": {"type": "number"}}, "item": {"type": "integer"}}), &["seconds"], false),
-        tool("measure_colour", "Exact brightness and colour readings at one moment: red, green and blue levels, clipping and overall tint. Use it to match shots and to check a colour change.",
-            json!({"second": {"type": "number"}}), &["second"], false),
-        tool("listen", "How loud the finished sound is every half second. Shows silence, clipping and music that covers speech. It can't judge how the sound feels.",
+        tool("measure_colour", "Exact brightness and colour readings at one moment: red, green and blue levels, clipping and overall tint. Use it to match shots and to check a colour change. With `area` it also reads one spot alone, such as a white wall, a face or the space behind a text: `look` first to find it.",
+            json!({"second": {"type": "number"}, "area": {"type": "object", "description": "From 0 to 1, from the top left corner", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"}, "height": {"type": "number"}}, "required": ["x", "y", "width", "height"]}}), &["second"], false),
+        tool("listen", "How loud the finished sound is every half second, and its tone: the level of rumble, warmth, middle, clarity and air in the loud parts and in the pauses. Shows silence, clipping, hum, a dull voice and music that covers speech. It can't judge how the sound feels.",
             json!({"start": {"type": "number"}, "seconds": {"type": "number"}}), &["start", "seconds"], false),
         tool("find_beats", "The beat times and tempo of a piece of music.", item.clone(), &["item"], false),
         tool("find_footage", "Search all footage for a moment: in the notes about what each shot shows, in the spoken words and in the file names. Gives the material and the second, and names the files nobody has looked at yet. Use it to find B-roll for a sentence.",
@@ -709,5 +737,15 @@ mod tests {
         let ids: Vec<&str> = found["commands"].as_array().unwrap().iter().map(|c| c["id"].as_str().unwrap()).collect();
         assert!(ids.contains(&"timeline.trim"));
         assert!(!ids.iter().any(|id| id.contains("export")));
+    }
+
+    #[test]
+    fn command_search_finds_effects_with_their_settings() {
+        let found = find_commands("dehummer parametric_eq");
+        let effects = found["effects"].as_array().unwrap();
+        let of = |id: &str| effects.iter().find(|e| e["id"] == id).unwrap_or_else(|| panic!("{id} is missing"))["settings"].to_string();
+        assert!(of("dehummer").contains("freq: 50 Hz | 60 Hz"), "{}", of("dehummer"));
+        assert!(of("parametric_eq").contains("hp_freq"));
+        assert!(find_commands("audio effect")["effects"].as_array().unwrap().is_empty(), "words that fit every effect find none");
     }
 }

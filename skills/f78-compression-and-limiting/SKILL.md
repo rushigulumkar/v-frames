@@ -17,7 +17,7 @@ The viewer sets the volume once and never touches it again.
 
 ## Look first
 
-`listen` through the whole voice. Note the quietest useful sentence, the loudest one, and any peak near 0. If one sentence alone is far too quiet, correct that clip first with `clip.audioGain`.
+`listen` through the whole voice. Note the quietest useful sentence, the loudest one, and any peak near 0. If one sentence alone is far too quiet, correct that clip first with `clip.audioGain`. If loud and quiet sentences are in one clip, set keyframes on `volume` → `level`, in the pauses and not inside a word.
 
 ## Steps
 

@@ -1,5 +1,6 @@
 //! The v-frames server. It listens on this computer only.
 
+mod balance;
 mod agent;
 mod captions;
 mod check;
@@ -42,6 +43,7 @@ mod sounds;
 mod stems;
 mod surface;
 mod taste;
+mod tone;
 mod voice;
 
 use std::convert::Infallible;

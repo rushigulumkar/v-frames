@@ -18,13 +18,13 @@ The words are clear, and the voice still sounds human.
 
 1. `study_material`: its quiet stretches show the noise without speech.
 2. `listen` there: how far is the noise below the voice? More than 40 dB: leave it alone. 20 to 40: gentle cleaning. Less than 15: expect damage, and look for another recording.
-3. Name the fault. Constant hiss, low hum, echo, S sounds and passing cars need different tools.
+3. Name the fault from `tone` in the pauses: loud "rumble" and "low" is hum or traffic, loud "clarity" and "air" is hiss. Echo, S sounds and passing cars need different tools again.
 
 ## Steps
 
 1. Wind, traffic, fans, a room full of noise: recipe `clean_voice` with `clips` and `percent`. It makes a cleaned copy and puts it in the clip's place; the original stays in the materials. The steps below are for finer work and small faults.
 2. Work in this order: hum, noise, echo, S sounds. Then equaliser, then compression.
-3. Hum: `dehummer` with `freq` 50 Hz or 60 Hz, depending on the country's mains power.
+3. Hum: `dehummer` with `freq` "50 Hz" or "60 Hz", by its name. It depends on the country's mains power. Not sure? Try both and keep the one that lowers the pauses more.
 4. Constant noise: `denoise` with a low `amount`.
 5. Echo: `dereverb` with a low `amount`. It is the most damaging one.
 6. S sounds: `deesser` with `frequency` around 5000 to 8000 and a careful `reduction`.

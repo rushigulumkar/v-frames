@@ -84,7 +84,7 @@ mod tests {
     use crate::{mcp, policy};
 
     /// Words the skills use for values and results that no list in the engine names.
-    const ALSO: &[&str] = &["basics", "god", "pioneer", "taste", "lessons", "mostUsed", "notStudied", "removedByPerson", "sure", "x", "y", "blend", "ducking.fadeS", "start", "target", "focusFrom", "focusTo", "camera", "says", "repeatedPictures", "choppy", "lostAt", "changesFrom", "changesTo", "savedLooks", "pictureLocked", "alike", "coversPercent", "headJumpsPercent", "followsCamera", "passes", "silent", "problems", "notUsed", "notPlanned"];
+    const ALSO: &[&str] = &["basics", "god", "pioneer", "taste", "lessons", "mostUsed", "notStudied", "removedByPerson", "sure", "x", "y", "blend", "ducking.fadeS", "start", "target", "focusFrom", "focusTo", "camera", "says", "repeatedPictures", "choppy", "lostAt", "changesFrom", "changesTo", "savedLooks", "pictureLocked", "alike", "coversPercent", "headJumpsPercent", "followsCamera", "passes", "silent", "problems", "notUsed", "notPlanned", "hueDegrees", "colourPercent", "burntOutPercentOfArea"];
 
     fn words(text: &str) -> impl Iterator<Item = String> + '_ {
         text.split(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '.').map(|w| w.trim_matches('.').to_string())

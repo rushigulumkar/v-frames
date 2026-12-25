@@ -696,7 +696,7 @@ pub fn adjustment(s: &mut Session, time: i64, seconds: f64) -> Step<u64> {
 }
 
 /// A trace of moving grain, so skies and dark gradients don't break into bands when the apps
-/// compress the video again.
+/// compress the video again. Below about 2.5 the export itself removes the grain.
 pub fn smooth_gradients(s: &mut Session) -> Step<Value> {
     let stage = Stage::of(s)?;
     if stage.end == 0 {
@@ -704,7 +704,7 @@ pub fn smooth_gradients(s: &mut Session) -> Step<Value> {
     }
     let layer = adjustment(s, 0, stage.end as f64 / TICKS_PER_SECOND)?;
     s.execute("effects.apply", json!({"clips": [layer], "effect": "noise"}))?;
-    set(s, layer, "noise", &[("amount", json!(1.5)), ("color", json!(false))])?;
+    set(s, layer, "noise", &[("amount", json!(3)), ("color", json!(false))])?;
     Ok(json!({"clip": layer}))
 }
 
