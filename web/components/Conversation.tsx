@@ -10,6 +10,7 @@ import { Action } from "./ui";
 const TOOL_WORDS: Record<string, string> = {
   edit: "Edited",
   recipe: "Edited",
+  save_look: "Kept a look",
   get_project: "Read the project",
   get_transcript: "Read the spoken words",
   find_commands: "Looked up editing commands",

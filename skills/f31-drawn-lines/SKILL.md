@@ -21,10 +21,10 @@ The line leads the eye to the right place at the right word, then stays out of t
 ## Steps
 
 1. Underline: recipe `callout` with `mark` "underline" and an `area` around the text. It grows from the left in 0.4 s.
-2. Straight connection between boxes: a thin rectangle with `graphics.newShape`, then keyframe `size` and `position` together with `graphics.set`, so one end stays fixed while the other travels.
-3. A path with corners: one straight piece per direction, each starting when the one before arrives.
-4. Freehand line on a picture: `write_on`, with `brush` keyframed along the path. Start with few points.
-5. Circles, boxes and arrows: recipe `callout` with the matching `mark`. They pop or fly in instead of being drawn.
+2. Circle, box or arrow around something: recipe `callout` with the matching `mark`. The outline draws itself once around.
+3. A connection, a route or a path with corners: recipe `draw_line` with `points` in the order of drawing, each [across, down] from 0 to 1. Set `arrow` true for a head at the end and `draw` for the seconds it takes. Two points make a straight line; many close points look like a curve.
+4. Any outline of your own: `graphics.newShape` with a stroke, then keyframe `trim_end` from 0 to 100 with `graphics.set`. Move `trim_start` too, and only a piece runs along the outline. `open` true leaves the last side out.
+5. Freehand line on a picture: `write_on`, with `brush` keyframed along the path. Start with few points.
 6. A reveal that looks drawn: place the finished line as a picture and open it with a mask or the `linear_wipe` transition.
 7. Add a soft pen or tick sound only when it suits the style.
 
@@ -50,7 +50,7 @@ The line leads the eye to the right place at the right word, then stays out of t
 
 ## Limits today
 
-Curved outlines and circles can't be drawn along their path automatically. Only straight growth, `write_on` strokes and reveals work.
+`draw_line` joins its points with straight pieces, and it stays where it is when the picture under it moves. Outlines of letters and of imported pictures can't be drawn along their path.
 
 ## Done when
 

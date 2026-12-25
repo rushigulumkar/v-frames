@@ -25,6 +25,7 @@ pub mod lumetri_cube;
 pub mod lumetri_presets;
 pub mod luts;
 pub mod maps;
+mod outline;
 pub mod mask;
 pub mod mixer;
 pub mod multicam;
@@ -42,7 +43,7 @@ pub mod vfx;
 use std::sync::Arc;
 
 use filmcraft_frame::{PixelData, VideoFrame, pool};
-use filmcraft_geom::Affine;
+pub use filmcraft_geom::Affine;
 pub use filmcraft_geom::Vec2;
 use filmcraft_media::{FrameRequest, SharedSource};
 use filmcraft_project::{ItemId, ItemKind, ParamValue, Project, Sequence, TrackItem};

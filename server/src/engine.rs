@@ -184,6 +184,7 @@ impl Engine {
         let cut_off = clear_half_export(&folders);
         filmcraft_engine::render::maps::keep_in(crate::seeing::folder(data));
         let mut session = Session::default();
+        session.presets.set_dir(data);
         if let Err(e) = session.start_autosave(AutosaveConfig::new(data.join("recovery"))) {
             eprintln!("Recovery copies are off: {e}");
         }
@@ -261,7 +262,13 @@ impl Engine {
             return Err(AppError::bad(format!("`{}` is not available here", edit.id)));
         }
         self.with(move |s| {
+            // taking an edit back changes the video as much as making one
+            let guard = matches!(edit.id.as_str(), "edit.undo" | "edit.redo").then(|| Guard::new(s)).transpose()?;
             let result = s.execute(&edit.id, object(edit.params))?;
+            if guard.is_some_and(|g| g.broken(s)) {
+                s.execute(if edit.id == "edit.undo" { "edit.redo" } else { "edit.undo" }, json!({}))?;
+                return Err(AppError::bad(LOCKED));
+            }
             Ok(json!({"result": result, "version": version(s)}))
         })
         .await
@@ -280,6 +287,7 @@ impl Engine {
             })
             .await?;
         let mut more = self.check_framing().await?;
+        more.append(&mut self.check_smoothness().await?);
         let engine = self.clone();
         if !tokio::task::spawn_blocking(move || engine.unseen()).await.map_err(AppError::internal)?.is_empty() {
             more.push(json!({"level": "fail", "about": "Not looked at", "text": "A cutout or depth effect does nothing yet, because v-frames has not looked at that part of the footage", "second": null}));
@@ -289,6 +297,33 @@ impl Engine {
         }
         report["result"] = json!(review::worst(&report["findings"]));
         Ok(report)
+    }
+
+    /// The picture is final: no cut may move any more. Colour, titles and sound still can.
+    pub async fn lock_picture(self: &Arc<Self>, locked: bool) -> Result<()> {
+        let open = self.with(|s| s.state.active_sequence.map(|id| id.0).ok_or_else(|| AppError::bad("No video is open"))).await?;
+        self.change_notes(move |n| {
+            if locked { n.picture_locked.insert(open) } else { n.picture_locked.remove(&open) };
+            Ok(())
+        })
+        .await?;
+        self.announce(json!({"type": "lock", "locked": locked}));
+        Ok(())
+    }
+
+    /// What the camera wrote into a file about its lens.
+    pub async fn lens(self: &Arc<Self>, item: u64) -> Result<Value> {
+        use filmcraft_engine::project::{ItemKind, MediaRef};
+        let project = self.snapshot().0;
+        let path = project.item(ItemId(item)).and_then(|i| match &i.kind {
+            ItemKind::Media(m) => match &m.media {
+                MediaRef::File { path } => Some(PathBuf::from(path)),
+                MediaRef::Generator(_) => None,
+            },
+            _ => None,
+        });
+        let path = path.ok_or_else(|| AppError::not_found("There is no such file"))?;
+        Ok(json!(tokio::task::spawn_blocking(move || crate::lens::read(&path)).await.map_err(AppError::internal)?))
     }
 
     // ---- brief, plan and findings ----
@@ -907,6 +942,7 @@ pub fn state(s: &mut Session) -> Result<Value> {
         "undo": last("undo"),
         "redo": last("redo"),
         "jobs": s.execute("jobs.list", json!({}))?,
+        "pictureLocked": picture_locked(s),
     }))
 }
 
@@ -955,6 +991,61 @@ fn run_edits(s: &mut Session, request: EditRequest, check: impl Fn(&Value) -> st
     })
 }
 
+pub const LOCKED: &str = "The picture is locked, so no cut, clip or length of footage can change. Colour, effects, titles, captions and sound still can. Only the person can unlock it, with Unlock picture above the timeline.";
+
+pub fn picture_locked(s: &Session) -> bool {
+    let Some(open) = s.state.active_sequence else { return false };
+    project_path(s).and_then(|p| Notes::load(&p)).is_ok_and(|n| n.picture_locked.contains(&open.0))
+}
+
+/// Take the last edit back, unless that would change a picture that is final.
+pub fn undo(s: &mut Session) -> Result<Value> {
+    let guard = Guard::new(s)?;
+    let undone = s.undo();
+    if guard.broken(s) {
+        s.execute("edit.redo", json!({}))?;
+        return Err(AppError::bad(LOCKED));
+    }
+    Ok(json!({"undone": undone, "version": version(s)}))
+}
+
+/// Remembers the cuts of a video whose picture is locked.
+struct Guard(Option<(ItemId, Vec<String>)>);
+
+impl Guard {
+    fn new(s: &Session) -> Result<Self> {
+        Ok(Self(s.state.active_sequence.filter(|_| picture_locked(s)).map(|id| (id, cuts(s, id)))))
+    }
+
+    fn broken(&self, s: &Session) -> bool {
+        self.0.as_ref().is_some_and(|(id, before)| cuts(s, *id) != *before)
+    }
+}
+
+/// Which part of which footage is shown when. A copy of a clip on another track is the same.
+fn cuts(s: &Session, id: ItemId) -> Vec<String> {
+    use filmcraft_engine::project::{ItemKind, MediaRef};
+    let Some(sequence) = s.project.sequence(id) else { return Vec::new() };
+    let shown = |item: ItemId| s.project.item(item).is_some_and(|i| match &i.kind {
+        ItemKind::Media(m) => matches!(m.media, MediaRef::File { .. }),
+        ItemKind::Sequence(_) | ItemKind::Subclip { .. } => true,
+        _ => false,
+    });
+    let size = &sequence.settings;
+    let mut cuts: Vec<String> = sequence
+        .video_tracks
+        .iter()
+        .filter(|t| t.enabled)
+        .flat_map(|t| &t.items)
+        .filter(|c| c.enabled && shown(c.item))
+        .map(|c| format!("{} {} {} {} {} {} {:?}", c.item.0, c.start.0, c.duration.0, c.source_in.0, c.speed, c.reverse, c.frame_hold))
+        .collect();
+    cuts.sort_unstable();
+    cuts.dedup();
+    cuts.push(format!("{} {} {:?}", size.width, size.height, size.frame_rate));
+    cuts
+}
+
 /// The one way the timeline changes: refuses outdated requests, makes one undo step, takes
 /// everything back if any part fails, and reports which clips are different afterwards.
 pub fn change<F>(s: &mut Session, expected: Option<&str>, label: &str, f: F) -> Result<Value>
@@ -970,8 +1061,12 @@ where
         return Err(AppError::bad("Describe the edit in 1 to 80 characters"));
     }
     let before = clips(s);
+    let guard = Guard::new(s)?;
     let results = s.edit_group(label, |s| {
         let results = f(s)?;
+        if guard.broken(s) {
+            return Err(EngineError::Other(LOCKED.into()));
+        }
         let references = materials::items_of(s, Kind::Reference);
         if clips(s).values().any(|c| c[1]["item"].as_u64().is_some_and(|item| references.contains(&item))) {
             return Err(EngineError::Other("A reference video is only for studying. It can't go in the video, so nothing was changed.".into()));

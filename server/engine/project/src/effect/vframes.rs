@@ -104,6 +104,12 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
+            "motion_blur",
+            "Motion Blur",
+            FILM,
+            vec![f("shutter", "Shutter Angle", 180.0, 0.0, 720.0, "")],
+        ),
+        video(
             "fringe_repair",
             "Color Fringe Repair",
             REPAIR,

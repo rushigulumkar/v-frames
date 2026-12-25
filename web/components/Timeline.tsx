@@ -40,6 +40,7 @@ export function Timeline() {
     if (!box) return 0;
     return Math.max(0, ((clientX - box.getBoundingClientRect().left + box.scrollLeft - HEAD) / zoom) * TICKS);
   };
+  const locked = editor.state?.pictureLocked ?? false;
   const seconds = sequence.duration / TICKS + 20;
   const every = [1, 2, 5, 10, 30, 60, 300].find((s) => s * zoom >= 70) ?? 600;
   const rows: [string, Track][] = [
@@ -106,6 +107,15 @@ export function Timeline() {
         </button>
         <button type="button" className="quiet" onClick={() => void edit("Add text", { id: "graphics.newText", params: { text: "New text", time: snap(playhead, frame), seconds: 3, newClip: true } })}>
           Add text
+        </button>
+        <button
+          type="button"
+          className="quiet"
+          aria-pressed={locked}
+          title={locked ? "Footage can’t be cut, moved, added or removed. Titles, colour and sound can still change." : "Keep the cut as it is while you work on titles, colour and sound"}
+          onClick={() => void editor.act("/api/lock", { locked: !locked })}
+        >
+          {locked ? "Unlock picture" : "Lock picture"}
         </button>
         <span className="grow" />
         {byAgent.length > 0 && (

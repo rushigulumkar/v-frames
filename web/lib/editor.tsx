@@ -2,7 +2,7 @@
 
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError, get, isOffline, post } from "./api";
-import type { Agents, Tool, ChatMessage, CheckReport, Clip, EditReport, Job, Limit, Material, Notes, ProjectState, Tokens } from "./types";
+import type { Agents, Tool, ChatMessage, CheckReport, Clip, EditReport, Job, Limit, Material, Notes, ProjectState, SavedLook, Tokens } from "./types";
 import { materials as listMaterials, snap } from "./values";
 
 export interface Notice {
@@ -19,12 +19,22 @@ type Event =
   | { type: "edited"; edit: EditReport }
   | { type: "working"; what: string; done: number; canStop?: boolean }
   | { type: "seen" }
+  | { type: "lock"; locked: boolean }
+  | { type: "looks"; looks: SavedLook[] }
   | { type: "checked"; job: number; report: CheckReport }
   | { type: "chat"; working: boolean; typing?: string; message?: ChatMessage; used?: Tokens };
 
 export interface EditCommand {
   id: string;
   params?: Record<string, unknown>;
+}
+
+/** Something the person points out by clicking in the picture. Places are across and down, from 0 to 1. */
+export interface Pointing {
+  say: string;
+  /** The places so far, when several are wanted. Without it, the first click is the answer. */
+  points?: [number, number][];
+  done: (points: [number, number][]) => void;
 }
 
 const LAST_AI = "v-frames.ai";
@@ -38,6 +48,8 @@ function useEditorState() {
   const [looking, setLooking] = useState<{ what: string; done: number; canStop?: boolean } | null>(null);
   /** Goes up when the picture changed although the project did not. */
   const [seen, setSeen] = useState(0);
+  const [looks, setLooks] = useState<SavedLook[]>([]);
+  const [pointing, setPointing] = useState<Pointing | null>(null);
   const [notices, setNotices] = useState<Notice[]>([]);
   const [selected, select] = useState<number[]>([]);
   const [playhead, setPlayhead] = useState(0);
@@ -94,13 +106,15 @@ function useEditorState() {
   const readAll = useCallback(async () => {
     try {
       await refresh();
-      const [names, found, talk, checks, ais] = await Promise.all([
+      const [names, found, talk, checks, ais, kept] = await Promise.all([
         get<string[]>("/api/projects"),
         get<Notes>("/api/notes").catch(() => null),
         get<{ messages: ChatMessage[]; working: boolean; tool?: Tool | null; used?: Tokens }>("/api/chat").catch(() => ({ messages: [], working: false, tool: undefined, used: undefined })),
         get<Record<string, CheckReport>>("/api/exports").catch(() => ({})),
         get<Agents>("/api/agents"),
+        get<SavedLook[]>("/api/looks").catch(() => []),
       ]);
+      setLooks(kept);
       setProjects(names);
       setAgents(ais);
       setNotes(found);
@@ -122,6 +136,12 @@ function useEditorState() {
           break;
         case "seen":
           setSeen((n) => n + 1);
+          break;
+        case "lock":
+          setState((s) => s && { ...s, pictureLocked: event.locked });
+          break;
+        case "looks":
+          setLooks(event.looks);
           break;
         case "hello":
           setLooking(null);
@@ -264,6 +284,7 @@ function useEditorState() {
       const next = await act<ProjectState>(path, body);
       if (!next) return false;
       select([]);
+      setPointing(null);
       setPlayhead(0);
       setByAgent([]);
       await readAll();
@@ -290,6 +311,7 @@ function useEditorState() {
     state, status, notes, reports, notices, looking, seen, selected, select, playhead, setPlayhead, seek, byAgent, setByAgent, chat, typing, working, tokens, limits, ask,
     agents, setAgents, lookForAgents, ready, tool, setTool,
     clips, items, tell, fail, refresh, readAll, act, edit, recipe, command, switchProject, projects, draft, setDraft,
+    looks, setLooks, pointing, setPointing,
   };
 }
 

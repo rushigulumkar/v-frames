@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useEditor } from "@/lib/editor";
+import { useEditor, type Pointing } from "@/lib/editor";
 import { TICKS } from "@/lib/types";
 import { clock } from "@/lib/values";
 import { Scopes } from "./Scopes";
@@ -12,7 +12,7 @@ const typingIn = (e: KeyboardEvent) => e.target instanceof HTMLElement && (e.tar
 /** The player. `onComment` brings the message box into view. */
 export function Viewer({ onComment }: { onComment: () => void }) {
   const editor = useEditor();
-  const { state, seen, playhead, setPlayhead, seek, fail, selected, edit, command, setDraft } = editor;
+  const { state, seen, playhead, setPlayhead, seek, fail, selected, edit, command, setDraft, pointing, setPointing } = editor;
   const [guides, setGuides] = useState(false);
   const [scopes, setScopes] = useState(false);
   const [picture, setPicture] = useState<string | null>(null);
@@ -113,8 +113,29 @@ export function Viewer({ onComment }: { onComment: () => void }) {
               <span>{tall ? "Keep text inside. App buttons and descriptions cover the rest." : "Keep text inside. Player controls cover the rest."}</span>
             </div>
           )}
+          {pointing && picture && <Point to={pointing} set={setPointing} />}
         </div>
       </div>
+      {pointing && (
+        <div className="pointing">
+          <p role="status">{pointing.say}</p>
+          {pointing.points && (
+            <button
+              type="button"
+              disabled={pointing.points.length < 2}
+              onClick={() => {
+                pointing.done(pointing.points ?? []);
+                setPointing(null);
+              }}
+            >
+              Done
+            </button>
+          )}
+          <button type="button" className="quiet" onClick={() => setPointing(null)}>
+            Cancel
+          </button>
+        </div>
+      )}
       {scopes && duration > 0 && !playing && <Scopes time={at} version={state?.version ?? ""} />}
       <div className="transport">
         <button type="button" className="play" onClick={playing ? stop : play} disabled={!duration}>
@@ -138,5 +159,32 @@ export function Viewer({ onComment }: { onComment: () => void }) {
         </label>
       </div>
     </main>
+  );
+}
+
+/** Covers the picture while the person shows where something is. */
+function Point({ to, set }: { to: Pointing; set: (next: Pointing | null) => void }) {
+  useEffect(() => {
+    const stop = (e: KeyboardEvent) => e.key === "Escape" && set(null);
+    window.addEventListener("keydown", stop);
+    return () => window.removeEventListener("keydown", stop);
+  }, [set]);
+  const click = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    // the keyboard has no place of its own, so it means the middle
+    const at: [number, number] = e.detail ? [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height] : [0.5, 0.5];
+    if (to.points) return set({ ...to, points: [...to.points, at] });
+    set(null);
+    to.done([at]);
+  };
+  return (
+    <button type="button" className="point" aria-label={to.say} onClick={click}>
+      {to.points && (
+        <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+          <polyline points={to.points.map((p) => p.join(",")).join(" ")} />
+        </svg>
+      )}
+      {to.points?.map(([x, y], i) => <i key={i} style={{ left: `${x * 100}%`, top: `${y * 100}%` }} />)}
+    </button>
   );
 }

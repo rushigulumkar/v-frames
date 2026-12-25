@@ -17,9 +17,10 @@ Faces and straight lines look natural, and shots from different lenses feel like
 
 ## Look first
 
-1. `look` at the corners of wide shots and at faces close to the edge.
-2. Signs of a wide lens: big nose, small ears, curved door frames, a huge room. Signs of a long lens: flat, stacked background and natural faces.
-3. Save the finding with `remember`, so the same shot isn't used for a close face later.
+1. `study_material` gives `camera` when the file still holds it: the camera, the lens, its focal length and what that lens does to faces. The person sees the same under Materials.
+2. `look` at the corners of wide shots and at faces close to the edge.
+3. Without `camera`, judge by eye. Signs of a wide lens: big nose, small ears, curved door frames, a huge room. Signs of a long lens: flat, stacked background and natural faces.
+4. Save the finding with `remember`, so the same shot isn't used for a close face later.
 
 ## Steps
 
@@ -52,7 +53,7 @@ These are full-frame figures. On a phone, 1x is roughly 24 to 26 mm and 2x or 3x
 
 ## Limits today
 
-v-frames doesn't read the lens from the file, and it can't undo stretched faces. Most of this factor is decided while filming.
+Lens details are only there in files straight from a camera or phone. Editing and chat apps usually remove them. Some files give a focal length without the full-frame figure, and then `says` is empty. v-frames can't undo stretched faces. Most of this factor is decided while filming.
 
 ## Done when
 

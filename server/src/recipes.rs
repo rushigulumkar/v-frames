@@ -4,6 +4,9 @@ use filmcraft_engine::{EngineError, Session};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::follow::Followed;
+use crate::looks::{self, Title};
+use crate::seeing::Face;
 use crate::design;
 use crate::engine::{self, TICKS_PER_SECOND};
 use crate::error::{AppError, Result};
@@ -133,7 +136,42 @@ pub enum Recipe {
         #[serde(default)]
         percent: f64,
         #[serde(skip)]
-        found: Vec<(i64, [f64; 2])>,
+        found: Vec<(i64, Face)>,
+    },
+    /// A soft light on the main face, or a shade with a negative percentage.
+    LightFace {
+        clip: u64,
+        #[serde(default = "a_light")]
+        percent: f64,
+        #[serde(skip)]
+        found: Vec<(i64, Face)>,
+    },
+    /// A title goes along with something in the footage below it.
+    FollowObject {
+        clip: u64,
+        /// Where the thing is when the title begins: across and down in the video, from 0 to 1.
+        at: [f64; 2],
+        /// How large it is, as a part of the picture's shorter side.
+        #[serde(default = "a_thing")]
+        size: f64,
+        #[serde(skip)]
+        found: Followed,
+    },
+    /// A line that is drawn through points, such as a route.
+    DrawLine(design::Line),
+    /// One shape turns into another.
+    Morph(design::Morph),
+    /// Give clips a look that was saved under a name.
+    Look { clips: Vec<u64>, name: String },
+    /// A saved title again, with other words.
+    SavedTitle {
+        name: String,
+        start: f64,
+        #[serde(default)]
+        texts: Vec<String>,
+        /// Found by the server.
+        #[serde(skip)]
+        title: Option<Box<Title>>,
     },
     /// Keep the voice and take away wind, traffic, fans and echo.
     CleanVoice {
@@ -149,6 +187,14 @@ pub enum Recipe {
         #[serde(skip)]
         from: Option<(u64, f64)>,
     },
+}
+
+const fn a_light() -> f64 {
+    30.0
+}
+
+const fn a_thing() -> f64 {
+    0.12
 }
 
 const fn half() -> f64 {
@@ -281,6 +327,15 @@ pub fn run(s: &mut Session, version: Option<&str>, recipe: Recipe) -> Result<Val
             engine::change(s, version, "Add depth to the movement", |s| scene::run(s, &recipe))
         }
         recipe @ Recipe::FollowFace { .. } => engine::change(s, version, "Keep the face in the frame", |s| scene::run(s, &recipe)),
+        recipe @ Recipe::LightFace { .. } => engine::change(s, version, "Light the face", |s| scene::run(s, &recipe)),
+        recipe @ Recipe::FollowObject { .. } => engine::change(s, version, "Follow an object", |s| scene::run(s, &recipe)),
+        Recipe::DrawLine(d) => engine::change(s, version, "Draw a line", |s| d.add(s)),
+        Recipe::Morph(d) => engine::change(s, version, "Turn one shape into another", |s| d.add(s)),
+        Recipe::Look { clips, name } => engine::change(s, version, "Apply a saved look", |s| looks::apply(s, &clips, &name)),
+        Recipe::SavedTitle { title, start, texts, .. } => {
+            let title = title.ok_or_else(|| AppError::not_found("There is no saved title with that name"))?;
+            engine::change(s, version, "Add a saved title", |s| looks::place(s, &title, start, &texts))
+        }
         recipe @ Recipe::CleanVoice { .. } => engine::change(s, version, "Clean the voice", |s| scene::run(s, &recipe)),
         Recipe::Group { clips: ids, name } => engine::change(s, version, "Group clips", |s| {
             if ids.is_empty() {

@@ -18,7 +18,7 @@ web app (Next.js) ──/api──► Rust server (127.0.0.1:3013) ◄──/mcp
       9 the finished file is checked ─► 10 your score and taste, used for the next video
 ```
 
-**One project, two ways in.** You and the AI change the same project through the same engine. The AI has 24 tools and nothing else: no files, no terminal, no web.
+**One project, two ways in.** You and the AI change the same project through the same engine. The AI has 26 tools and nothing else: no files, no terminal, no web.
 
 **Rules that hold in every stage**
 
@@ -153,10 +153,13 @@ A command that opens, writes or downloads a file is not on the list, for you or 
 
 | Part | Recipes and tools | How it works |
 | --- | --- | --- |
-| Movement | `punch_ins`, `push_in`, `pop_in` | Keyframes on size and position |
+| Movement | `punch_ins`, `push_in`, `pop_in`, `follow_object` | Keyframes on size and position. A title can follow a place you click on in the picture |
 | Sound | `duck_music`, `smooth_sound_cuts`, `loop_sound`, `room_tone`, `sound_effect` | Music drops while someone speaks; short fades on every cut; six built-in effects whose peak lands on the moment |
-| Graphics | `lower_third`, `callout`, `glass_card`, `progress_bar`, `counter`, `bar_chart`, `end_card`, `watermark` | Places are parts of the picture from 0 to 1, so one request fits both shapes |
-| Colour | `lut`, `smooth_gradients`, `deflicker`, `adjustment_layer`; `POST /api/luts?name=` takes a .cube file | Measured with `measure_colour`, not judged by eye alone |
+| Graphics | `lower_third`, `callout`, `draw_line`, `morph`, `glass_card`, `progress_bar`, `counter`, `bar_chart`, `end_card`, `watermark` | Places are parts of the picture from 0 to 1, so one request fits both shapes |
+| Colour | `light_face`, `lut`, `smooth_gradients`, `deflicker`, `adjustment_layer`; `POST /api/luts?name=` takes a .cube file | Measured with `measure_colour`, not judged by eye alone |
+| Again | `save_look`, `look`, `saved_title`; `GET` and `POST /api/looks {clip, name}`, `POST /api/looks/delete {name}` | A clip's effects or a whole title, kept under a name for every project |
+
+**Picture lock.** `POST /api/lock {locked}` is only for you. While it is on, an edit that would change the cut or the length of footage is refused and nothing happens, whoever sends it. Titles, colour, effects, captions and sound can still change.
 
 **Speech to text and captions**
 
@@ -182,7 +185,7 @@ Code: `captions.rs`, `design.rs`, `recipes.rs`.
 
 ## 7. Check before the export
 
-**How it works.** `GET /api/review`, or `check_edit` for the AI, reads the timeline without changing it. Out comes `{result: "pass" | "look" | "fail", findings: [{level, about, text, second}]}`. It looks for black gaps, an empty main track, clips too short to see, missing captions, a slow opening or pace, text under the apps' buttons, missing files, and materials without a source or an AI label. `credits` holds the lines that the post has to give for its voices.
+**How it works.** `GET /api/review`, or `check_edit` for the AI, reads the timeline without changing it. Out comes `{result: "pass" | "look" | "fail", findings: [{level, about, text, second}]}`. It looks for black gaps, an empty main track, clips too short to see, missing captions, choppy files, a slow opening or pace, text under the apps' buttons, missing files, and materials without a source or an AI label. `credits` holds the lines that the post has to give for its voices.
 
 It can't tell whether a video is *good*. You decide that. Code: `review.rs`.
 
@@ -231,6 +234,7 @@ Everything is in `data/`, on your computer, and Git ignores it.
 | `media/`, `proxies/`, `luts/` | Your files |
 | `agent/` | Chats |
 | `exports/`, `export-checks.json` | Finished videos and their checks |
+| `titles.json`, `Effect Presets/` | Looks and titles you kept |
 | `taste.json`, `scores.json` | What v-frames learned, and your scores |
 | `ai-services.json` | Keys for AI services. Only your user can read it on Linux and Mac |
 | `recovery/` | Recovery copies of projects |
@@ -244,4 +248,4 @@ Everything is in `data/`, on your computer, and Git ignores it.
 
 ## Connect another AI
 
-Any program that speaks MCP over HTTP can use the 24 tools at `http://127.0.0.1:3013/mcp` while v-frames is running. It gets the same rules, and it too is refused while a plan waits for your approval.
+Any program that speaks MCP over HTTP can use the 26 tools at `http://127.0.0.1:3013/mcp` while v-frames is running. It gets the same rules, and it too is refused while a plan waits for your approval.

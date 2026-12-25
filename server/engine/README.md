@@ -32,7 +32,8 @@ Exports of videos made of text and shapes hardly used the graphics card: it wait
 
 | Addition | Where |
 | --- | --- |
-| 13 effects: person cutout, portrait blur, depth focus, haze and parallax, light wrap, halation, film density and grain, and repairs for fringes, rolling shutter, noise and flicker bands | `project/src/effect/vframes.rs`, `render/src/vfx/people.rs`, `film.rs`, `repair.rs` |
+| 14 effects: motion blur that follows a clip's own movement, person cutout, portrait blur, depth focus, haze and parallax, light wrap, halation, film density and grain, and repairs for fringes, rolling shutter, noise and flicker bands | `project/src/effect/vframes.rs`, `render/src/vfx/people.rs`, `film.rs`, `repair.rs` |
+| Shapes whose outline draws itself, and shapes that turn into another | `project/src/graphic.rs`, `render/src/outline.rs`, `graphic_clip.rs` |
 | Maps: what a model saw in a clip, one small picture for each frame, kept in files. The effects only read them. `server/src/seeing.rs` makes them | `render/src/maps.rs` |
 
 `../memory` belongs to this too: it keeps big blocks of memory for the next picture. A 4K export spent more than half of its processor time on getting new ones.

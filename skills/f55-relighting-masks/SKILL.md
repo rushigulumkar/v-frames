@@ -21,13 +21,14 @@ The eye goes to the subject, and nobody could say why.
 
 ## Steps
 
-1. Apply `lumetri` as a new, separate effect on the clip, so the basic correction stays untouched.
-2. `masks.add` on that new effect: use its `effect` index, `shape` "ellipse", `center` and `size` around the face, larger than the head.
-3. `masks.set`: large `feather`, and `opacity` below 100 for a softer result.
-4. Raise `exposure` slightly. A touch of warmth is possible, no more.
-5. For a distracting area do the opposite: lower `exposure` or `saturation` inside a mask there.
-6. Darken everything except the subject: `masks.set` with `inverted` true.
-7. Moving subject: `masks.track` with `wait` true, then `look` at 5 moments and correct (F26).
+1. A face: recipe `light_face` {clip, percent}. It finds the main face, puts a soft oval of light on it as a separate effect, and moves it along. 100 percent is one stop brighter; start at 20 to 40. Then go to the check.
+2. Anything else by hand: apply `lumetri` as a new, separate effect on the clip, so the basic correction stays untouched.
+3. `masks.add` on that new effect: use its `effect` index, `shape` "ellipse", `center` and `size` around the face, larger than the head.
+4. `masks.set`: large `feather`, and `opacity` below 100 for a softer result.
+5. Raise `exposure` slightly. A touch of warmth is possible, no more.
+6. For a distracting area do the opposite: lower `exposure` or `saturation` inside a mask there.
+7. Darken everything except the subject: `masks.set` with `inverted` true.
+8. Moving subject: `masks.track` with `wait` true, then `look` at 5 moments and correct (F26).
 
 ## Starting values
 
@@ -52,7 +53,7 @@ The eye goes to the subject, and nobody could say why.
 
 ## Limits today
 
-There is no face detection and no mask drawing in the player. Masks are placed with numbers, and quick movements can lose the track.
+`light_face` takes the largest, steadiest face; it can't be told to use another one, and it finds none when people turn away. Other masks are placed with numbers, because there is no mask drawing in the player, and quick movements can lose their track.
 
 ## Done when
 

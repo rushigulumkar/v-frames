@@ -15,6 +15,7 @@ use crate::clean_voice::{Cleaner, RATE};
 use crate::design::{set, ticks};
 use crate::engine::{Engine, TICKS_PER_SECOND, round, wav};
 use crate::error::{AppError, Result};
+use crate::follow;
 use crate::materials::Kind as Material;
 use crate::models::VOICE;
 use crate::notes::Source;
@@ -30,11 +31,11 @@ const FACE_AT: [f64; 2] = [0.5, 0.38];
 const LONGEST_VOICE: f64 = 2.0 * 3600.0;
 
 /// A clip on the timeline and the video it is in.
-fn find(project: &Project, id: u64) -> Option<(&Sequence, &TrackItem)> {
+pub fn find(project: &Project, id: u64) -> Option<(&Sequence, &TrackItem)> {
     seeing::videos(project).find_map(|q| q.video_tracks.iter().flat_map(|t| &t.items).find(|c| c.id.0 == id).map(|c| (q, c)))
 }
 
-fn on_a_picture_track() -> AppError {
+pub fn on_a_picture_track() -> AppError {
     AppError::bad("Choose a clip that is on a video track")
 }
 
@@ -64,9 +65,17 @@ pub async fn prepare(engine: &Arc<Engine>, recipe: &mut Recipe) -> Result<()> {
                 .await?;
             Ok(())
         }
-        Recipe::FollowFace { clip, found, .. } => {
+        Recipe::FollowFace { clip, found, .. } | Recipe::LightFace { clip, found, .. } => {
             let clip = *clip;
             *found = engine.apart(move |e| e.follow(clip)).await?;
+            Ok(())
+        }
+        Recipe::FollowObject { clip, at, size, found } => {
+            *found = engine.follow_spot(*clip, *at, *size).await?;
+            Ok(())
+        }
+        Recipe::SavedTitle { name, title, .. } => {
+            *title = Some(Box::new(engine.title(name)?));
             Ok(())
         }
         Recipe::CleanVoice { clips, percent, cleaned } => {
@@ -108,8 +117,8 @@ impl Engine {
         self.nearness_at(clip.item.0, seconds, place)
     }
 
-    /// Where the main face of a clip is, over time: ticks on the timeline and the place in the footage.
-    fn follow(&self, id: u64) -> Result<Vec<(i64, [f64; 2])>> {
+    /// Where the main face of a clip is, over time: ticks on the timeline and the face in the footage.
+    fn follow(&self, id: u64) -> Result<Vec<(i64, Face)>> {
         let project = self.snapshot().0;
         let (_, clip) = find(&project, id).ok_or_else(on_a_picture_track)?;
         let step = STEP.max(clip.duration.seconds() / MOST_LOOKS);
@@ -124,7 +133,7 @@ impl Engine {
             let apart = |f: &Face| last.map_or(-f.width * f.height, |l| (f.x - l.x).hypot(f.y - l.y));
             if let Some(face) = faces.into_iter().min_by(|a, b| apart(a).total_cmp(&apart(b))) {
                 last = Some(face);
-                found.push((time.0, [face.x, face.y]));
+                found.push((time.0, face));
             }
             if i % 4 == 0 {
                 working.at(i as f64 / looks as f64);
@@ -316,7 +325,9 @@ pub fn run(s: &mut Session, recipe: &Recipe) -> Step<Value> {
             add_effect(s, *clip, "depth_parallax", &[("amount", json!(percent)), ("movement", json!(u8::from(*circle)))])?;
             Ok(json!({"clip": clip}))
         }
-        Recipe::FollowFace { clip, percent, found } => follow_face(s, *clip, *percent, found),
+        Recipe::FollowFace { clip, percent, found } => follow_face(s, *clip, *percent, &found.iter().map(|(t, f)| (*t, [f.x, f.y])).collect::<Vec<_>>()),
+        Recipe::LightFace { clip, percent, found } => follow::light_face(s, *clip, *percent, found),
+        Recipe::FollowObject { clip, found, .. } => follow::follow_object(s, *clip, found),
         Recipe::CleanVoice { cleaned, .. } => {
             for (clip, item) in cleaned {
                 s.execute("clip.replaceFromBin", json!({"clips": [clip], "item": item, "keepSourceIn": true}))?;

@@ -26,7 +26,7 @@ use crate::taste::{self, Learned};
 use crate::voice;
 
 pub const TOOLS: &[&str] = &[
-    "get_project", "get_transcript", "find_commands", "edit", "recipe", "add_captions", "look", "measure_colour", "listen", "find_beats",
+    "get_project", "get_transcript", "find_commands", "edit", "recipe", "save_look", "add_captions", "look", "measure_colour", "listen", "find_beats",
     "find_footage", "find_shots", "study_material", "compare", "check_edit", "propose_plan", "remember", "learn_taste", "undo_my_last_edit",
     "find_skills", "read_skill", "save_brief", "speech_to_text", "make_voiceover", "make_sound",
 ];
@@ -36,6 +36,7 @@ const RECIPES: &[&str] = &[
     "pop_in", "lower_third", "callout", "glass_card", "progress_bar", "counter", "bar_chart", "end_card", "watermark", "split_screen", "lut",
     "loop_sound", "smooth_gradients", "deflicker", "room_tone", "sound_effect", "remove_background", "behind_person", "blur_background", "focus",
     "haze", "parallax", "follow_face", "clean_voice",
+    "light_face", "follow_object", "draw_line", "morph", "look", "saved_title",
 ];
 
 /// How long an AI waits for speech to become text before it is told to come back later.
@@ -101,6 +102,8 @@ impl Tools {
                 project["findings"] = json!(notes.findings);
                 project["studied"] = json!(notes.studied.keys().collect::<Vec<_>>());
                 project["taste"] = engine.taste.for_video(project["height"].as_u64() > project["width"].as_u64());
+                project["pictureLocked"] = json!(engine.with(|s| Ok(s.state.active_sequence.map(|id| id.0))).await?.is_some_and(|id| notes.picture_locked.contains(&id)));
+                project["savedLooks"] = engine.looks().await?;
                 project["finishedFileChecks"] = engine.reports();
                 text(&project)
             }
@@ -190,6 +193,10 @@ impl Tools {
                 text(&voice_over(engine, &wanted.text, &wanted.voice).await?)
             }
             "make_sound" => text(&engine.make_sound(read(args)?).await?),
+            "save_look" => {
+                let wanted: SaveLook = read(args)?;
+                text(&engine.save_look(wanted.clip, &wanted.name).await?)
+            }
             "learn_taste" => {
                 let learned = engine.taste.learn(&engine.project_name().await?, read::<Lessons>(args)?.lessons)?;
                 if learned["lessons"].as_array().is_some_and(|l| !l.is_empty()) {
@@ -219,7 +226,7 @@ impl Tools {
                         if engine::version(s) != mine {
                             return Err(AppError::bad("The project changed after your edit, so it can't be taken back this way"));
                         }
-                        Ok(json!({"undone": s.undo(), "version": engine::version(s)}))
+                        engine::undo(s)
                     })
                     .await?;
                 text(&undone)
@@ -390,6 +397,12 @@ struct Item {
 }
 
 #[derive(Deserialize)]
+struct SaveLook {
+    clip: u64,
+    name: String,
+}
+
+#[derive(Deserialize)]
 struct Lessons {
     lessons: Vec<Learned>,
 }
@@ -516,20 +529,32 @@ These look at the footage first, which takes about ten times as long as the clip
 remove_background {clip, behind: item or color} keeps the person and puts a new background under them; behind_person {clip} copies only the person to the top, so text in between is behind them; \
 blur_background {clip,percent}; focus {clip, at: [across,down] from 0 to 1 in the video or nothing for the face, then: a second place to move the focus to, start, seconds, percent of blur}; \
 haze {clip,percent}; parallax {clip,percent,circle} gives a still picture depth; clean_voice {clips,percent} keeps the voice and removes wind, traffic, fans and echo. \
-follow_face {clip, percent closer} keeps the main face well placed, such as in a vertical video, and needs no download.",
+follow_face {clip, percent closer} keeps the main face well placed, such as in a vertical video, and needs no download. \
+light_face {clip, percent: 100 is one stop brighter} puts a soft light on the main face that moves with it, and needs no download. \
+follow_object {clip: a title or graphic, at: [across,down] where the thing is when that title begins, size of the thing as a part of the shorter side, 0.12 unless given} makes a title follow something in the footage below it. `lostAt` in its answer is the second where it lost it. \
+More graphics: draw_line {points: [[across,down],...] from 0 to 1, arrow, draw: seconds it takes, color, start, seconds} draws a line or arrow by itself; \
+morph {shape and to_shape: box|circle|triangle|star, area, to_area, change: seconds it takes, color, start, seconds} turns one shape into another. \
+Saved with save_look: look {clips, name} gives clips a saved look; saved_title {name, start, texts} adds a saved title with other words. \
+While get_project says pictureLocked, footage can't be cut, moved, added or removed; titles, colour, effects and sound can still change.",
             inputs(&[
-                ("number", &["start", "seconds", "percent", "from", "to", "level"]),
+                ("number", &["start", "seconds", "percent", "from", "to", "level", "size", "draw", "change"]),
                 ("string", &["title", "subtitle", "text", "color", "mark", "layout", "corner", "prefix", "suffix", "onto", "name"]),
-                ("boolean", &["top", "copy", "circle"]),
+                ("boolean", &["top", "copy", "circle", "arrow"]),
                 ("integer", &["width", "height", "item", "time", "track", "clip", "music", "beats_per_cut", "stagger_frames", "behind"]),
             ], json!({"version": version,
                 "recipe": {"type": "string", "enum": RECIPES},
                 "area": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"}, "height": {"type": "number"}}},
+                "to_area": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"}, "height": {"type": "number"}}},
+                "shape": {"type": "string", "enum": ["box", "circle", "triangle", "star"]}, "to_shape": {"type": "string", "enum": ["box", "circle", "triangle", "star"]},
+                "points": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
+                "texts": {"type": "array", "items": {"type": "string"}},
                 "bars": {"type": "array", "items": {"type": "object", "properties": {"label": {"type": "string"}, "value": {"type": "number"}}}},
                 "clips": {"type": "array", "items": {"type": "integer"}}, "items": {"type": "array", "items": {"type": "integer"}},
                 "at": {"type": "array", "items": {"type": "number"}}, "then": {"type": "array", "items": {"type": "number"}},
                 "sound": {"type": "string", "enum": ["whoosh", "pop", "click", "hit", "riser", "ding"]}})),
             &["version", "recipe"], true),
+        tool("save_look", "Keep a clip's colour and effects, or a whole title with its design and movement, under a name for every project. Use it when the person likes one, then use it again with the recipes look and saved_title.",
+            json!({"clip": {"type": "integer"}, "name": {"type": "string"}}), &["clip", "name"], true),
         tool("add_captions", "Captions from the transcript. `words` shows a few words at a time with the spoken one in colour (short videos); `lines` makes a normal caption track (long videos).",
             json!({"version": version, "style": {"type": "string", "enum": ["words", "lines"]}, "color": {"type": "string"}, "highlight": {"type": "string"}, "wordsAtATime": {"type": "integer"}, "pop": {"type": "boolean", "description": "Each new group of words pops in"}}),
             &["version", "style"], true),

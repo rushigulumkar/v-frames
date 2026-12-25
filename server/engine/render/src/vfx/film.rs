@@ -3,7 +3,7 @@
 use filmcraft_project::EffectInstance;
 use rayon::prelude::*;
 
-use super::{FxCtx, Image, cv, dec, enc, fv, hash01, highlights, lin, luma, smoothstep};
+use super::{FxCtx, Image, Vec2, cv, dec, enc, fv, hash01, highlights, lin, luma, smoothstep};
 use crate::effects::gaussian;
 
 /// Strong light goes through the film, comes back from behind and reddens what is around it.
@@ -94,4 +94,40 @@ pub fn film_grain(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
         }
         dec(out)
     });
+}
+
+/// The blur a camera would give to what v-frames moves: the clip's own movement, and for text and
+/// shapes also the movement inside them. Footage keeps the blur it was filmed with.
+pub fn motion_blur(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
+    let Some(env) = cx.env else { return };
+    let open = f64::from(fv(e, "shutter", cx)) / 360.0 / env.frame_rate().max(1.0);
+    // nothing is known before the clip begins or after it ends
+    let (from, to) = ((-open / 2.0).max(-env.clip_offset()), (open / 2.0).min(env.clip_seconds() - env.clip_offset() - 1e-4));
+    if to - from < 1e-5 {
+        return;
+    }
+    let Some(back) = env.layer_to_output().inverse() else { return };
+    let (w, h) = (img.w as f64, img.h as f64);
+    let moved = |dt: f64| back.then_apply(&env.placed_at(dt));
+    let (first, last) = (moved(from), moved(to));
+    let far = [(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)]
+        .map(|(x, y)| { let (a, b) = (first.apply(Vec2::new(x, y)), last.apply(Vec2::new(x, y))); (a.x - b.x).hypot(a.y - b.y) })
+        .into_iter()
+        .fold(0.0, f64::max);
+    let ends = env.is_drawn().then(|| [env.frame(from, e), env.frame(to, e)]);
+    let redrawn = matches!(&ends, Some([Some(a), Some(b)]) if a.px != b.px);
+    if far < 0.3 && !redrawn {
+        return;
+    }
+    // one picture for every two pixels of the way, or the blur falls apart into copies
+    let count = if redrawn { 24 } else { (far / 2.0).ceil().clamp(3.0, 32.0) as usize };
+    let now = img.clone();
+    let mut sum = vec![0.0f32; img.px.len()];
+    for i in 0..count {
+        let dt = from + (to - from) * (i as f64 + 0.5) / count as f64;
+        let drawn = if redrawn { env.frame(dt, e) } else { None };
+        let placed = drawn.as_ref().unwrap_or(&now).transformed(img.w, img.h, &moved(dt));
+        sum.par_iter_mut().zip(&placed.px).for_each(|(s, v)| *s += v);
+    }
+    img.px.par_iter_mut().zip(&sum).for_each(|(p, s)| *p = s / count as f32);
 }

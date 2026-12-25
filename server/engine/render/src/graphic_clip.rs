@@ -108,6 +108,15 @@ pub fn text_layout(t: &TextProps) -> Arc<Layout> {
 
 /// A shape layer's outline in layer pixels (centred on the layer origin).
 pub fn shape_path(s: &ShapeProps) -> filmcraft_text::Path {
+    let path = plain_path(s);
+    let Some((part, second)) = &s.morph else { return path };
+    match (path.contours.first(), plain_path(second).contours.first()) {
+        (Some(from), Some(to)) => filmcraft_text::Path::polygon(&crate::outline::between(from, to, *part)),
+        _ => path,
+    }
+}
+
+fn plain_path(s: &ShapeProps) -> filmcraft_text::Path {
     let (w, h) = (s.size.0 / 2.0, s.size.1 / 2.0);
     match s.shape {
         1 => filmcraft_text::Path::ellipse(0.0, 0.0, w, h),
@@ -121,7 +130,7 @@ pub fn shape_path(s: &ShapeProps) -> filmcraft_text::Path {
                 .collect();
             filmcraft_text::Path::polygon(&pts)
         }
-        3 if s.points.len() >= 3 => filmcraft_text::Path::polygon(&s.points.iter().map(|p| (p[0], p[1])).collect::<Vec<_>>()),
+        3 if s.points.len() >= 3 || s.open && s.points.len() == 2 => filmcraft_text::Path::polygon(&s.points.iter().map(|p| (p[0], p[1])).collect::<Vec<_>>()),
         _ => filmcraft_text::Path::round_rect(-w, -h, w, h, s.corner_radius),
     }
 }
@@ -480,11 +489,23 @@ pub fn raster_layer(spec: &LayerSpec, m: &Xform, cw: usize, ch: usize) -> Option
     if let Some(l) = &text {
         render::draw(l, m, &mut cover, (x0, y0));
     }
-    if let Some(p) = &shape {
+    // only a part of the outline, or a line that has two ends
+    let line = match (&spec.content, &shape) {
+        (LayerContent::Shape(sh), Some(p)) => crate::outline::drawn(sh, &p.contours).map(|points| (points, sh.open)),
+        _ => None,
+    };
+    if let Some(p) = &shape
+        && !line.as_ref().is_some_and(|(_, open)| *open)
+    {
         fill_into(p, &mut cover, -x0 as f32, -y0 as f32);
     }
     let stroke_cover = StrokeCoverage { cover: &cover, text: text.as_deref(), transform: m, origin: (x0, y0), scale: s, filled: ap.fill.is_some() };
-    let strokes: Vec<_> = ap.strokes.iter().map(|stroke| stroke_cover.prepare(stroke)).collect();
+    let whole = if line.is_some() { &[][..] } else { &ap.strokes[..] };
+    let strokes: Vec<_> = whole.iter().map(|stroke| stroke_cover.prepare(stroke)).collect();
+    let parts: Vec<(Mask, StrokeStyle)> = match &line {
+        Some((points, open)) => ap.strokes.iter().filter(|k| k.style.active()).map(|k| (crate::outline::stroke(points, *open, &k.style, s, &cover, (x0, y0)), k.style)).collect(),
+        None => Vec::new(),
+    };
     let outer = |k: u32| k != 1 && k != 2;
     let bg = ap.background.map(|(c, pad, r)| {
         let p = filmcraft_text::Path::round_rect(lb[0] - pad, lb[1] - pad, lb[2] + pad, lb[3] + pad, r).transformed(m);
@@ -498,6 +519,7 @@ pub fn raster_layer(spec: &LayerSpec, m: &Xform, cw: usize, ch: usize) -> Option
         for stroke in &strokes {
             stroke_cover.visit(stroke, |_| true, |sm, _| u.max_with(sm));
         }
+        parts.iter().for_each(|(sm, _)| u.max_with(sm));
         if let Some((bm, _)) = &bg {
             u.max_with(bm);
         }
@@ -514,6 +536,9 @@ pub fn raster_layer(spec: &LayerSpec, m: &Xform, cw: usize, ch: usize) -> Option
     // outer strokes sit under the fill; centre and inner strokes are drawn over it
     for stroke in strokes.iter().rev() {
         stroke_cover.visit(stroke, outer, |sm, style| over_mask(&mut px, sm, premul_linear(style.color)));
+    }
+    for (sm, style) in parts.iter().rev().filter(|(_, style)| outer(style.kind)) {
+        over_mask(&mut px, sm, premul_linear(style.color));
     }
     let run_fills: Vec<Option<[f32; 4]>> = match &spec.content {
         LayerContent::Text(t) => t.runs.iter().map(|(_, s)| s.fill).collect(),
@@ -544,6 +569,9 @@ pub fn raster_layer(spec: &LayerSpec, m: &Xform, cw: usize, ch: usize) -> Option
     }
     for stroke in strokes.iter().rev() {
         stroke_cover.visit(stroke, |k| !outer(k), |sm, style| over_mask(&mut px, sm, premul_linear(style.color)));
+    }
+    for (sm, style) in parts.iter().rev().filter(|(_, style)| !outer(style.kind)) {
+        over_mask(&mut px, sm, premul_linear(style.color));
     }
     let op = spec.transform.opacity;
     if op < 1.0 {

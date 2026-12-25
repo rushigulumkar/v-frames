@@ -187,6 +187,15 @@ pub(crate) fn layer_defs() -> Vec<EffectDef> {
                 fl("sides", "Polygon Sides", 6.0, (3.0, 64.0), (3.0, 16.0), "", S),
                 fl("corner_radius", "Corner Radius", 0.0, (0.0, 10_000.0), (0.0, 200.0), "", S),
                 p("points", "Path Points", ParamKind::Curve { hue: false }, ParamValue::Curve(vec![]), false, S),
+                bo("open", "Open Line", false, S),
+                fl("trim_start", "Draw From", 0.0, (0.0, 100.0), (0.0, 100.0), "%", S),
+                fl("trim_end", "Draw To", 100.0, (0.0, 100.0), (0.0, 100.0), "%", S),
+                fl("morph", "Turn Into the Second Shape", 0.0, (0.0, 100.0), (0.0, 100.0), "%", S),
+                chc("morph_shape", "Second Shape", SHAPE_OPTS, 1, S),
+                p("morph_size", "Second Size", ParamKind::Point, ParamValue::Vec2(Vec2::new(400.0, 200.0)), true, S),
+                fl("morph_sides", "Second Polygon Sides", 6.0, (3.0, 64.0), (3.0, 16.0), "", S),
+                fl("morph_radius", "Second Corner Radius", 0.0, (0.0, 10_000.0), (0.0, 200.0), "", S),
+                p("morph_points", "Second Path Points", ParamKind::Curve { hue: false }, ParamValue::Curve(vec![]), false, S),
             ],
         ),
     ]
@@ -307,8 +316,14 @@ pub struct ShapeProps {
     pub size: (f32, f32),
     pub sides: u32,
     pub corner_radius: f32,
-    /// Path vertices in layer pixels (shape 3), closed.
+    /// Path vertices in layer pixels (shape 3), closed unless `open`.
     pub points: Vec<[f32; 2]>,
+    /// A line with two ends: only its strokes are drawn.
+    pub open: bool,
+    /// The part of the outline that strokes follow, from 0 to 1.
+    pub trim: (f32, f32),
+    /// How far it has turned into another shape, from 0 to 1.
+    pub morph: Option<(f32, Box<ShapeProps>)>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -396,7 +411,22 @@ pub fn eval_layer(e: &EffectInstance, t: Tick, frame: (u32, u32)) -> Option<Laye
         }),
         SHAPE_LAYER => {
             let sz = vv(e, "size", t);
+            let part = |id: &str| (ff(e, id, t) / 100.0).clamp(0.0, 1.0);
+            let morph = part("morph");
+            let second = |sz: Vec2| ShapeProps {
+                shape: ch(e, "morph_shape", t),
+                size: (sz.x.max(0.0) as f32, sz.y.max(0.0) as f32),
+                sides: ff(e, "morph_sides", t).round().clamp(3.0, 64.0) as u32,
+                corner_radius: ff(e, "morph_radius", t).max(0.0),
+                points: val(e, "morph_points", t).as_curve().map(<[_]>::to_vec).unwrap_or_default(),
+                open: false,
+                trim: (0.0, 1.0),
+                morph: None,
+            };
             LayerContent::Shape(ShapeProps {
+                open: bb(e, "open", t),
+                trim: (part("trim_start"), part("trim_end")),
+                morph: (morph > 0.0).then(|| (morph, Box::new(second(vv(e, "morph_size", t))))),
                 shape: ch(e, "shape", t),
                 size: (sz.x.max(0.0) as f32, sz.y.max(0.0) as f32),
                 sides: ff(e, "sides", t).round().clamp(3.0, 64.0) as u32,

@@ -205,7 +205,7 @@ impl Engine {
     /// search the same footage again.
     pub async fn study(self: &Arc<Self>, item: u64) -> Result<Value> {
         let known = self.notes().await?.studied.remove(&item);
-        if let Some(known) = known {
+        if let Some(known) = known.filter(|k| k.get("camera").is_some()) {
             return Ok(known);
         }
         let (still, mut found) = self
@@ -219,7 +219,14 @@ impl Engine {
             .await?;
         if !still && !found["picture"].is_null() {
             found["shots"] = self.shots(item).await?["shots"].take();
+            if let Some(share) = self.repeats(item).await? {
+                found["repeatedPictures"] = json!(share);
+                if share >= crate::smooth::SEEN {
+                    found["choppy"] = json!(crate::smooth::said(share));
+                }
+            }
         }
+        found["camera"] = if found["picture"].is_null() { json!(false) } else { self.lens(item).await? };
         if found["hasSound"] == true {
             let peaks = self.waveform(item).await?;
             found["loudestParts"] = json!(loudest(&peaks));

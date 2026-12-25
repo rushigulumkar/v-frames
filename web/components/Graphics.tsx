@@ -8,6 +8,8 @@ import { NumberField } from "./ui";
 const KINDS = [
   ["lower_third", "Name banner"],
   ["callout", "Point something out"],
+  ["draw_line", "Line or arrow that draws itself"],
+  ["morph", "Shape that turns into another"],
   ["glass_card", "Glass card"],
   ["counter", "Counting number"],
   ["bar_chart", "Bar chart"],
@@ -24,6 +26,13 @@ const MARKS = [
   ["underline", "Underline"],
   ["arrow", "Arrow"],
   ["spotlight", "Darken the rest"],
+] as const;
+
+const SHAPES = [
+  ["box", "Box"],
+  ["circle", "Circle"],
+  ["triangle", "Triangle"],
+  ["star", "Star"],
 ] as const;
 
 const LAYOUTS = [
@@ -50,7 +59,7 @@ export function readBars(text: string) {
 }
 
 export function Graphics() {
-  const { recipe, tell, playhead, selected, clips, items } = useEditor();
+  const { recipe, tell, playhead, selected, clips, items, setPointing } = useEditor();
   const [kind, setKind] = useState<Graphic>("lower_third");
   const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState("");
@@ -59,6 +68,11 @@ export function Graphics() {
   const [seconds, setSeconds] = useState(4);
   const [mark, setMark] = useState("box");
   const [area, setArea] = useState({ x: 30, y: 35, width: 40, height: 20 });
+  const [points, setPoints] = useState<[number, number][]>([]);
+  const [arrow, setArrow] = useState(true);
+  const [shape, setShape] = useState("box");
+  const [toShape, setToShape] = useState("circle");
+  const [change, setChange] = useState(1);
   const [count, setCount] = useState({ from: 0, to: 1000, prefix: "", suffix: "" });
   const [bars, setBars] = useState("");
   const [top, setTop] = useState(true);
@@ -68,10 +82,15 @@ export function Graphics() {
 
   const images = [...items.values()].filter((m) => m.kind === "image");
   const pictures = selected.filter((id) => clips.get(id)?.track[0] === "V");
-  const timed = ["lower_third", "callout", "glass_card", "counter", "bar_chart"].includes(kind);
-  const coloured = ["lower_third", "callout", "bar_chart", "progress_bar", "end_card"].includes(kind);
-  const placed = kind === "callout" || kind === "glass_card";
-  const need = kind === "split_screen" && pictures.length < 2 ? "Select 2 to 4 clips that play at the same time on different video tracks. Hold Ctrl to select more than one." : "";
+  const timed = ["lower_third", "callout", "draw_line", "morph", "glass_card", "counter", "bar_chart"].includes(kind);
+  const coloured = ["lower_third", "callout", "draw_line", "morph", "bar_chart", "progress_bar", "end_card"].includes(kind);
+  const placed = kind === "callout" || kind === "glass_card" || kind === "morph";
+  const need =
+    kind === "split_screen" && pictures.length < 2
+      ? "Select 2 to 4 clips that play at the same time on different video tracks. Hold Ctrl to select more than one."
+      : kind === "draw_line" && points.length < 2
+        ? "Show where the line goes first."
+        : "";
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
@@ -80,6 +99,8 @@ export function Graphics() {
     const inputs: Record<Graphic, object> = {
       lower_third: { title, subtitle, color, ...when },
       callout: { mark, area: fractions, color, ...when },
+      draw_line: { points, arrow, color, ...when },
+      morph: { shape, to_shape: toShape, area: fractions, change, color, ...when },
       glass_card: { text: title, area: fractions, ...when },
       counter: { ...count, ...when },
       bar_chart: { bars: readBars(bars), color, ...when },
@@ -111,6 +132,24 @@ export function Graphics() {
         </label>
       )}
       {kind === "callout" && <Pick label="Mark" value={mark} options={MARKS} onChange={setMark} />}
+      {kind === "draw_line" && (
+        <>
+          <button type="button" onClick={() => setPointing({ say: "Click along the way of the line in the picture, from its start to its end.", points: [], done: setPoints })}>
+            {points.length ? `Show again (${points.length} points now)` : "Show where it goes in the picture"}
+          </button>
+          <label className="check">
+            <input type="checkbox" checked={arrow} onChange={(e) => setArrow(e.target.checked)} />
+            Arrow at the end
+          </label>
+        </>
+      )}
+      {kind === "morph" && (
+        <div className="grid">
+          <Pick label="From" value={shape} options={SHAPES} onChange={setShape} />
+          <Pick label="To" value={toShape} options={SHAPES} onChange={setToShape} />
+          <NumberField label="The change takes" unit="s" value={change} min={0.1} max={seconds} step={0.1} onCommit={setChange} />
+        </div>
+      )}
       {placed && (
         <div className="grid">
           <NumberField label="From the left" unit="%" value={area.x} min={0} max={95} onCommit={(x) => setArea({ ...area, x, width: Math.min(area.width, 100 - x) })} />

@@ -306,17 +306,22 @@ fn frames(info: &MediaInfo, video: &VideoStreamInfo, part: Stretch) -> (f64, u64
     (rate, first.min(last), last.saturating_sub(first) + 1)
 }
 
+/// What an effect needs to know about the footage it is on.
+pub fn needs(effect: &str) -> Option<Kind> {
+    match effect {
+        "person_cutout" | "portrait_blur" => Some(Kind::People),
+        "depth_focus" | "depth_haze" | "depth_parallax" => Some(Kind::Depth),
+        _ => None,
+    }
+}
+
 /// What the effects on this clip need to know about its footage.
 fn kinds(clip: &TrackItem) -> Vec<Kind> {
     let mut found: Vec<Kind> = clip
         .effects
         .iter()
         .filter(|e| e.enabled)
-        .filter_map(|e| match e.effect.as_str() {
-            "person_cutout" | "portrait_blur" => Some(Kind::People),
-            "depth_focus" | "depth_haze" | "depth_parallax" => Some(Kind::Depth),
-            _ => None,
-        })
+        .filter_map(|e| needs(&e.effect))
         .collect();
     found.dedup();
     found

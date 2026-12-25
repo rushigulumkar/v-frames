@@ -1,7 +1,7 @@
 //! What the engine's project file has no place for: the brief, the plan and its approval, what the
 //! AI tool learned about the footage, and where each material came from.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -18,6 +18,12 @@ pub struct Notes {
     pub studied: BTreeMap<u64, serde_json::Value>,
     /// By project item id.
     pub sources: BTreeMap<u64, Source>,
+    /// The share of pictures that only repeat the one before, by project item id.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub repeats: BTreeMap<u64, Option<f64>>,
+    /// Videos whose picture is final, by project item id.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub picture_locked: BTreeSet<u64>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]

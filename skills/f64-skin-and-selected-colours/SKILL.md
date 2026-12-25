@@ -53,7 +53,7 @@ Skin looks healthy and true for each person, and the selection can't be seen.
 
 ## Limits today
 
-There is no reading of the skin angle for one person, and no face detection. `hsl_show_mask` must be off before export, so check it twice.
+There is no reading of the skin angle for one person, and colour tools don't find faces. Only `light_face` and `follow_face` do. `hsl_show_mask` must be off before export, so check it twice.
 
 ## Done when
 

@@ -10,8 +10,11 @@ mod disk;
 mod engine;
 mod error;
 mod files;
+mod follow;
 mod footage;
 mod hardware;
+mod lens;
+mod looks;
 mod maker;
 mod materials;
 mod mcp;
@@ -26,6 +29,7 @@ mod scene;
 mod scores;
 mod seeing;
 mod skills;
+mod smooth;
 mod sounds;
 mod taste;
 mod voice;
@@ -141,6 +145,9 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/notes/brief", post(brief))
         .route("/api/notes/plan", post(plan))
         .route("/api/notes/source", post(source))
+        .route("/api/lock", post(lock))
+        .route("/api/looks", get(|State(app): App| async move { app.engine.looks().await.map(Json) }).post(save_look))
+        .route("/api/looks/delete", post(delete_look))
         .route("/api/taste", get(my_taste).post(change_taste))
         .route("/api/scores", get(scores).post(score))
         // materials
@@ -153,6 +160,7 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/items/{item}/waveform", get(waveform))
         .route("/api/items/{item}/beats", get(beats))
         .route("/api/items/{item}/shots", get(shots))
+        .route("/api/items/{item}/lens", get(|State(app): App, Path(item): Path<u64>| async move { app.engine.lens(item).await.map(Json) }))
         // voice, sounds, words and captions
         .route("/api/voices", get(|| async { Json(voice::list()) }))
         .route("/api/voices/speak", post(speak))
@@ -551,6 +559,32 @@ async fn commands() -> Json<Value> {
         .map(|c| json!({"id": c.id, "label": c.label, "params": c.params}))
         .collect();
     Json(json!(list))
+}
+
+#[derive(Deserialize)]
+struct Lock {
+    locked: bool,
+}
+
+/// Only the person decides that the picture is final, or that it isn't after all.
+async fn lock(State(app): App, Json(l): Json<Lock>) -> Answer {
+    app.engine.lock_picture(l.locked).await?;
+    app.engine.state().await.map(Json)
+}
+
+#[derive(Deserialize)]
+struct Look {
+    #[serde(default)]
+    clip: u64,
+    name: String,
+}
+
+async fn save_look(State(app): App, Json(l): Json<Look>) -> Answer {
+    app.engine.save_look(l.clip, &l.name).await.map(Json)
+}
+
+async fn delete_look(State(app): App, Json(l): Json<Look>) -> Answer {
+    app.engine.delete_look(l.name).await.map(Json)
 }
 
 async fn command(State(app): App, Json(c): Json<Edit>) -> Answer {

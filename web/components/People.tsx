@@ -16,7 +16,7 @@ interface Model {
 
 /** Techniques that look at the footage with a free model on this computer. */
 export function People() {
-  const { selected, clips, items, recipe, tell, fail, looking } = useEditor();
+  const { selected, clips, items, recipe, tell, fail, looking, seek, setPointing } = useEditor();
   const [models, setModels] = useState<Model[]>([]);
   const [behind, setBehind] = useState("color");
   const [color, setColor] = useState("#e8dcc0");
@@ -25,6 +25,8 @@ export function People() {
   const [haze, setHaze] = useState(25);
   const [depth, setDepth] = useState(2.5);
   const [closer, setCloser] = useState(10);
+  const [light, setLight] = useState(30);
+  const [size, setSize] = useState(12);
   const [clean, setClean] = useState(100);
 
   useEffect(() => {
@@ -45,6 +47,21 @@ export function People() {
     } catch (e) {
       fail(e);
     }
+  };
+  /** The place is where the thing is when the title begins, so the picture goes there first. */
+  const follow = async () => {
+    const title = clip === null ? undefined : clips.get(clip)?.clip;
+    if (!title) return;
+    seek(title.start);
+    setPointing({
+      say: "Click on what the title should follow, in the picture.",
+      done: ([at]) =>
+        void recipe("follow_object", { clip, at, size: size / 100 }).then((r) => {
+          if (!r) return;
+          const { lostAt } = (r as unknown as { results: { lostAt?: number } }).results;
+          tell(lostAt ? `It follows until ${lostAt} s, where it could no longer be seen` : "The title follows it now");
+        }),
+    });
   };
   const remove = () => recipe("remove_background", { clip, ...(behind === "color" ? { color } : behind === "below" ? {} : { behind: Number(behind) }) });
 
@@ -120,6 +137,18 @@ export function People() {
         <NumberField label="Keep the face well placed" unit="% closer" value={closer} min={0} max={100} onCommit={setCloser} />
         <Action disabled={clip === null || !!looking} onPress={() => recipe("follow_face", { clip, percent: closer })}>
           Follow
+        </Action>
+      </div>
+      <div className="technique">
+        <NumberField label="Light on the face that moves with it" unit="%" value={light} min={1} max={200} onCommit={setLight} />
+        <Action disabled={clip === null || !!looking} onPress={() => recipe("light_face", { clip, percent: light })}>
+          Light
+        </Action>
+      </div>
+      <div className="technique">
+        <NumberField label="Selected title follows something this large" unit="% of the picture" value={size} min={2} max={50} onCommit={setSize} />
+        <Action disabled={clip === null || !!looking} onPress={follow}>
+          Show it
         </Action>
       </div>
       <div className="technique">

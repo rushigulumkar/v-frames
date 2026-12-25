@@ -24,9 +24,9 @@ No effort is spent on something that is cut out later, and all cameras run in st
 1. Assembly: all good parts in story order. Length doesn't matter yet.
 2. Rough cut: structure and length are right. Show it before polishing.
 3. Fine cut: exact cuts, J- and L-cuts, supporting shots.
-4. Picture lock: the person says in the chat that timing is final. Set a marker "Picture locked" with the date, and ask the person to keep a version: **Manage videos**, then "Keep how it is now".
-5. Only then: colour, graphics, sound mix, captions check, export.
-6. A later timing change means: tell the person which steps must be repeated (captions, ducking, progress bar, fades).
+4. Picture lock: when the person says that timing is final, ask them to press **Lock picture** above the timeline. From then on every cut, move, trim or new footage is refused, for them and for you. Ask them to keep a version too: **Manage videos**, then "Keep how it is now".
+5. Only then: colour, graphics, sound mix, captions check, export. All of these still work while `pictureLocked` in `get_project` is true.
+6. An edit was refused because of the lock? Don't look for a way around it. Say what you wanted to change and why; only the person can unlock it, with **Unlock picture**. Then tell them which steps must be repeated (captions, ducking, progress bar, fades).
 7. Sync: place the cameras on V1, V2 and so on, and run `clip.synchronize` with `method` "audio", the `clips` and a `reference`. Use "timecode" only if the devices were linked.
 8. Check a sharp sound near the start and near the end. Two devices drift apart in long recordings.
 9. Choose the best sound for all cameras and mute the others. Then cut between cameras by removing the parts on the upper tracks you don't want, so the camera below shows through.
@@ -48,11 +48,11 @@ No effort is spent on something that is cut out later, and all cameras run in st
 
 ## Check
 
-At each stage, compare the length with the brief. For sync, `look` at the same clap in all cameras. Before colour work, make sure the lock marker exists.
+At each stage, compare the length with the brief. For sync, `look` at the same clap in all cameras. Before colour work, `pictureLocked` is true.
 
 ## Limits today
 
-v-frames doesn't enforce a lock. It is an agreement you must keep. The person can keep a named version and go back to it, but you can't. There is no live switching between camera angles, so cameras are cut on their tracks.
+The lock covers footage on the picture and its length, not titles or sound. The person can keep a named version and go back to it, but you can't. There is no live switching between camera angles, so cameras are cut on their tracks.
 
 ## Done when
 

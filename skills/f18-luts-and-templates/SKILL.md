@@ -26,8 +26,10 @@ Find out which kind of LUT it is. A conversion LUT expects flat log footage. A c
 2. Conversion LUT: apply it once, to the log clips only, before other colour work (F60).
 3. Creative look: correct the clip first (F54, F61), apply the look, then soften it. Put it on an adjustment layer (F13) and lower the layer's `opacity` when you want one strength for all.
 4. Look at skin after applying. If faces turn orange or grey, reduce the strength before touching anything else.
-5. For repeated designs, write the choices down with `learn_taste`: title size, colours, positions, timing, sound. Use the same recipes with the same values next time: `lower_third`, `end_card`, `watermark`.
-6. Built-in looks exist too: `lumetri.setLook` with a "builtin:" id, and `look_intensity` for strength.
+5. For repeated designs, finish one, let the person approve it, and keep it with `save_look` {clip, name}. On footage it keeps colour and effects; on a title it keeps the whole design with its movement. It never replaces an earlier one, so choose a clear name.
+6. In the next video, `savedLooks` in `get_project` lists them. Use recipe `look` {clips, name}, or `saved_title` {name, start, texts} with the new words in order.
+7. Rules that aren't in the design, such as when a title comes, belong in `learn_taste`.
+8. Built-in looks exist too: `lumetri.setLook` with a "builtin:" id, and `look_intensity` for strength.
 
 ## Starting values
 
@@ -50,7 +52,7 @@ Find out which kind of LUT it is. A conversion LUT expects flat log footage. A c
 
 ## Limits today
 
-There are no saved presets or editable template files. Recipes plus saved taste take their place. The recipe `lut` sets the input conversion slot at full strength.
+A saved title fits only videos of the same width and height. Effects that follow a face or a person in their own footage aren't kept. Template files from other programs can't be opened. Only the person can delete a saved look, in the Effects tab. The recipe `lut` sets the input conversion slot at full strength.
 
 ## Done when
 

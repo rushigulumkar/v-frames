@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+import { post } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
 import type { Clip, ParamInfo } from "@/lib/types";
 import { clock, paramOf, readValue, toHex } from "@/lib/values";
@@ -22,6 +23,7 @@ export function ClipPanel() {
       </p>
       {first.track[0] === "V" ? <Picture clip={first.clip} ids={selected} /> : <Sound clip={first.clip} ids={selected} />}
       {chosen.length === 1 && <Effects clip={first.clip} />}
+      {chosen.length === 1 && first.track[0] === "V" && <Keep key={first.clip.clip} clip={first.clip} />}
     </div>
   );
 }
@@ -124,6 +126,36 @@ function Sound({ clip, ids }: { clip: Clip; ids: number[] }) {
       </div>
       {ids.length === 1 && <Action onPress={() => recipe("loop_sound", { clip: ids[0] })}>Repeat until the video ends</Action>}
     </>
+  );
+}
+
+/** Keep a clip's effects, or a whole title, for the next video. */
+function Keep({ clip }: { clip: Clip }) {
+  const { setLooks, tell, fail } = useEditor();
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const title = clip.effects.some((e) => typeof readValue(e.params.text?.value) === "string");
+  if (!title && !clip.effects.some((e) => !BASICS.includes(e.effect))) return null;
+  const keep = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      setLooks(await post("/api/looks", { clip: clip.clip, name }));
+      setName("");
+      tell("Kept. You find it under Effects, in Finish, in every project.");
+    } catch (e) {
+      fail(e);
+    }
+    setBusy(false);
+  };
+  return (
+    <form className="technique" onSubmit={(e) => void keep(e)}>
+      <label className="field">
+        <span>{title ? "Keep this title for other videos, as" : "Keep these effects for other videos, as"}</span>
+        <input value={name} maxLength={60} required onChange={(e) => setName(e.target.value)} />
+      </label>
+      <button disabled={busy}>Keep</button>
+    </form>
   );
 }
 

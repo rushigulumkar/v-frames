@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useEditor } from "@/lib/editor";
 import { TICKS, type EffectInfo } from "@/lib/types";
-import { get, sendFile } from "@/lib/api";
+import { get, post, sendFile } from "@/lib/api";
 import { People } from "./People";
 import { Action, NumberField } from "./ui";
 
@@ -126,6 +126,7 @@ export function Techniques() {
 
       <h3>Finish</h3>
       <Luts clips={pictures} />
+      <Looks clips={pictures} />
       <div className="technique">
         <span>Light grain, so skies and dark areas stay smooth</span>
         <Action onPress={() => recipe("smooth_gradients")}>Add</Action>
@@ -170,6 +171,42 @@ export function Techniques() {
         ))}
       </ul>
     </div>
+  );
+}
+
+/** Looks and titles that were kept under a name. They stay on this computer for every project. */
+function Looks({ clips }: { clips: number[] }) {
+  const { looks, setLooks, recipe, tell, fail, playhead } = useEditor();
+  if (!looks.length) return <p className="hint">Keep a look or a title you like: select it, then use Keep under Clip.</p>;
+  const forget = async (name: string) => {
+    if (!window.confirm(`Delete the saved look “${name}”? Clips that already have it stay as they are.`)) return;
+    try {
+      setLooks(await post("/api/looks/delete", { name }));
+      tell("Deleted");
+    } catch (e) {
+      fail(e);
+    }
+  };
+  return (
+    <ul className="models" aria-label="Saved looks and titles">
+      {looks.map((l) => (
+        <li key={l.name}>
+          <span>
+            {l.name} <small>{l.kind === "look" ? (l.effects ?? []).join(", ") : `Title, ${l.seconds} s, for ${l.width} × ${l.height}`}</small>
+          </span>
+          {l.kind === "look" ? (
+            <Action disabled={!clips.length} onPress={() => recipe("look", { clips, name: l.name })}>
+              Apply
+            </Action>
+          ) : (
+            <Action onPress={() => recipe("saved_title", { name: l.name, start: playhead / TICKS })}>Add</Action>
+          )}
+          <button type="button" className="quiet" aria-label={`Delete ${l.name}`} onClick={() => void forget(l.name)}>
+            Delete
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 

@@ -13,6 +13,7 @@ The added thing sticks to its target on every frame, as if it had been there whi
 
 - Privacy: a face, address, plate or password must stay covered.
 - Light or colour that follows a face (F55).
+- A name or arrow that stays with a person or product.
 - A picture on a screen that moves a little.
 - Not when the target turns away, leaves the frame or is hidden often. Choose another shot, or cover it whole.
 
@@ -27,7 +28,9 @@ The added thing sticks to its target on every frame, as if it had been there whi
 3. Start on the frame where the target is clearest. Run `masks.track` forward, then backward, with `method` positionScaleRotation and `wait` true.
 4. `look` at 8 moments. Where it slips, set a new `path` at that `time` with `masks.set` and track again from there.
 5. Fake screen: put the new picture on a track above and apply `corner_pin`. Key the four corners at the start and the end, then add keys where they drift.
-6. Label near a moving thing: keyframe the label's `position` by hand every 5 to 15 frames, and let it lag slightly instead of shaking along.
+6. Label near a moving thing: put the title where it should be when it begins. `look` at that exact second and note where the thing is. Then use recipe `follow_object` {clip: the title, at: [across, down], size}. `size` is the thing itself as a part of the shorter side: choose an area with clear edges, such as a head, a logo or a sign, not a plain wall. The title keeps its distance to the thing.
+7. If the answer has `lostAt`, the thing was hidden, turned or left the picture at that second. End the title there, or cut it and follow again from a later moment.
+8. A light on a face needs no tracking by hand: recipe `light_face` (F55).
 
 ## Starting values
 
@@ -36,6 +39,7 @@ The added thing sticks to its target on every frame, as if it had been there whi
 | Margin around a hidden face | 20 to 30% | 25 to 35% |
 | `feather` for privacy | 10 to 25 px | 10 to 25 px |
 | `feather` for light | 80 to 200 px | 80 to 200 px |
+| `size` for `follow_object` | 0.1 to 0.2 | 0.1 to 0.2 |
 | Longest tracked shot | About 10 s | About 4 s |
 
 ## What separates good from poor
@@ -51,7 +55,7 @@ For privacy, `look` at every few frames of the full range, not only at the ends.
 
 ## Limits today
 
-Tracking works on masks. Text and stickers can't follow a target automatically, and there is no true surface tracking for `corner_pin`.
+`follow_object` follows the place of a thing, not its size or turn, and it loses hands and things that change their shape. There is no true surface tracking for `corner_pin`.
 
 ## Done when
 

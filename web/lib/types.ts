@@ -105,12 +105,24 @@ export interface ProjectState {
   dirty: boolean;
   project: { name: string; path: string | null; root: Bin };
   sequence: Sequence | null;
+  /** The cut is agreed: footage can't be cut, moved, added or removed. */
+  pictureLocked: boolean;
   /** Every video in the project: the first one, copies in other shapes, and groups. */
   videos: { item: number; name: string; open: boolean }[];
   frameTicks: number;
   undo: string | null;
   redo: string | null;
   jobs: Job[];
+}
+
+/** A look or a title that is kept under a name, for every project. */
+export interface SavedLook {
+  name: string;
+  kind: "look" | "title";
+  effects?: string[];
+  seconds?: number;
+  width?: number;
+  height?: number;
 }
 
 export interface Brief {

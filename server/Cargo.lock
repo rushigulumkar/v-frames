@@ -6227,6 +6227,7 @@ dependencies = [
  "futures-util",
  "image",
  "pollster",
+ "rayon",
  "realfft",
  "reqwest",
  "rten",
