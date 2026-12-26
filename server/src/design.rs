@@ -276,6 +276,12 @@ impl Graphic {
         Ok(())
     }
 
+    /// Set properties of a layer that stay the same.
+    pub fn fix(&self, s: &mut Session, layer: u64, props: Value) -> Step<()> {
+        s.execute("graphics.set", json!({"clip": self.clip, "layer": layer, "props": props}))?;
+        Ok(())
+    }
+
     /// An open line through these places. An arrowhead is part of the same stroke, so the pen never
     /// leaves the picture.
     fn line(&mut self, s: &mut Session, through: &[[f64; 2]], arrow: bool, thick: f64, color: &str) -> Step<u64> {

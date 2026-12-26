@@ -37,7 +37,7 @@ Bring them decisions, not homework. If you can find something out yourself, don'
 | A new video | Stages 1 to 10 | 12 to 30 |
 | Another length, story or message | Back to stage 3, with a new plan | 5 to 12 |
 | Another shape or language | F88, then stages 5, 7 and 9 again for that version | 5 to 10 |
-| "Like this video" | Study the reference in stage 2 and copy its rhythm and structure, never its material | 12 to 30 |
+| "Like this video" | Study the reference in stage 2 and copy its rhythm and structure, never its material (`references`) | 12 to 30 |
 | "I don't like it" | Look first. Name the most likely cause, and offer one repair (H20, H16). Then save the cause with `learn_taste` | 1 to 4 |
 | "Take that back" | H12 | 1 |
 | "Is it ready?" | Stage 9 | 2 to 4 |
@@ -83,7 +83,7 @@ If two skills disagree, this order decides: what the person says now, the brief,
 
 - Always: H01 study every file you may use, H03 save what you learn.
 - Speech: `speech_to_text`, then read all of it. A script without a voice: offer `make_voiceover`.
-- Something is missing: F17. A logo or cut-out picture: F16. Several cameras or a separate recorder: F95. Heavy files that stutter: F19.
+- Something is missing: F17, and `free-media` before any search for stock. The person added references, or wants ideas: `references`. A logo or cut-out picture: F16. Several cameras or a separate recorder: F95. Heavy files that stutter: F19.
 - Faults to know before planning: sound that drifts F89, choppy movement F05, flat grey or HDR pictures F60, a bent wide lens F02, a planned focus pull F04, light that can't be saved F53.
 - **Gate:** you can say what every file holds and what it is worth, speech is text, and gaps are named.
 

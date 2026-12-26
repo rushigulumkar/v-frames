@@ -79,9 +79,12 @@ pub fn sets() -> impl Iterator<Item = &'static str> {
     SETS.keys().copied().chain([SOLID])
 }
 
+/// Weather icons that the drawing library shows as nothing.
+const EMPTY: &[&str] = &["pressure-high", "pressure-high-fill", "pressure-low", "pressure-low-fill", "smoke-particles", "smoke-particles-fill"];
+
 fn all_in(set: &str) -> Vec<&'static str> {
     match SETS.get_key_value(set) {
-        Some((_, found)) => found.icons.keys().map(String::as_str).collect(),
+        Some((_, found)) => found.icons.keys().map(String::as_str).filter(|name| set != "weather" || !EMPTY.contains(name)).collect(),
         None if set == SOLID => names("solid", ".png").collect(),
         None => Vec::new(),
     }

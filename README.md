@@ -22,7 +22,7 @@ The rules behind it are in [VISION.md](VISION.md).
 
 ## What it is made to do
 
-- **Materials:** raw videos, images, reference videos, voiceovers, music and sound effects, each kept apart.
+- **Materials:** raw videos, images, references, voiceovers, music and sound effects, each kept apart.
 - **Shapes:** 9:16 for short videos and 16:9 for long ones, in Full HD or 4K.
 - **Voice:** text to speech with voices you may use in ads too, speech to text for captions, and a microphone button in the chat to speak instead of type. All of it runs on your computer.
 - **Captions:** whole lines, or a few words at a time with the spoken word in colour.
@@ -115,14 +115,14 @@ The rules the server keeps:
 - An edit list is one undo step. If one part fails, nothing changes.
 - An edit based on an old version of the project is refused.
 - The AI's edits wait until a person approves its plan, and only a person can export.
-- The AI gets no export tools from v-frames, and opens no files. From the web it gets only a search in Openverse's free library; only a person can add what it finds. The only files it can make are voices, sounds, and parts or clean copies of your own material.
+- The AI gets no export tools from v-frames, and opens no files. From the web it gets only a search in the free libraries Pexels, Pixabay and Openverse; only a person can add what it finds. The only files it can make are voices, sounds, and parts or clean copies of your own material.
 - Only this computer can connect.
 
 ## AI tools, keys and logins
 
 What you connect gets your messages, the words spoken in your footage and small pictures from your video. Your files stay on your computer. With a key for Claude, v-frames turns on Anthropic's fallback: if the model declines a request, another Claude model may answer.
 
-v-frames runs the official, unmodified Claude Code, Codex and Antigravity, and each person signs in to them themselves. In the chat they can use only v-frames' editing tools: no files and no terminal, and of the web only the search in Openverse's free library. v-frames never asks for, stores or shares a login.
+v-frames runs the official, unmodified Claude Code, Codex and Antigravity, and each person signs in to them themselves. In the chat they can use only v-frames' editing tools: no files and no terminal, and of the web only the search in the free libraries Pexels, Pixabay and Openverse. v-frames never asks for, stores or shares a login.
 
 **Before selling or hosting v-frames:** OpenAI does not allow the normal Codex login in commercial or hosted products, so Codex would need its "Sign in with ChatGPT" service or an API key. Anthropic requires its Commercial Terms if Claude Code is supplied with a product. H.264 and H.265 may need patent licences.
 
@@ -164,7 +164,8 @@ These bring smaller libraries of their own. [THIRD-PARTY-NOTICES.txt](THIRD-PART
   - Finding faces: [YuNet](https://github.com/opencv/opencv_zoo) by Shiqi Yu and others, MIT. It comes with v-frames, in [server/models/face](server/models/face).
 - [audio.cpp](https://github.com/0xShug0/audio.cpp), for making music and sounds: Apache-2.0. The models are [ACE-Step 1.5](https://huggingface.co/ACE-Step/Ace-Step1.5) for music, MIT, and [MOSS-SoundEffect v2](https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0) by the OpenMOSS team for effects and ambience, Apache-2.0.
 - The icons, fonts, surfaces and paintings of the [215 design themes](docs/THEMES.md): see [where each comes from](server/assets/SOURCES.md).
-- [Openverse](https://openverse.org) by WordPress, to search for free music, sounds and pictures. Your search words are sent there. Every work keeps its own licence and author.
+- [Pexels](https://www.pexels.com) and [Pixabay](https://pixabay.com), to search for free videos and pictures with your own free key, and [Openverse](https://openverse.org) by WordPress, for free music, sounds and more pictures. Your search words are sent there. Every work keeps its own licence and author.
+- [Pinterest](https://www.pinterest.com), for ideas only. v-frames opens its searches in a window, and shows boards and pins you choose with Pinterest's own display. It downloads nothing from there.
 - [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), the typeface of the web app, under the SIL Open Font License 1.1. Next.js fetches it from Google Fonts while building and serves it from your computer.
 - [Whisper](https://github.com/openai/whisper) by OpenAI, for speech to text: MIT, and its models Apache-2.0 or MIT.
 - Claude Code by Anthropic, Codex by OpenAI and Antigravity by Google, for the chat.

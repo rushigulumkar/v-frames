@@ -7,6 +7,7 @@ import { useEditor } from "@/lib/editor";
 import { TICKS, type Kind, type Material } from "@/lib/types";
 import { KINDS, length } from "@/lib/values";
 import { FreeMedia } from "./FreeMedia";
+import { Ideas } from "./Ideas";
 import { placeMaterial } from "./place";
 import { Action } from "./ui";
 
@@ -41,7 +42,8 @@ export function Materials() {
     <>
       {items.size > 0 && <FindFootage onOpen={setOpen} />}
       <FreeMedia />
-      {KINDS.map(({ kind, name, one, accept }) => {
+      <Ideas />
+      {KINDS.map(({ kind, name: bin, shown: name = bin, one, accept }) => {
     const mine = [...items.values()].filter((m) => m.kind === kind);
     const busy = Object.entries(uploads).filter(([k]) => k.startsWith(`${kind} `));
     const drop = (e: DragEvent) => {
@@ -229,7 +231,7 @@ function Item({ material: m, open, onToggle }: { material: Material; open: boole
         <div className="material-more">
           {m.kind === "reference" ? <p>For studying only. It can’t go in your video.</p> : <Action onPress={() => placeMaterial(editor, m)}>Add to timeline</Action>}
           {m.kind === "music" && <Action onPress={() => study("beats")}>Find the beats</Action>}
-          {(m.kind === "reference" || m.kind === "video") && <Action onPress={() => study("shots")}>Find the shots</Action>}
+          {(m.kind === "video" || (m.kind === "reference" && !/\.(png|jpe?g|webp|gif|bmp|tiff?|heic|avif)$/i.test(m.name))) && <Action onPress={() => study("shots")}>Find the shots</Action>}
           {speech && (
             <Action onPress={async () => (await editor.act("/api/transcript", { items: [m.item] })) && editor.tell("Listening to the speech. The words appear under Words.")}>Speech to text</Action>
           )}

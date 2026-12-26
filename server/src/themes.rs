@@ -137,11 +137,13 @@ pub fn search(wanted: &str) -> Vec<&'static Theme> {
             let mut much = if name == asked { 1000 } else { 0 };
             for word in &asked {
                 much += if name.contains(word) { 100 } else if near(&name, word) { 70 } else { 0 };
-                much += if near(&look, word) { 25 } else { 0 } + if near(&group, word) { 10 } else { 0 };
+                // the description counts only for words the name doesn't have
+                much += if near(&look, word) && !name.contains(word) { 25 } else { 0 } + if near(&group, word) { 10 } else { 0 };
                 if let Some((_, meant)) = CALLED.iter().find(|(said, _)| said == word)
                     && let Some(place) = meant.iter().position(|n| *n == t.number)
                 {
-                    much += 160 - 10 * place as u32;
+                    // a word people use for a style beats a name that happens to have it, such as Swiss Modernism
+                    much += 300 - 50 * place.min(5) as u32;
                 }
             }
             // of two that fit, the shorter name is the plainer style
@@ -438,7 +440,7 @@ impl Painter<'_> {
             "still" => vec![(0.0, json!({"opacity": 0})), (at, json!({"opacity": 0})), (at + 0.03, json!({"opacity": 100}))],
             "rise" => from(0.0, step * 0.05),
             "slide" => from(-step * 0.14, 0.0),
-            "wipe" if words.is_none() => eased(&|p| json!({"opacity": if p > 0.0 { 100 } else { 0 }, "uniform_scale": false, "scale_width": (p * 100.0).max(0.1)})),
+            "wipe" if words.is_none() => eased(&|p| json!({"opacity": if p > 0.0 { 100 } else { 0 }, "scale_width": (p * 100.0).max(0.1)})),
             "wipe" => from(-step * 0.05, 0.0),
             "grow" => eased(&|p| json!({"opacity": (p * 130.0).min(100.0), "scale": 82.0 + 18.0 * p})),
             "pop" => [(0.0, 55.0, 0.0), (0.35, 108.0, 100.0), (0.6, 97.0, 100.0), (0.85, 101.0, 100.0), (1.0, 100.0, 100.0)].map(|(t, scale, seen)| (at + t * long, json!({"scale": scale, "opacity": seen}))).into(),
@@ -469,6 +471,10 @@ impl Painter<'_> {
             }
             _ => eased(&|p| json!({"opacity": p * 100.0})),
         };
+        if self.theme.entrance == "wipe" && words.is_none() {
+            // the width grows on its own, and whether it may can't change over time
+            self.g.fix(self.s, layer, json!({"uniform_scale": false}))?;
+        }
         self.g.animate(self.s, layer, &keys)?;
         self.next += 0.09;
         Ok(())
@@ -1282,7 +1288,9 @@ mod tests {
     fn own_colors_and_mistakes() {
         let mut s = video(1920, 1080);
         made(&mut s, json!({"recipe": "theme_background", "theme": "Minimalism", "seconds": 2, "colors": ["#102030"]})).unwrap();
-        assert_eq!(shot(&s, 1.0, 0.1).get_pixel(5, 5).0.map(|v| v / 8), [0x10 / 8, 0x20 / 8, 0x30 / 8]);
+        // the edges are a little shaded, with a fine grain
+        let drawn = shot(&s, 1.0, 0.1).get_pixel(5, 5).0;
+        assert!(drawn.iter().zip([0x10_u8, 0x20, 0x30]).all(|(d, w)| d.abs_diff(w) <= 8), "{drawn:?}");
         for (bad, why) in [
             (json!({"recipe": "theme_background", "theme": "Minimalism", "seconds": 2, "colors": ["red"]}), "#ffd400"),
             (json!({"recipe": "theme_background", "theme": "qqqq", "seconds": 2}), "find_themes"),

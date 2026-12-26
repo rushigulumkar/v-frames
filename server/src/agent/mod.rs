@@ -31,7 +31,8 @@ pub use services::Change;
 use services::{Service, Services};
 use steps::{Step, Used};
 
-const MAX_TEXT: usize = 20_000;
+/// The message with the text files in it. `web/lib/values.ts` has the same number.
+const MAX_TEXT: usize = 100_000;
 /// One request may use this many tools and this much time. Then it stops and asks the person.
 const MAX_TOOLS: usize = 150;
 const MAX_TIME: Duration = Duration::from_secs(45 * 60);
@@ -396,8 +397,12 @@ impl Agent {
 
     pub async fn send(self: &Arc<Self>, tool: Option<Tool>, text: String) -> Result<Value> {
         let text = text.trim().to_string();
-        if text.is_empty() || text.chars().count() > MAX_TEXT {
-            return Err(AppError::bad(format!("Write 1 to {MAX_TEXT} characters")));
+        if text.is_empty() {
+            return Err(AppError::bad("Write a message first"));
+        }
+        let long = text.chars().count();
+        if long > MAX_TEXT {
+            return Err(AppError::bad(format!("This message is too long: it has {long} characters, and the most is {MAX_TEXT}. Send it in parts.")));
         }
         let project = self.follow_project().await?;
         let tool = tool.unwrap_or_else(|| self.chat().saved.tool);
