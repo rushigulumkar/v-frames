@@ -21,7 +21,7 @@ List what A and B share: place, colour, outline, size. The more they share, the 
 
 ## Steps
 
-1. Box, circle, triangle and star: recipe `morph` with `shape`, `to_shape`, `area` and, when it should also travel, `to_area`. `change` is how long it takes. The answer gives `changesFrom` and `changesTo` in seconds: put the words that belong to each shape outside them.
+1. Box, circle, triangle and star: recipe `morph` with `shape`, `to_shape`, `area` and, when it should also travel, `to_area`. `change` is how long it takes, and `change_at` the second of the video when it begins; without it, the change is in the middle. The answer gives `changesFrom` and `changesTo` in seconds: put the words that belong to each shape outside them.
 2. Other outlines: a shape layer has `morph` (0 is the first shape, 100 the second), `morph_shape`, `morph_size`, `morph_sides`, `morph_radius` and `morph_points`. Set them with `graphics.set` and keyframe `morph`.
 3. Box to box: one rectangle whose `size`, `position` and corner radius are keyframed is enough.
 4. Pictures and drawn icons: match place, colour and size at the change. Shrink A to a simple dot in 5 frames, swap, and grow B from that dot.

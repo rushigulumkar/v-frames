@@ -26,7 +26,7 @@ A person with the sound off understands everything, and no name is spelled wrong
 2. Long: `add_captions` with style "lines".
 3. Correct words: on a caption track use `captions.setText`; for styled words change the text with `graphics.setText`.
 4. Style a caption track with `captions.setStyle`: `size`, `background`, `outline`, `anchor`, `margin`.
-5. Break lines where the meaning breaks. Keep a name, a number with its unit, and "not" with its verb together.
+5. Break lines where the meaning breaks. Style "words" already gives all groups one size and leaves no word alone, but it doesn't know the meaning. Keep a name, a number with its unit, and "not" with its verb together.
 6. Fix timing with `captions.setTimes`: start on the word or up to 2 frames earlier, and stay a little after it.
 7. Add important sounds in long-form subtitles: [music], [laughs].
 

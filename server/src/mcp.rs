@@ -640,7 +640,7 @@ follow_face {clip, percent closer} keeps the main face well placed, such as in a
 light_face {clip, percent: 100 is one stop brighter} puts a soft light on the main face that moves with it, and needs no download. \
 follow_object {clip: a title or graphic, at: [across,down] where the thing is when that title begins, size of the thing as a part of the shorter side, 0.12 unless given} makes a title follow something in the footage below it. `lostAt` in its answer is the second where it lost it. \
 More graphics: draw_line {points: [[across,down],...] from 0 to 1, arrow, draw: seconds it takes, color, start, seconds} draws a line or arrow by itself; \
-morph {shape and to_shape: box|circle|triangle|star, area, to_area, change: seconds it takes, color, start, seconds} turns one shape into another. \
+morph {shape and to_shape: box|circle|triangle|star, area, to_area, change: seconds it takes, change_at: second of the video when it begins (else the middle), color, start, seconds} turns one shape into another. \
 Hiding a cut: object_wipe {clip} lets something that crosses the picture near the end of this shot, in front of a still camera, pull in the shot that follows; \
 smooth_cut {clip, frames: 8 unless given} hides a jump between two takes of the same face at the best moment near the cut; \
 match_cut {clip, item, second, seconds, zoom, shift} puts a shot found with find_matches right after the clip. \
@@ -651,7 +651,7 @@ white_balance {clips,second,area} makes a spot that should be white or grey neut
 Saved with save_look: look {clips, name} gives clips a saved look; saved_title {name, start, texts} adds a saved title with other words. \
 While get_project says pictureLocked, footage can't be cut, moved, added or removed; titles, colour, effects and sound can still change.",
             inputs(&[
-                ("number", &["start", "seconds", "percent", "from", "to", "level", "size", "draw", "change", "second", "clean_second", "zoom"]),
+                ("number", &["start", "seconds", "percent", "from", "to", "level", "size", "draw", "change", "change_at", "second", "clean_second", "zoom"]),
                 ("string", &["title", "subtitle", "text", "color", "mark", "layout", "corner", "prefix", "suffix", "onto", "name"]),
                 ("boolean", &["top", "copy", "circle", "arrow"]),
                 ("integer", &["width", "height", "item", "time", "track", "clip", "music", "beats_per_cut", "stagger_frames", "behind", "frames"]),
