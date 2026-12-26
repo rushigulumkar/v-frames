@@ -524,10 +524,15 @@ fn free_spot(mut busy: Vec<(i64, i64)>, from: i64, length: i64) -> i64 {
 
 fn format(s: &mut Session, width: u32, height: u32, copy: bool) -> Step<Value> {
     if copy {
+        let same = s.active_sequence().is_some_and(|q| (q.settings.width, q.settings.height) == (width, height));
         let original = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
         s.execute("project.select", json!({"items": [original.0]}))?;
         let made = s.execute("edit.duplicate", json!({}))?;
         s.execute("sequence.open", json!({"item": made["items"][0]}))?;
+        // another version in the same shape keeps the size and place of every picture
+        if same {
+            return Ok(json!({"filled": 0}));
+        }
     }
     s.execute("sequence.settings", json!({"width": width, "height": height}))?;
     let mut footage = materials::items_of(s, Kind::Video);
@@ -769,6 +774,25 @@ mod tests {
         // the footage is on V1, so the first free track above it is V2
         assert_eq!(q.video_tracks[1].items.len(), 1);
         assert_eq!(q.duration(), length);
+    }
+
+    #[test]
+    fn a_copy_in_the_same_shape_keeps_the_size_of_a_logo() {
+        let file = std::env::temp_dir().join(format!("vframes-logo-{}.png", std::process::id()));
+        image::RgbImage::new(40, 20).save(&file).unwrap();
+        let mut s = reel(1);
+        let item = materials::import(&mut s, &file, Kind::Image).unwrap()["item"].as_u64().unwrap();
+        s.execute("timeline.place", json!({"item": item, "track": "V2", "time": 0})).unwrap();
+        let of = |s: &mut Session| clips(s, "video").unwrap().into_iter().find(|c| c.item == item).unwrap();
+        let logo = of(&mut s).id;
+        s.execute("effects.setParam", json!({"clip": logo, "effect": "motion", "param": "scale", "value": 30.0})).unwrap();
+        run(&mut s, None, Recipe::Format { width: 1080, height: 1920, copy: true }).unwrap();
+        assert_ne!(of(&mut s).id, logo);
+        assert_eq!(of(&mut s).scale, 30.0);
+        // in another shape the pictures fill the frame, as before
+        run(&mut s, None, Recipe::Format { width: 1920, height: 1080, copy: true }).unwrap();
+        assert!(of(&mut s).scale > 100.0);
+        std::fs::remove_file(file).unwrap();
     }
 
     #[test]

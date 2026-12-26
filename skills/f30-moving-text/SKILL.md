@@ -52,7 +52,7 @@ Compare each clip's start with the word time in the transcript. `look` at the fi
 
 ## Limits today
 
-There is no letter-by-letter animation built from one text. Split the text into clips when single letters must move.
+There is no letter-by-letter animation built from one text. Split the text into clips when single letters must move. For a typing effect, the skill `typed-code` changes the text itself with keyframes.
 
 ## Done when
 
@@ -66,3 +66,4 @@ Each phrase appears with its word, can be read at phone size, is spelled correct
 - [F36 Captions and subtitles](../f36-captions/SKILL.md)
 - [F39 Backing pills, glass cards and shadows](../f39-text-backing/SKILL.md)
 - [F43 Safe areas](../f43-safe-areas/SKILL.md)
+- [Typed code and terminal scenes](../typed-code/SKILL.md)

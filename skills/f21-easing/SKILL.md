@@ -63,3 +63,4 @@ No added move is linear by accident, arrivals are softer than exits, and the sam
 - [F23 Motion blur on added moves](../f23-added-motion-blur/SKILL.md)
 - [F33 Staggered entrances](../f33-stagger/SKILL.md)
 - [H19 Style memory](../h19-style-memory/SKILL.md)
+- [One movement style for a video](../movement-style/SKILL.md)

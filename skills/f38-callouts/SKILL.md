@@ -69,3 +69,4 @@ Each mark sits on the right target from the first to the last frame, and the det
 - [F29 Speed changes and ramps](../f29-speed-ramp/SKILL.md)
 - [F31 Lines that draw themselves](../f31-drawn-lines/SKILL.md)
 - [F43 Safe areas](../f43-safe-areas/SKILL.md)
+- [Product demo from screenshots](../product-demo/SKILL.md)

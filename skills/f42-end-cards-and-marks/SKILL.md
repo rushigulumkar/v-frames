@@ -66,3 +66,5 @@ One clear action is shown, all brand parts are the approved files, contact detai
 - [F81 Cutting to the beat and musical endings](../f81-beat-sync/SKILL.md)
 - [F87 Seamless loops](../f87-loops/SKILL.md)
 - [F96 Licences, credits, AI labels and video details](../f96-rights-and-details/SKILL.md)
+- [Logo reveal](../logo-reveal/SKILL.md)
+- [Channel intro and outro](../channel-intro-and-outro/SKILL.md)

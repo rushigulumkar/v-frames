@@ -1,6 +1,6 @@
 # Skills
 
-One skill for each factor in [VIDEO-EDITING-FACTORS.md](../docs/VIDEO-EDITING-FACTORS.md), one with the shared basics, one operator that leads them all, and one that learns the person's taste. Each factor skill says when to use a technique, what to look at first, which steps to take, sensible starting values for long and short videos, what separates good work from poor work, how to check it, and what v-frames can't do yet.
+One skill for each factor in [VIDEO-EDITING-FACTORS.md](../docs/VIDEO-EDITING-FACTORS.md), one with the shared basics, one operator that leads them all, and one that learns the person's taste. More skills, sorted into the same categories, cover whole kinds of video and animated scenes. Each of these skills says when to use a technique, what to look at first, which steps to take, sensible starting values for long and short videos, what separates good work from poor work, how to check it, and what v-frames can't do yet.
 
 **[God, the operator](god/SKILL.md)** is the one the person talks to. It sorts the request, chooses the skills the job needs, runs the stages and checks the quality. Every AI in the chat starts with it, with Pioneer and with the [working basics](basics/SKILL.md), and reads the others when God calls for them.
 
@@ -113,6 +113,40 @@ This page is written by `node scripts/skills.mjs --write`. Change the skills, no
 | F95 | [Cut stages and multicam sync](f95-cut-stages/SKILL.md) | Work from rough to fine in fixed stages, and line up several cameras or recorders. Use to plan the order of work and whenever more than one device filmed the same event. |
 | F96 | [Licences, credits, AI labels and video details](f96-rights-and-details/SKILL.md) | Record where material comes from, credit it, label AI content, and prepare title, cover and chapters. Use from the first import until publishing. |
 | F97 | [Final end-to-end check](f97-final-check/SKILL.md) | Check the exported file itself, by machine and by watching it completely, before anybody publishes it. Use after every export. |
+
+## Kinds of video and animated scenes
+
+| Category | Skill | What it does and when to use it |
+|---|---|---|
+| Materials & Assets | [Graphics over a talking person](graphics-over-speech/SKILL.md) | Decide, sentence by sentence, when to show the speaker, when to lay a graphic beside them and when a full picture takes over. Use for talking videos without enough B-roll footage. |
+| Motions & Keyframes | [Comfortable and safe motion](comfortable-motion/SKILL.md) | Avoid flashes and movement that make people dizzy or ill, while the video stays lively. Use for every video with flashes, shake, fast zooms or spins, and always for public, school and health work. |
+| Motions & Keyframes | [One movement style for a video](movement-style/SKILL.md) | Choose one speed, one kind of easing and one kind of transition for a whole video or brand, and keep to it. Use before the first graphic, for series and brands, and when a video feels restless. |
+| Animations | [Animated infographic](animated-infographic/SKILL.md) | Bring one designed page of icons, key numbers and short words to life in a clear order. Use for facts, survey results, tips and summaries that people may pause or save. |
+| Animations | [Diagrams and flowcharts](diagram-animation/SKILL.md) | Build a process, a system or a decision step by step with boxes, arrows and a moving dot. Use for how-it-works scenes, software, teams, money flows and causes with effects. |
+| Animations | [Block scenes seen from above](isometric-scenes/SKILL.md) | Build small 3D-looking scenes from flat shapes: stacked layers, blocks, floors and parts that come apart. Use for software layers, buildings, products in parts and layered ideas. |
+| Animations | [Map animation](map-animation/SKILL.md) | Show places on a map with pins that drop, routes that draw themselves, highlighted regions and a slow zoom. Use for travel, history, news, deliveries and any story where the place matters. |
+| Animations | [Formulas and graphs](maths-animation/SKILL.md) | Explain maths, physics or statistics with axes, curves that draw themselves and formulas that change line by line. Use for lessons, exam help, science and data ideas. |
+| Animations | [Moving illustration and collage](moving-illustration/SKILL.md) | Tell an idea or a mood with a few separate drawings or cut-outs that move with a meaning. Use for poems, essays, brand moods, ideas without footage and stories for children. |
+| Animations | [Confetti, snow and sparks](particles/SKILL.md) | Add many small moving pieces for a celebration, weather, magic or a hit. Use for wins, sales, seasons and reveals, for a short moment. |
+| Animations | [Typed code and terminal scenes](typed-code/SKILL.md) | Show code, commands and their answers as if they were typed live, or pictures made of letters. Use for software videos, developer tools, tutorials and a retro computer style. |
+| Animations | [Whiteboard drawing](whiteboard-drawing/SKILL.md) | Explain with simple sketches that draw themselves on a white board while the voice speaks. Use for lessons, how-it-works videos and ideas that need a picture more than footage. |
+| Graphics & Components | [Channel intro and outro](channel-intro-and-outro/SKILL.md) | Make a short branded opening and a closing plate with free space for the clickable boxes of YouTube. Use for channels, podcasts and series that should start and end the same way each time. |
+| Graphics & Components | [Chat message story](chat-messages/SKILL.md) | Tell a story as a phone conversation: bubbles that appear one by one, typing dots, and a thread that moves up. Use for story videos, customer questions and dialogues without a camera. |
+| Graphics & Components | [Countdown timer](countdown-timer/SKILL.md) | Show remaining time that reaches zero on the exact frame, for launches, breaks, challenges and offers. Use when time itself is the message, not the progress of the video. |
+| Graphics & Components | [Logo reveal](logo-reveal/SKILL.md) | Bring a logo in with one clear, short movement that ends on the exact, untouched mark. Use for openings, endings, brand films and product reveals. |
+| Graphics & Components | [Moving backgrounds](moving-backgrounds/SKILL.md) | Put a slow, calm movement behind text or graphics: soft colour fields, drifting shapes or gentle light. Use for title cards, quotes, lists, podcasts and waiting screens without footage. |
+| Audio & Sound Design | [Audiogram](audiogram/SKILL.md) | Turn a podcast moment, a voice note or music into a video with a sound wave, a title and captions. Use when good sound has no picture and should be posted as a video. |
+| Pacing, Structure & Retention | [Explainer video](explainer-video/SKILL.md) | Explain one idea in 30 to 90 seconds with a voice, simple scenes and one picture that runs through all of them. Use for how-it-works videos, new ideas, services and onboarding. |
+| Pacing, Structure & Retention | [Launch and release video](launch-video/SKILL.md) | Build excitement for something new: a hook, a hint, the reveal on the music's strongest point, proof and a calm last card. Use for products, apps, events, openings and new versions of software. |
+| Pacing, Structure & Retention | [Photo slideshow](photo-slideshow/SKILL.md) | Turn a set of photos into a film with order, music and a different slow move for each picture. Use for weddings, travel, birthdays, memories, portfolios and house tours. |
+| Pacing, Structure & Retention | [Presentation as a video](presentation-video/SKILL.md) | Turn slides or an outline into a video that explains itself, with a voice, one thought at a time and quiet movement. Use for pitches, reports, lessons and talks that people watch alone. |
+| Pacing, Structure & Retention | [Product demo from screenshots](product-demo/SKILL.md) | Turn clean screenshots into a moving demo with a frame, a smooth mouse pointer, clicks and zooms. Use for apps, websites and new features when no good screen recording exists. |
+| Pacing, Structure & Retention | [Sale and offer video](sale-promo/SKILL.md) | Announce one offer in 6 to 15 seconds: the discount, the old and new price, the code and the date. Use for sales, seasons, openings and special prices. |
+| Pacing, Structure & Retention | [Customer quote video](testimonial-video/SKILL.md) | Show a real review or quote with its key phrase, its stars and the name of the person, so that it is believed. Use for customer opinions, press quotes and references. |
+| Pacing, Structure & Retention | [Year in review and personal recap](year-in-review/SKILL.md) | Turn a person's or team's numbers into a quick, proud recap that grows towards one great number and ends on a card to share. Use for year ends, milestones, anniversaries and thank-you videos. |
+| Workflow & Compliance | [Ad versions for testing](ad-versions/SKILL.md) | Make several versions of one advert in which only one thing differs, so that the person learns what works. Use for paid ads on social media, new hooks, offers and calls to action. |
+
+The ideas for these come from [motion-skills](https://github.com/iart-ai/motion-skills) by iart.ai (MIT licence, © 2026 iart.ai). They were chosen, tested and written anew for the commands v-frames has.
 
 ## Harness factors
 

@@ -52,7 +52,7 @@ One number or comparison is understood in a second, and it is true.
 
 ## Limits today
 
-There is no line chart, map or live data. The counter is centred, so other places need `position` changes afterwards.
+There is no recipe for a line chart or a map, and no live data. The skills `maths-animation` and `map-animation` show how to draw them. The counter is centred, so other places need `position` changes afterwards.
 
 ## Done when
 
@@ -66,3 +66,6 @@ The final values equal the source, the unit is visible, and the result stays lon
 - [F33 Staggered entrances](../f33-stagger/SKILL.md)
 - [F42 End cards, watermarks and calls to action](../f42-end-cards-and-marks/SKILL.md)
 - [F74 Small sound effects](../f74-sound-effects/SKILL.md)
+- [Animated infographic](../animated-infographic/SKILL.md)
+- [Formulas and graphs](../maths-animation/SKILL.md)
+- [Map animation](../map-animation/SKILL.md)

@@ -23,7 +23,7 @@ The video has the right shape for its platform, is as sharp as the source allows
 ## Steps
 
 1. New shape: recipe `format` with `width` and `height`. It fills the frame and never stretches.
-2. Second version: the same recipe with `copy` true. The original stays as it was. Read the project again afterwards, since the copy is now open. The person can switch between the two in the list of videos at the top.
+2. Second version: the same recipe with `copy` true. With the same size, the copy looks exactly like the original. The original stays as it was. Read the project again afterwards, since the copy is now open. The person can switch between the two in the list of videos at the top.
 3. Frame rate: `sequence.settings` with `fps`. Match the main footage. 24, 25, 30, 50 and 60 are all fine; mixing without need isn't.
 4. After changing the shape, reframe each shot by hand (F06), and move captions and banners into the new safe areas (F43).
 5. Wide footage that can't be cropped: use a stacked layout (F41), or put it whole over a blurred, enlarged copy of itself.
