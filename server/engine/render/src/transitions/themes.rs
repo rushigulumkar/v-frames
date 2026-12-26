@@ -15,7 +15,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
     // nothing of an effect may be left on the first or the last picture
     if p <= 0.0 || p >= 1.0 {
         let last = p >= 1.0;
-        return ["paper_tear", "ink_bleed", "burn_through", "pixelate", "kaleidoscope", "glitch_bands", "film_burn", "code_rain"]
+        return ["paper_tear", "ink_bleed", "burn_through", "pixelate", "glitch_bands", "film_burn", "code_rain"]
             .contains(&id)
             .then(|| paint(t.w, t.h, |x, y| if last { t.pb(x, y) } else { t.pa(x, y) }));
     }
@@ -69,20 +69,6 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
             paint(t.w, t.h, |x, y| {
                 let (bx, by) = (((x / block).floor() + 0.5) * block, ((y / block).floor() + 0.5) * block);
                 mix(t.sac(bx, by), t.sbc(bx, by), k)
-            })
-        }
-        "kaleidoscope" => {
-            let much = bell(p);
-            let k = smoothstep(0.35, 0.65, p);
-            paint(t.w, t.h, |x, y| {
-                let (dx, dy) = (x - w / 2.0, y - h / 2.0);
-                let (far, slice) = (dx.hypot(dy), std::f32::consts::TAU / 6.0);
-                let turned = dy.atan2(dx) + p * 2.2;
-                let folded = (turned.rem_euclid(slice) - slice / 2.0).abs();
-                let (kx, ky) = (w / 2.0 + folded.cos() * far * 0.8, h / 2.0 + folded.sin() * far * 0.8);
-                let plain = mix(t.pa(x, y), t.pb(x, y), k);
-                let mirrored = mix(t.sac(kx, ky), t.sbc(kx, ky), k);
-                mix(plain, mirrored, smoothstep(0.05, 0.4, much))
             })
         }
         "glitch_bands" => {
