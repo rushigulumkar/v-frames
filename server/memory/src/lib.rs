@@ -7,6 +7,9 @@
 //! asks Linux to hand out new ones in pages of 2 MB instead of 4 KB.
 
 pub mod disk;
+mod system;
+
+pub use system::{settle, tidy};
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -235,7 +238,7 @@ mod tests {
     /// The shelf is shared by all threads, so the tests take turns.
     static TURN: Mutex<()> = Mutex::new(());
 
-    fn turn() -> MutexGuard<'static, ()> {
+    pub(crate) fn turn() -> MutexGuard<'static, ()> {
         let turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
         keep(0);
         keep(64 << 20);

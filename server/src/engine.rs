@@ -30,6 +30,8 @@ use crate::taste::{self, Memory};
 
 /// Ticks in one second (the engine's exact media time).
 pub const TICKS_PER_SECOND: f64 = 254_016_000_000.0;
+/// How many slow pictures are drawn at a time.
+const RENDERS: usize = 2;
 const MAX_EDITS: usize = 200;
 /// Small notes in the data folder.
 const LAST_PROJECT: &str = "last-project.json";
@@ -203,7 +205,7 @@ impl Engine {
             library: crate::library::Library::open(data),
             folders,
             events: broadcast::channel(256).0,
-            renders: Semaphore::new(2),
+            renders: Semaphore::new(RENDERS),
             waveforms: Mutex::default(),
             running: Mutex::default(),
             checked: Mutex::default(),
@@ -238,6 +240,12 @@ impl Engine {
         let _turn = self.renders.acquire().await.map_err(AppError::internal)?;
         let engine = self.clone();
         tokio::task::spawn_blocking(move || f(&engine)).await.map_err(AppError::internal)?
+    }
+
+    /// Whether nothing is being drawn, exported or worked out.
+    pub async fn resting(self: &Arc<Self>) -> bool {
+        self.renders.available_permits() == RENDERS
+            && self.with(|s| Ok(s.execute("jobs.list", json!({}))?.as_array().is_none_or(|jobs| jobs.iter().all(|j| j["finished"] == true)))).await.unwrap_or(false)
     }
 
     /// The project as it is now, with its media, for rendering while edits go on.
