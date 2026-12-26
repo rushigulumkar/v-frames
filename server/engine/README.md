@@ -39,7 +39,7 @@ Exports of videos made of text and shapes hardly used the graphics card: it wait
 | Tracking that gives every point it followed, and smooth edges for a picture pinned by its corners | `render/src/track.rs`, `vfx/distort.rs` |
 | Maps: what a model saw in a clip, one small picture for each frame, kept in files. The effects only read them. `server/src/seeing.rs` makes them | `render/src/maps.rs` |
 
-`../memory` belongs to this too: it keeps big blocks of memory for the next picture. A 4K export spent more than half of its processor time on getting new ones.
+`../memory` belongs to this too: it keeps big blocks of memory for the next picture. A 4K export spent more than half of its processor time on getting new ones. On Linux it also makes the system's allocator give back what v-frames no longer uses (`../memory/src/system.rs`): after some looks, one short export and one transcription, about 2 GB lay unused.
 
 OpenGL is what Linux inside Windows (WSL) offers. On Vulkan, Metal and Direct3D all of these apply except the 16-bit pictures, the packing and the sharing.
 
