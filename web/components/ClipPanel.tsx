@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { post } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
 import type { Clip, ParamInfo } from "@/lib/types";
-import { clock, paramOf, readValue, toHex } from "@/lib/values";
+import { clipName, clock, paramOf, readValue, textEffect, toHex } from "@/lib/values";
 import { useEffects } from "./Techniques";
 import { Action, NumberField } from "./ui";
 
@@ -17,7 +17,7 @@ export function ClipPanel() {
   const first = chosen[0];
   return (
     <div className="panel stack">
-      <h3>{chosen.length > 1 ? `${chosen.length} clips` : first.clip.name}</h3>
+      <h3>{chosen.length > 1 ? `${chosen.length} clips` : clipName(first.clip)}</h3>
       <p className="hint">
         {first.track}, {clock(first.clip.start, state?.frameTicks || 1)} to {clock(first.clip.end, state?.frameTicks || 1)}
       </p>
@@ -41,7 +41,7 @@ function Picture({ clip, ids }: { clip: Clip; ids: number[] }) {
   const [x, y] = Array.isArray(place) && place.length === 2 ? place : [0, 0];
   const set = (label: string, param: string, value: unknown, effect = "motion") =>
     void edit(label, ...ids.map((id) => ({ id: "effects.setParam", params: { clip: id, effect, param, value, time: at, ...(animate ? { keyframe: true, interp: ease } : {}) } })));
-  const text = clip.effects.findIndex((e) => typeof readValue(e.params.text?.value) === "string");
+  const text = textEffect(clip);
 
   return (
     <>
@@ -50,6 +50,7 @@ function Picture({ clip, ids }: { clip: Clip; ids: number[] }) {
           <span>Text</span>
           <textarea
             key={clip.effects[text].params.text.value}
+            data-clip-text
             rows={2}
             defaultValue={String(readValue(clip.effects[text].params.text.value))}
             onBlur={(e) => e.target.value !== e.target.defaultValue && void edit("Change text", { id: "graphics.setText", params: { clip: clip.clip, layer: 0, text: e.target.value } })}

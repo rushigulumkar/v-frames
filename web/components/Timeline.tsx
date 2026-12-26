@@ -3,7 +3,7 @@
 import { memo, useEffect, useRef, useState, type DragEvent, type PointerEvent } from "react";
 import { useEditor } from "@/lib/editor";
 import { TICKS, type Clip, type Track } from "@/lib/types";
-import { clock, snap } from "@/lib/values";
+import { clipName, clock, snap, textEffect } from "@/lib/values";
 import { placeMaterial } from "./place";
 
 const HEAD = 84;
@@ -16,7 +16,14 @@ interface Drag {
   track: string;
 }
 
-export function Timeline() {
+/** Text and numbers beside the timeline are kept when their field loses the focus. That has to come
+ * before another clip is chosen: its fields take their place, and what was typed would be lost. */
+const finishWriting = () => {
+  const field = document.activeElement;
+  if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.blur();
+};
+
+export function Timeline({ onWrite }: { onWrite: () => void }) {
   const editor = useEditor();
   const { state, items, playhead, seek, selected, select, edit, byAgent, setByAgent } = editor;
   const [zoom, setZoom] = useState(60);
@@ -132,7 +139,7 @@ export function Timeline() {
           <input type="range" min={0} max={100} value={Math.round((Math.log(zoom / 4) / Math.log(100)) * 100)} onChange={(e) => setZoom(4 * 100 ** (Number(e.target.value) / 100))} />
         </label>
       </div>
-      <div className="timeline" ref={area} onPointerMove={move} onPointerUp={() => void drop()} onPointerCancel={() => setDrag(null)}>
+      <div className="timeline" ref={area} onPointerDownCapture={finishWriting} onPointerMove={move} onPointerUp={() => void drop()} onPointerCancel={() => setDrag(null)}>
         <div className="tracks" style={{ width: HEAD + seconds * zoom }}>
           <div
             className="ruler"
@@ -163,6 +170,7 @@ export function Timeline() {
                 const start = clip.start + (held && held.mode !== "out" ? held.by : 0);
                 const end = clip.end + (held && held.mode !== "in" ? held.by : 0);
                 const kind = items.get(clip.item)?.kind ?? "text";
+                const words = name[0] === "V" && textEffect(clip) >= 0;
                 return (
                   <div
                     key={clip.clip}
@@ -170,16 +178,22 @@ export function Timeline() {
                     role="button"
                     tabIndex={0}
                     aria-pressed={selected.includes(clip.clip)}
-                    aria-label={`${clip.name}, track ${name}, starts at ${clock(clip.start, frame)}`}
+                    aria-label={`${clipName(clip)}, track ${name}, starts at ${clock(clip.start, frame)}`}
+                    title={words ? "Double-click to change the text" : undefined}
                     data-kind={kind}
                     data-off={!clip.enabled || undefined}
                     data-by-agent={byAgent.includes(clip.clip) || undefined}
                     style={{ left: HEAD + px(start), width: Math.max(3, px(end - start)), transform: held && held.track !== name ? `translateY(${(rows.findIndex(([n]) => n === held.track) - rows.findIndex(([n]) => n === name)) * 100}%)` : undefined }}
                     onPointerDown={(e) => begin(e, clip, name, "move")}
+                    onDoubleClick={(e) => {
+                      if (!words || e.shiftKey || e.ctrlKey || e.metaKey) return;
+                      select([clip.clip]);
+                      onWrite();
+                    }}
                     onKeyDown={(e) => e.key === "Enter" && select([clip.clip])}
                   >
                     {name[0] === "A" && <Wave clip={clip} zoom={zoom} opened={editor.state?.opened} />}
-                    <span>{clip.name}</span>
+                    <span>{clipName(clip)}</span>
                     {clip.speed !== 1 && <small>{Math.round(clip.speed * 100)}%</small>}
                     <i className="edge in" onPointerDown={(e) => begin(e, clip, name, "in")} />
                     <i className="edge out" onPointerDown={(e) => begin(e, clip, name, "out")} />
