@@ -562,6 +562,14 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
         tr("split_legacy", "Split (Legacy)", LEGACY_VIDEO_TRANSITIONS, A, vec![]),
         tr("whip_legacy", "Whip (Legacy)", LEGACY_VIDEO_TRANSITIONS, A32Yuv, vec![direction()]),
         tr("wipe", "Wipe", LEGACY_VIDEO_TRANSITIONS, AYuv, vec![direction()]),
+        // ---- Added by v-frames, for the design themes ----
+        tr("paper_tear", "Paper Tear", GRUNGE, A, vec![]),
+        tr("ink_bleed", "Ink Bleed", GRUNGE, A, vec![]),
+        tr("burn_through", "Burn Through", GRUNGE, A, vec![]),
+        tr("pixelate", "Pixelate", GRUNGE, A, vec![]),
+        tr("glitch_bands", "Glitch Bands", GRUNGE, A, vec![]),
+        tr("film_burn", "Film Burn", GRUNGE, A, vec![]),
+        tr("code_rain", "Code Rain", GRUNGE, A, vec![]),
         // ---- Obsolete (hidden; still render in old projects) ----
         tr("band_slide", "Band Slide", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
         tr("checker_wipe", "Checker Wipe", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
@@ -604,8 +612,8 @@ mod tests {
     fn premiere_26_transition_tree() {
         let tree = video_transition_tree();
         let counts: Vec<usize> = tree.iter().map(|(_, v)| v.len()).collect();
-        assert_eq!(counts, vec![8, 11, 10, 8, 16, 8, 4, 2, 8, 10, 21], "{tree:?}");
-        assert_eq!(counts[..10].iter().sum::<usize>(), 85);
+        assert_eq!(counts, vec![8, 11, 17, 8, 16, 8, 4, 2, 8, 10, 21], "{tree:?}");
+        assert_eq!(counts[..10].iter().sum::<usize>(), 92);
         // every transition is in a known folder, ids and names are unique per kind
         let mut names = std::collections::HashSet::new();
         for d in crate::effect::effect_defs().iter().filter(|d| d.kind == EffectKind::VideoTransition) {

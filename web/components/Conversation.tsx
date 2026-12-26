@@ -112,7 +112,7 @@ export function Conversation({ onEdit, before }: { onEdit: (edit: EditReport) =>
         return (
           <div key={i} className={`message ${m.from}`}>
             {changed && m.by && <small>{NAMES[m.by]}</small>}
-            {m.from === "assistant" ? <Words text={m.text ?? ""} /> : m.text}
+            {m.from === "assistant" ? <Words text={m.text ?? ""} /> : m.from === "you" ? <Said text={m.text ?? ""} /> : m.text}
           </div>
         );
       })}
@@ -128,6 +128,22 @@ export function Conversation({ onEdit, before }: { onEdit: (edit: EditReport) =>
       {taste && <TasteDialog onClose={() => setTaste(false)} />}
     </div>
   );
+}
+
+/** What the person said, with every text file folded to its name. */
+function Said({ text }: { text: string }) {
+  // the parts come in threes: words, then the name and the words of a file
+  const parts = text.split(/\[File: ([^\n]+)\]\n([\s\S]*?)\n\[End of file\]/);
+  return parts.map((part, i) => {
+    if (i % 3 === 0) return part.trim() && <span key={i}>{part.trim()}</span>;
+    if (i % 3 === 2) return null;
+    return (
+      <details key={i}>
+        <summary>{part}</summary>
+        {parts[i + 1]}
+      </details>
+    );
+  });
 }
 
 function Steps({ steps, live, onEdit }: { steps: ChatMessage[]; live: boolean; onEdit: (edit: EditReport) => void }) {

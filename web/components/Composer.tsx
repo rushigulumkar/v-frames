@@ -4,20 +4,21 @@ import { useRef, useState, type ReactNode } from "react";
 import { post, upload } from "@/lib/api";
 import { useEditor } from "@/lib/editor";
 import type { Kind, Tool } from "@/lib/types";
-import { guessKind, KINDS } from "@/lib/values";
+import { asMessage, guessKind, isText, KINDS, MOST_TEXT, readText } from "@/lib/values";
 import { AiDialog } from "./AiDialog";
 import { Dictate } from "./Dictate";
 
 interface Attached {
   id: number;
   file: File;
-  kind: Kind;
+  /** "text" is read into the message instead of being added to the project. */
+  kind: Kind | "text";
   /** From 0 to 1 while it is sent, then "added". */
   part: number | "added";
 }
 
 const SOUNDS: Kind[] = ["voiceover", "music", "sound"];
-const kindName = (kind: Kind) => KINDS.find((k) => k.kind === kind)?.one ?? kind;
+const kindName = (kind: Attached["kind"]) => KINDS.find((k) => k.kind === kind)?.one ?? kind;
 
 /** Files that wait in the message until it is sent. */
 export function useFiles() {
@@ -31,18 +32,41 @@ export function useFiles() {
     change,
     add(list: File[]) {
       const known = list.flatMap((file) => {
-        const kind = guessKind(file);
-        if (!kind) tell(`${file.name} can’t be used. Add videos, images or sounds.`, true);
+        const kind: Attached["kind"] | null = isText(file) ? "text" : guessKind(file);
+        if (!kind) tell(`${file.name} can’t be used. Add videos, images, sounds, or text as .txt, .md, .csv, .tsv, .srt or .vtt.`, true);
         return kind ? [{ id: ++lastId.current, file, kind, part: 0 }] : [];
       });
       setFiles((all) => [...all, ...known]);
     },
     remove: (id: number) => setFiles((all) => all.filter((f) => f.id !== id)),
     clear: () => setFiles([]),
-    /** Add every file to the open project. False if one could not be added. */
+    /** The message with the words of every text file in it. Null, with the reason shown, if that can't be sent. */
+    async write(text: string) {
+      const parts = [text.trim()];
+      for (const { file, kind } of files) {
+        if (kind !== "text") continue;
+        // four bytes a letter is the most any of these files uses
+        const words = file.size > MOST_TEXT * 4 ? null : await readText(file).catch(() => "");
+        if (words === "") {
+          tell(`${file.name} is empty or can’t be read.`, true);
+          return null;
+        }
+        if (words === null) {
+          tell(`${file.name} is too long. A message can have ${MOST_TEXT.toLocaleString("en")} characters.`, true);
+          return null;
+        }
+        parts.push(asMessage(file.name, words));
+      }
+      const message = parts.filter(Boolean).join("\n\n");
+      const long = [...message].length;
+      if (long <= MOST_TEXT) return message;
+      tell(`This message is too long: it has ${long.toLocaleString("en")} characters, and the most is ${MOST_TEXT.toLocaleString("en")}. Send it in parts.`, true);
+      return null;
+    },
+    /** Add every video, image and sound to the open project. False if one could not be added. */
     async send() {
       for (const { id, file, kind, part } of files) {
-        if (part === "added") continue;
+        if (kind === "text" || part === "added") continue;
         try {
           await upload(`/api/materials/${kind}?name=${encodeURIComponent(file.name)}`, file, (part) => change(id, { part }));
           change(id, { part: "added" });
@@ -72,10 +96,14 @@ export function Composer({ files, text, setText, placeholder, prepare, children 
     if (!tool) return setSettings(true);
     setBusy(true);
     try {
+      // first, so that a message that can't be sent doesn't leave an empty video behind
+      const message = await files.write(text);
+      if (message === null) return;
       if (prepare && !(await prepare(text.trim() || files.files[0].file.name))) return;
       if (!(await files.send())) return;
-      const added = files.files.length && `I added: ${files.files.map((f) => `${f.file.name} (${kindName(f.kind)})`).join(", ")}`;
-      if (await ask([text.trim(), added].filter(Boolean).join("\n\n"))) {
+      const media = files.files.filter((f) => f.kind !== "text");
+      const added = media.length && `I added: ${media.map((f) => `${f.file.name} (${kindName(f.kind)})`).join(", ")}`;
+      if (await ask([message, added].filter(Boolean).join("\n\n"))) {
         setText("");
         files.clear();
       }
@@ -99,11 +127,11 @@ export function Composer({ files, text, setText, placeholder, prepare, children 
               <li key={id}>
                 <i className="swatch" data-kind={kind} />
                 <span title={file.name}>{file.name}</span>
-                {kind === "image" ? (
-                  <small>Image</small>
+                {kind === "text" ? (
+                  <small>Text</small>
                 ) : (
                   <select aria-label={`What is ${file.name}?`} value={kind} disabled={busy || part === "added"} onChange={(e) => files.change(id, { kind: e.target.value as Kind })}>
-                    {(SOUNDS.includes(kind) ? SOUNDS : (["video", "reference"] as Kind[])).map((k) => (
+                    {(SOUNDS.includes(kind) ? SOUNDS : ([guessKind(file, false), "reference"] as Kind[])).map((k) => (
                       <option key={k} value={k}>
                         {kindName(k)}
                       </option>
@@ -137,14 +165,14 @@ export function Composer({ files, text, setText, placeholder, prepare, children 
           }}
         />
         <div className="row">
-          <label className="button quiet round" title="Add videos, images, music or voiceovers">
+          <label className="button quiet round" title="Add videos, images, music or voiceovers, or a text or CSV file for the message">
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <path d="M8 2.5v11M2.5 8h11" />
             </svg>
             <input
               type="file"
               multiple
-              accept="video/*,image/*,audio/*,.mkv,.mov,.mxf,.mts"
+              accept="video/*,image/*,audio/*,.mkv,.mov,.mxf,.mts,.txt,.md,.csv,.tsv,.srt,.vtt"
               aria-label="Add files"
               onChange={(e) => {
                 files.add([...(e.target.files ?? [])]);

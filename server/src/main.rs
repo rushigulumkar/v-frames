@@ -2,6 +2,7 @@
 
 mod balance;
 mod agent;
+mod assets;
 mod captions;
 mod check;
 mod clean;
@@ -44,6 +45,7 @@ mod sounds;
 mod stems;
 mod surface;
 mod taste;
+mod themes;
 mod tone;
 mod voice;
 
@@ -155,8 +157,9 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/projects/versions/{id}/differences", get(|State(app): App, Path(id): Path<u64>| async move { app.engine.differences(id).await.map(Json) }))
         .route("/api/footage", get(footage))
         .route("/api/matches/{clip}", get(|State(app): App, Path(clip): Path<u64>| async move { app.engine.matches_of(clip).await.map(Json) }))
-        .route("/api/library", get(|Query(wanted): Query<Wanted>| async move { library::find(wanted.kind, &wanted.words).await.map(Json) }))
-        .route("/api/library/add", post(|State(app): App, Json(chosen): Json<Chosen>| async move { app.engine.add_free(chosen.kind, &chosen.id).await.map(Json) }))
+        .route("/api/library", get(|State(app): App, Query(wanted): Query<Wanted>| async move { app.engine.find_free(wanted.kind, &wanted.words, wanted.only, wanted.credit).await.map(Json) }))
+        .route("/api/library/add", post(|State(app): App, Json(chosen): Json<Chosen>| async move { app.engine.add_free(chosen.kind, chosen.place, &chosen.id).await.map(Json) }))
+        .route("/api/library/keys", get(|State(app): App| async move { Json(app.engine.library.saved()) }).post(|State(app): App, Json(new): Json<LibraryKey>| async move { app.engine.library.save_key(new.place, &new.key).await.map(Json) }))
         .route("/api/video", post(open_video))
         .route("/api/notes", get(notes))
         .route("/api/notes/brief", post(brief))
@@ -318,13 +321,27 @@ async fn name_version(State(app): App, Json(label): Json<Name>) -> Answer {
 struct Wanted {
     kind: Kind,
     words: String,
+    /// Ask just this library.
+    only: Option<library::Place>,
+    /// Also show works that need a credit line.
+    #[serde(default)]
+    credit: bool,
 }
 
-/// A work of the free library.
+/// A work of a free library.
 #[derive(Deserialize)]
 struct Chosen {
     kind: Kind,
+    #[serde(default)]
+    place: library::Place,
     id: String,
+}
+
+/// A key for a free library. An empty one removes what was saved.
+#[derive(Deserialize)]
+struct LibraryKey {
+    place: library::Place,
+    key: String,
 }
 
 async fn footage(State(app): App, Query(wanted): Query<Name>) -> Answer {

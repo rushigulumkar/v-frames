@@ -154,7 +154,7 @@ export function Chat({ onView, onExport }: { onView: (view: View) => void; onExp
           </div>
         ) : (
           <Conversation
-            before={!chat.length && <p className="hint">Say what you want. Add your clips, photos, music or a reference video here too.</p>}
+            before={!chat.length && <p className="hint">Say what you want. Add your clips, photos, music, or a reference video or picture here too.</p>}
             onEdit={(edit) => {
               const times = [...edit.added, ...edit.changed].flatMap((id) => clips.get(id)?.clip.start ?? []);
               if (times.length) seek(Math.min(...times));

@@ -18,7 +18,7 @@ web app (Next.js) ──/api──► Rust server (127.0.0.1:3013) ◄──/mcp
       9 the finished file is checked ─► 10 your score and taste, used for the next video
 ```
 
-**One project, two ways in.** You and the AI change the same project through the same engine. The AI has 29 tools and nothing else: no files, no terminal, and of the web only a search in Openverse's free library.
+**One project, two ways in.** You and the AI change the same project through the same engine. The AI has 29 tools and nothing else: no files, no terminal, and of the web only a search in the free libraries Pexels, Pixabay and Openverse.
 
 **Rules that hold in every stage**
 
@@ -69,7 +69,7 @@ AI tool: `get_project`. Code: `server/src/engine.rs`.
 
 ## 1. Materials
 
-**How it works.** Each kind has its own folder in `data/media` and its own bin in the project, so a reference video can never be mistaken for footage. The file is opened when it is added. One that can't be read, or is of the wrong kind, is refused and removed again.
+**How it works.** Each kind has its own folder in `data/media` and its own bin in the project, so a reference, a video or a picture, can never be mistaken for footage. The file is opened when it is added. One that can't be read, or is of the wrong kind, is refused and removed again.
 
 **Which video files work.** The kind of video inside a file matters more than the ending of its name:
 
@@ -105,12 +105,15 @@ A video whose picture can't be shown is refused, and the message says what to ch
 | `GET /api/sounds` | – | `{folder, kinds: [{id, ready, least, most}]}`: what is installed, and the shortest and longest sound in seconds |
 | `POST /api/sounds/make` | `{kind, text, seconds, bpm?, place?}`. Kinds: `music`, `effect`, `ambience` | `{item, name, kind}`: a new WAV among the music or the sound effects |
 
-**Free music, sounds and pictures** come from Openverse. Only works under CC0, CC BY or in the public domain are listed. A CC BY work needs its credit line in the video's description, and v-frames keeps that line with the file. Openverse allows few searches a day from one place.
+**Free videos, pictures, music and sounds** come from three libraries behind one search. Videos: Pexels, then Pixabay. Pictures: Pexels, Pixabay, then Openverse. Music and sounds: Openverse. The next library is asked when the one before finds fewer than six works or can't answer, and the person can ask for it. The same search is kept for a day. Pexels (200 searches an hour) and Pixabay (100 a minute) need a free key, kept in `data/library-keys.json`. From Openverse, only works under CC0 or in the public domain are listed, and CC BY on request. Left out: pictures and videos with a short side under 720 pixels, and works whose title, tags or author name a watermark or a paid library. A CC BY work needs its credit line in the video's description, and v-frames keeps that line with the file. Openverse allows a limited number of searches a day from one place.
 
 | Address | In | Out |
 | --- | --- | --- |
-| `GET /api/library` | `kind`: `music`, `sound` or `image`; `words` | `{works: [{id, title, by, page, licence, credit, seconds or width and height}]}`. The words are sent to Openverse |
-| `POST /api/library/add` | `{kind, id}` | `{item, name, kind}`. The licence is asked for again before the file is downloaded |
+| `GET /api/library` | `kind`: `video`, `image`, `music` or `sound`; `words`; `only?`: `pexels`, `pixabay` or `openverse`; `credit?`: also works that need a credit line | `{works: [{id, kind, place, title, by, page, url, small, licence, credit, seconds, width, height}], asked, next, problems}`. The words are sent to the libraries |
+| `GET, POST /api/library/keys` | `{place, key}`; an empty key removes it | `{pexels, pixabay}`: whether a key is saved. A new key is tried first |
+| `POST /api/library/add` | `{kind, place, id}` | `{item, name, kind}`. The licence is asked for again before the file is downloaded |
+
+**Ideas from Pinterest** (`Ideas.tsx`, `themeIdeas.ts`) has searches for each of the 215 themes. They open Pinterest in a window of its own. Public boards and pins are shown with Pinterest's own display, in a frame that can't reach the project, and their addresses stay in the browser. Pictures the person pastes or drops become references, which the AI can look at.
 
 AI tools: `make_voiceover`, `make_sound`, and `find_free_media`, which only searches. The AI can't add files; only you can. Code: `materials.rs`, `voice.rs`, `maker.rs`, `library.rs`.
 
@@ -166,7 +169,7 @@ One message may use at most 150 tool calls and 45 minutes, and for a service wit
 
 Recipes for this stage: `place`, `format` (a 9:16 copy of a 16:9 video, or the other way round), `cut_to_beat`, `split_screen`, `group`, `speed_ramp`.
 
-A command that opens, writes or downloads a file is not on the list, for you or for the AI. Reference videos are refused on the timeline. Code: `recipes.rs`, `policy.rs`.
+A command that opens, writes or downloads a file is not on the list, for you or for the AI. References are refused on the timeline. Code: `recipes.rs`, `policy.rs`.
 
 ## 5. Fine edit: sound, words, graphics and colour
 

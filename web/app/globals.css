@@ -404,17 +404,54 @@ summary { cursor: pointer; }
 .find-footage input { flex: 1; min-width: 0; }
 .find-footage .material-row span { white-space: normal; }
 .find-footage .material-row span small { display: block; color: var(--quiet); }
-.free-media { padding-bottom: 12px; }
-.free-media summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
-.free-media .row { flex-wrap: wrap; }
-.free-media select { flex: 1 0 100%; }
-.works a { color: inherit; }
-.works { display: grid; gap: 10px; }
-.works li { display: flex; align-items: start; gap: 8px; }
-.works li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.works img { object-fit: cover; }
-.works small { display: block; color: var(--quiet); }
-.works audio { width: 100%; height: 32px; margin-top: 4px; }
+.finder { width: min(1500px, calc(100vw - 48px)); height: calc(100dvh - 48px); max-height: none; }
+.finder[open] { display: flex; flex-direction: column; gap: 10px; }
+.finder > * { flex: none; }
+.finder > header { margin-bottom: 0; }
+.finder .row { flex-wrap: nowrap; }
+.finder > form input { flex: 1; min-width: 0; }
+.finder a { color: inherit; }
+.finder .results, .finder .closer { flex: 1; min-height: 0; }
+.finder .results { overflow-y: auto; padding-right: 6px; }
+.finder section { padding: 6px 0 18px; }
+.finder section > ul { display: grid; gap: 14px; margin: 8px 0; }
+.finder .cards { grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
+.finder .sounds { grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); }
+.finder li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; min-width: 0; }
+.finder .look { padding: 0; overflow: hidden; }
+.finder .look > * { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: contain; background: var(--ground); }
+.finder audio { width: 100%; height: 36px; }
+.finder .about { min-width: 0; }
+.finder .about a, .finder .about small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finder .about small { color: var(--quiet); }
+.finder .added { flex: none; padding: 7px 9px; color: var(--quiet); }
+.finder .closer { display: flex; flex-direction: column; gap: 10px; }
+.finder .closer > button { align-self: start; }
+.finder .closer > :is(img, video) { flex: 1; min-height: 0; width: 100%; object-fit: contain; background: var(--ground); }
+.ideas-button { width: 100%; margin-bottom: 12px; }
+.ideas-body { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 20px; }
+.finder > .ideas-body { flex: 1; min-height: 0; }
+.ideas-body[data-over] .paste { outline: 2px dashed var(--bright); }
+.ideas nav { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.ideas .themes { flex: 1; min-height: 0; overflow-y: auto; }
+.ideas .themes h3 { margin: 6px 0; font-size: 13px; color: var(--quiet); }
+.ideas .themes button { display: block; width: 100%; text-align: left; }
+.ideas .themes button[aria-current] { background: var(--raised); color: var(--bright); }
+.ideas .results input { flex: 1; min-width: 0; }
+.ideas .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.ideas .paste { margin: 8px 0; padding: 22px; border: 1px dashed var(--line); border-radius: 6px; text-align: center; color: var(--quiet); }
+.ideas .paste:focus { outline: 2px solid var(--bright); }
+.ideas .references { grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr)); }
+.ideas .references img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: contain; background: var(--ground); }
+.ideas .references small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ideas .saved { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+.ideas .saved li[data-kind="board"] { grid-column: 1 / -1; }
+.ideas iframe { width: 100%; height: 480px; border: 0; border-radius: 6px; background: #fff; color-scheme: light; }
+.ideas iframe.board { height: 640px; }
+@media (max-width: 760px) { .ideas-body { grid-template-columns: 1fr; grid-template-rows: 180px minmax(0, 1fr); } }
+.finder .keys { display: grid; gap: 8px; }
+.finder .keys .row { align-items: end; }
+.finder .keys label { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .matches { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; }
 .matches button { display: grid; gap: 2px; width: 100%; padding: 4px; text-align: left; }
 .matches img { width: 100%; height: auto; }

@@ -35,6 +35,7 @@ impl Kind {
         match self {
             Self::Video => "Videos",
             Self::Image => "Images",
+            // pictures too, but older projects already have a bin with this name
             Self::Reference => "Reference videos",
             Self::Voiceover => "Voiceovers",
             Self::Music => "Music",
@@ -56,7 +57,8 @@ impl Kind {
     /// Whether the engine's type for a file fits this kind.
     fn fits(self, engine_type: &str) -> bool {
         match self {
-            Self::Video | Self::Reference => matches!(engine_type, "Movie" | "Image Sequence"),
+            Self::Video => matches!(engine_type, "Movie" | "Image Sequence"),
+            Self::Reference => matches!(engine_type, "Movie" | "Image Sequence" | "Still Image"),
             Self::Image => engine_type == "Still Image",
             Self::Voiceover | Self::Music | Self::Sound => engine_type == "Audio",
         }
@@ -64,7 +66,8 @@ impl Kind {
 
     fn wanted(self) -> &'static str {
         match self {
-            Self::Video | Self::Reference => "a video",
+            Self::Video => "a video",
+            Self::Reference => "a video or a picture",
             Self::Image => "an image",
             Self::Voiceover | Self::Music | Self::Sound => "a sound file",
         }
@@ -376,6 +379,6 @@ mod tests {
         assert!(Kind::Image.fits("Still Image"));
         assert!(!Kind::Image.fits("Movie"));
         assert!(!Kind::Music.fits("Movie"));
-        assert!(Kind::Reference.fits("Movie"));
+        assert!(Kind::Reference.fits("Movie") && Kind::Reference.fits("Still Image") && !Kind::Reference.fits("Audio"));
     }
 }
