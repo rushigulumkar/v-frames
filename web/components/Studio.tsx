@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { EditorProvider, useEditor } from "@/lib/editor";
 import { Assistant } from "./Assistant";
 import { Chat } from "./Chat";
@@ -41,6 +42,17 @@ function Workspace() {
   const [bottom, setBottom] = useState<"timeline" | "words">("timeline");
   /** On a phone only one panel fits under the picture. */
   const [phone, setPhone] = useState<"library" | "side" | "bottom">("side");
+
+  /** Show the selected clip's text, ready to be changed. */
+  const write = () => {
+    flushSync(() => {
+      setSide("clip");
+      setPhone("side");
+    });
+    const box = document.querySelector<HTMLTextAreaElement>("[data-clip-text]");
+    box?.focus();
+    box?.setSelectionRange(box.value.length, box.value.length);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -99,7 +111,7 @@ function Workspace() {
             ["words", "Words"],
           ]}
         />
-        {bottom === "timeline" ? <Timeline /> : <Transcript />}
+        {bottom === "timeline" ? <Timeline onWrite={write} /> : <Transcript />}
         <Divider name="bottom" label="Height of the timeline" edge="top" rest=".viewer" normal={300} keep={180} />
       </section>
       <nav className="phone-nav" aria-label="Panels">
