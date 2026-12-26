@@ -53,11 +53,13 @@ for (const code of new Set(wanted)) {
 const list = (letter) => skills.filter((s) => s.factor?.startsWith(letter)).map((s) => `| ${s.factor} | [${s.title}](${s.name}/SKILL.md) | ${s.about} |`).join("\n");
 const index = `# Skills
 
-One skill for each factor in [VIDEO-EDITING-FACTORS.md](../docs/VIDEO-EDITING-FACTORS.md), one with the shared basics, one operator that leads them all, and one that learns the person's taste. Each factor skill says when to use a technique, what to look at first, which steps to take, sensible starting values for long and short videos, what separates good work from poor work, how to check it, and what v-frames can't do yet.
+One skill for each factor in [VIDEO-EDITING-FACTORS.md](../docs/VIDEO-EDITING-FACTORS.md), one with the shared basics, one operator that leads them all, one that learns the person's taste, one for free media, and one for references. Each factor skill says when to use a technique, what to look at first, which steps to take, sensible starting values for long and short videos, what separates good work from poor work, how to check it, and what v-frames can't do yet.
 
 **[God, the operator](god/SKILL.md)** is the one the person talks to. It sorts the request, chooses the skills the job needs, runs the stages and checks the quality. Every AI in the chat starts with it, with Pioneer and with the [working basics](basics/SKILL.md), and reads the others when God calls for them.
 
 **[Pioneer, the keeper of taste](pioneer/SKILL.md)** learns from every session what the person likes and dislikes and which settings they mostly use, and gives it to God for the next video. The skill holds the method. What it learned about you is never written here: it stays on your computer, in \`data/taste.json\`.
+
+**[Free media](free-media/SKILL.md)** says how to find free videos, pictures, music and sounds that need no paid licence and no credit, and have no watermark. **[References](references/SKILL.md)** says how to learn a style from reference pictures and videos without copying them.
 
 The AI tools in the chat find them with \`find_skills\` and read them with \`read_skill\`. People can read them here.
 

@@ -138,6 +138,8 @@ pub struct Engine {
     pub folders: Folders,
     /// What the person likes, for every project.
     pub taste: Memory,
+    /// Free videos, pictures and music, with the keys they need.
+    pub library: crate::library::Library,
     events: broadcast::Sender<Value>,
     renders: Semaphore,
     waveforms: Mutex<HashMap<(u64, u64), Arc<Vec<u8>>>>,
@@ -197,6 +199,7 @@ impl Engine {
         Ok(Arc::new(Self {
             session: Mutex::new(session),
             taste: Memory::open(data),
+            library: crate::library::Library::open(data),
             folders,
             events: broadcast::channel(256).0,
             renders: Semaphore::new(2),
@@ -1068,20 +1071,29 @@ pub fn apply(s: &mut Session, request: EditRequest) -> Result<Value> {
 
 fn run_edits(s: &mut Session, request: EditRequest, check: impl Fn(&Value) -> std::result::Result<(), String>) -> Result<Value> {
     change(s, request.version.as_deref(), &request.label, |s| {
-        let mut results = Vec::with_capacity(request.edits.len());
-        for (i, edit) in request.edits.iter().enumerate() {
-            let result = with_results(&edit.params, &results)
-                .and_then(|params| check(&params).map(|()| params))
-                .and_then(|params| known_choice(&edit.id, &params).map(|()| params))
-                .and_then(|params| {
-                    own_key(s, &edit.id, &params).map_err(|e| e.to_string())?;
-                    s.execute(&edit.id, object(params)).map_err(|e| e.to_string())
-                })
-                .map_err(|e| EngineError::Other(format!("Edit {} ({}) failed, so nothing was changed: {e}", i + 1, edit.id)))?;
-            results.push(result);
-        }
-        Ok(json!(results))
+        run_all(s, &request.edits, check)
     })
+}
+
+/// Runs the edits of one group, one after the other. Only for use inside [`change`].
+fn run_all(s: &mut Session, edits: &[Edit], check: impl Fn(&Value) -> std::result::Result<(), String>) -> std::result::Result<Value, EngineError> {
+    let before = s.history.undo.len();
+    let mut results = Vec::with_capacity(edits.len());
+    for (i, edit) in edits.iter().enumerate() {
+        let result = with_results(&edit.params, &results)
+            .and_then(|params| check(&params).map(|()| params))
+            .and_then(|params| known_choice(&edit.id, &params).map(|()| params))
+            .and_then(|params| {
+                own_key(s, &edit.id, &params).map_err(|e| e.to_string())?;
+                s.execute(&edit.id, object(params)).map_err(|e| e.to_string())
+            })
+            .map_err(|e| EngineError::Other(format!("Edit {} ({}) failed, so nothing was changed: {e}", i + 1, edit.id)))?;
+        results.push(result);
+        // Every step holds a copy of the project. The group needs only the one from before its first
+        // edit, and captions make thousands of edits: with all the copies they filled the memory.
+        s.history.undo.truncate(before + 1);
+    }
+    Ok(json!(results))
 }
 
 /// While a green screen key uses one of its presets, the engine passes over every other value, so
@@ -1202,7 +1214,7 @@ where
         }
         let references = materials::items_of(s, Kind::Reference);
         if clips(s).values().any(|c| c[1]["item"].as_u64().is_some_and(|item| references.contains(&item))) {
-            return Err(EngineError::Other("A reference video is only for studying. It can't go in the video, so nothing was changed.".into()));
+            return Err(EngineError::Other("A reference is only for studying. It can't go in the video, so nothing was changed.".into()));
         }
         Ok(results)
     });
@@ -1440,6 +1452,25 @@ mod tests {
         edit(&mut s, EditRequest { version: Some(now), label: "Add titles".into(), edits }).unwrap();
         assert_eq!(s.history.undo.len(), steps + 1);
         assert_eq!(s.undo().as_deref(), Some("Add titles"));
+    }
+
+    #[test]
+    fn many_edits_keep_one_copy_of_the_project() {
+        let mut s = reel();
+        let steps = s.history.undo.len();
+        let before = s.project.clone();
+        let edits = || (0..20).map(|i| text(json!({"text": i.to_string(), "seconds": 1, "newClip": true}))).collect::<Vec<_>>();
+        run_all(&mut s, &edits(), |_| Ok(())).unwrap();
+        assert_eq!(s.history.undo.len(), steps + 1, "each edit kept a copy");
+        s.undo();
+        assert_eq!(*s.project, *before);
+
+        // one that fails at the end takes the others back
+        let mut failing = edits();
+        failing.push(Edit::new("no.such.command", json!({})));
+        assert!(apply(&mut s, EditRequest { version: None, label: "Fails".into(), edits: failing }).is_err());
+        assert_eq!(s.history.undo.len(), steps);
+        assert_eq!(*s.project, *before);
     }
 
     #[test]

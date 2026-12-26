@@ -103,7 +103,7 @@ mod tests {
                 assert!(text(&format!("{letter}{n:02}")).is_ok(), "{letter}{n:02}");
             }
         }
-        assert_eq!(all().count(), 124);
+        assert_eq!(all().count(), 126);
         assert!(text("basics").unwrap().contains("propose_plan"));
         assert!(text("nonsense").is_err());
         assert!(text("f3").is_err());
@@ -115,7 +115,7 @@ mod tests {
         let map = god.split_once("## The map").and_then(|(_, rest)| rest.split_once("## What people say")).unwrap().0;
         for skill in all().filter(|s| s.name != "god") {
             let known = skill.name.split('-').next().unwrap().to_uppercase();
-            let known = if ["basics", "pioneer"].contains(&skill.name) { format!("`{}`", skill.name) } else { known };
+            let known = if ["basics", "pioneer", "free-media", "references"].contains(&skill.name) { format!("`{}`", skill.name) } else { known };
             assert!(map.contains(&known), "the map in god says nothing about {}", skill.name);
         }
         let start = operator();
@@ -131,6 +131,8 @@ mod tests {
             ("speed ramp", "f29-speed-ramp"),
             ("remove pauses and fillers", "f85-dead-air"),
             ("white balance is too orange", "f61-white-balance"),
+            ("find free stock videos", "free-media"),
+            ("study my Pinterest references", "references"),
             ("name banner lower third", "f37-name-banners"),
         ] {
             let found = find(job);

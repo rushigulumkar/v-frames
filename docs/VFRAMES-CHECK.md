@@ -40,13 +40,13 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 
 | What | Address | Screen |
 | --- | --- | --- |
-| Raw videos, images, reference videos, voiceovers, music, sound effects | `POST /api/materials/{video, image, reference, voiceover, music, sound}` | Materials |
+| Raw videos, images, reference videos and pictures, voiceovers, music, sound effects | `POST /api/materials/{video, image, reference, voiceover, music, sound}` | Materials |
 | Use a file already on this PC | `POST /api/materials/{kind}/from-path` | Materials: Path |
 | Delete a material, also from every video that uses it. Undo brings it back | `POST /api/items/{id}/delete` | Materials, Files |
 | Picture, sound shape, beats and shots of a file | `GET /api/items/{id}/thumb`, `waveform`, `beats`, `shots` | Materials |
 | What the camera wrote about its lens | `GET /api/items/{id}/lens` | Materials |
 | Text to speech | `GET /api/voices`, `POST /api/voices/speak` | Voice |
-| Free music, sounds and pictures from Openverse | `GET /api/library?kind=&words=`, `POST /api/library/add` | Materials |
+| Free videos, pictures, music and sounds from Pexels, Pixabay and Openverse | `GET /api/library?kind=&words=`, `GET, POST /api/library/keys`, `POST /api/library/add` | Materials |
 | Shots that look like the end of a clip | `GET /api/matches/{clip}` | Effects |
 | Music, effects and ambience from words | `GET /api/sounds`, `POST /api/sounds/make` | Sounds |
 | Speech to text | `GET` and `POST /api/transcript` | Captions, Words |
@@ -118,7 +118,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | F14 | Compound Clips / Pre-Comps / Nested Sequences | **Yes** | Effects tab: Group (`group`); open it from the list of videos at the top | Nothing known | 2 |
 | F15 | Overlays | **Yes** | Effects tab: Film Grain, Noise, Light Leaks; your own files with a blend mode | The grain doesn't copy one certain film stock | 2 |
 | F16 | Alpha-Channel & Matte Assets | **Yes** | Materials: PNG and video with transparency; Track Matte effect | Nothing known | 1 |
-| F17 | Stock Assets, Music Stems & SFX Packs | **Yes** | Materials: free music, sounds and pictures from Openverse, each with its credit line (`find_free_media` for the AI); Effects tab: split a song into drums, bass, melody and vocals (`split_music`); six built-in effects; Voice tab; Sounds tab: instrumental music, effects and ambience from words | Openverse allows few searches a day and has no videos. Many pictures are 960 pixels wide. Songs up to 20 minutes can be split | 1 |
+| F17 | Stock Assets, Music Stems & SFX Packs | **Yes** | Materials: free videos, pictures, music and sounds from Pexels, Pixabay and Openverse, each with its source (`find_free_media` for the AI); Effects tab: split a song into drums, bass, melody and vocals (`split_music`); six built-in effects; Voice tab; Sounds tab: instrumental music, effects and ambience from words | Openverse allows few searches a day and has no videos. Many pictures are 960 pixels wide. Songs up to 20 minutes can be split | 1 |
 | F18 | LUTs (Look-Up Tables) & Presets/MOGRTs | **Yes** | Effects tab: add a .cube file and apply it to clips (`lut`). Clip tab: keep a clip's effects or a whole title under a name; Effects tab: use it in any project (`look`, `saved_title`) | A saved title fits only videos of the same size. Template files from other programs (MOGRT) can't be opened | 2 |
 | F19 | Proxies & Render Cache | **Yes** | Materials: Make playback lighter, for each video | You press it yourself; it doesn't start by itself for 4K | 1 |
 

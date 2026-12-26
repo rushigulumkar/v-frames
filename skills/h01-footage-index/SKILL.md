@@ -28,7 +28,7 @@ You can answer "where does she laugh?" with a file and a second, without opening
 5. Note faults as well: blur, wind noise, a logo, a face that must be hidden.
 6. Mark the best moments with "BEST" at the start of the note, so they stand out in the list.
 7. Later, search with `find_footage` instead of reading every note.
-8. Reference videos: note rhythm and style only. Their pictures never go into the edit.
+8. References, videos or pictures: note rhythm and style only, as [references](../references/SKILL.md) says. They never go into the edit.
 
 ## Starting values
 

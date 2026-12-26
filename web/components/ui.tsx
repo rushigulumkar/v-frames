@@ -72,7 +72,7 @@ export function Tabs<T extends string>({ label, value, onChange, tabs }: { label
   );
 }
 
-export function Dialog({ title, onClose, wide, children }: { title: string; onClose?: () => void; wide?: boolean; children: ReactNode }) {
+export function Dialog({ title, onClose, wide, className, children }: { title: string; onClose?: () => void; wide?: boolean; className?: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -82,7 +82,7 @@ export function Dialog({ title, onClose, wide, children }: { title: string; onCl
   return (
     <dialog
       ref={ref}
-      className={wide ? "dialog wide" : "dialog"}
+      className={["dialog", wide && "wide", className].filter(Boolean).join(" ")}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
