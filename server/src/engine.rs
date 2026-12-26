@@ -1054,12 +1054,35 @@ fn run_edits(s: &mut Session, request: EditRequest, check: impl Fn(&Value) -> st
             let result = with_results(&edit.params, &results)
                 .and_then(|params| check(&params).map(|()| params))
                 .and_then(|params| known_choice(&edit.id, &params).map(|()| params))
-                .and_then(|params| s.execute(&edit.id, object(params)).map_err(|e| e.to_string()))
+                .and_then(|params| {
+                    own_key(s, &edit.id, &params).map_err(|e| e.to_string())?;
+                    s.execute(&edit.id, object(params)).map_err(|e| e.to_string())
+                })
                 .map_err(|e| EngineError::Other(format!("Edit {} ({}) failed, so nothing was changed: {e}", i + 1, edit.id)))?;
             results.push(result);
         }
         Ok(json!(results))
     })
+}
+
+/// While a green screen key uses one of its presets, the engine passes over every other value, so
+/// a finer edge that is asked for never shows. Setting one makes the key a custom one.
+fn own_key(s: &mut Session, id: &str, params: &Value) -> std::result::Result<(), EngineError> {
+    const KEY: &str = "ultra_key";
+    let (Some(clip), Some(param)) = (params["clip"].as_u64(), params["param"].as_str()) else { return Ok(()) };
+    let fine = filmcraft_engine::project::effect::ultra_key_setting(0).is_some_and(|all| all.iter().any(|(name, _)| *name == param));
+    if id != "effects.setParam" || !fine || !params["mask"].is_null() {
+        return Ok(());
+    }
+    let is_key = params["effect"].as_str() == Some(KEY)
+        || params["effect"].as_u64().is_some_and(|at| {
+            let items = s.active_sequence().into_iter().flat_map(|q| &q.video_tracks).flat_map(|t| &t.items);
+            items.into_iter().find(|c| c.id.0 == clip).and_then(|c| c.effects.get(at as usize)).is_some_and(|e| e.effect == KEY)
+        });
+    if is_key {
+        s.execute(id, json!({"clip": clip, "effect": params["effect"], "param": "setting", "value": "Custom"}))?;
+    }
+    Ok(())
 }
 
 /// The engine takes any number for a setting with fixed choices and then uses the last one, so a
@@ -1349,6 +1372,29 @@ mod tests {
 
     fn text(params: Value) -> Edit {
         Edit { id: "graphics.newText".into(), params }
+    }
+
+    #[test]
+    fn a_finer_green_screen_edge_makes_the_key_a_custom_one() {
+        let (mut s, ids, _) = crate::joins::tests::stills("key", &[2]);
+        let id = ids[0];
+        let setting = |s: &Session| {
+            let e = s.active_sequence().unwrap().video_tracks[0].items[0].effects.iter().find(|e| e.effect == "ultra_key").unwrap().clone();
+            format!("{:?}", e.params["setting"].value)
+        };
+        s.execute("effects.apply", json!({"clips": [id], "effect": "ultra_key"})).unwrap();
+        let set = |s: &mut Session, effect: Value, param: &str, value: Value| {
+            let edits = serde_json::from_value(json!({"label": "Key", "edits": [{"id": "effects.setParam", "params": {"clip": id, "effect": effect, "param": param, "value": value}}]})).unwrap();
+            edit(s, edits).unwrap();
+        };
+        set(&mut s, json!("ultra_key"), "key_color", json!("#00ff00"));
+        assert_eq!(setting(&s), "Choice(0)", "the colour works with every preset");
+        set(&mut s, json!("ultra_key"), "choke", json!(30));
+        assert_eq!(setting(&s), "Choice(3)");
+        set(&mut s, json!("ultra_key"), "setting", json!("Aggressive"));
+        let at = s.active_sequence().unwrap().video_tracks[0].items[0].effects.iter().position(|e| e.effect == "ultra_key").unwrap();
+        set(&mut s, json!(at), "spill", json!(80));
+        assert_eq!(setting(&s), "Choice(3)");
     }
 
     #[test]

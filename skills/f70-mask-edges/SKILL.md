@@ -26,7 +26,7 @@ The border between two pictures can't be found.
 
 1. Masks: `masks.set` with `feather` in pixels and `expansion`: negative pulls inward, positive pushes outward.
 2. Pull inward first, then soften. Softening first spreads the rim colour.
-3. Green screen: `ultra_key` with `choke`, then `soften`. For green on skin near the edge, lower green there with a second masked `lumetri`.
+3. Green screen: `ultra_key` with `choke`, then `soften`, both from about 20 to 50. For a pale green line, raise `spill` to 60 to 80. Setting any of these turns `setting` to "Custom". Judge the edge with the clip enlarged for a moment. For green on skin near the edge, lower green there with a second masked `lumetri`.
 4. Transparent files with a rim: a mask slightly smaller than the shape, or ask for a clean export.
 5. Match the softness of the lens: an edge in focus is about 1 to 3 px soft at 1080, an edge out of focus much more.
 6. Light and colour masks (F55) need the opposite: huge feather.
