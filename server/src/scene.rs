@@ -406,11 +406,13 @@ fn follow_face(s: &mut Session, id: u64, percent: f64, found: &[(i64, [f64; 2])]
     Ok(json!({"clip": id, "moves": true, "keyframes": way.len()}))
 }
 
-/// Where the clip has to be so that the face is where it looks best. Calm, and never so far that an
-/// edge of the footage shows.
+/// Where the clip has to be so that the face is where it looks best. Calm while the person is, quick
+/// when they move, and never so far that an edge of the footage shows.
 fn way(found: &[(i64, [f64; 2])], size: [f64; 2], frame: [f64; 2]) -> Vec<(i64, [f64; 2])> {
     // about two seconds on each side
     const CALM: usize = 4;
+    // the face may be this much of the frame away from its place
+    const AWAY: f64 = 0.08;
     let middle = |of: &[(i64, [f64; 2])], side: usize| {
         let mut all: Vec<f64> = of.iter().map(|(_, p)| p[side]).collect();
         all.sort_unstable_by(f64::total_cmp);
@@ -419,11 +421,21 @@ fn way(found: &[(i64, [f64; 2])], size: [f64; 2], frame: [f64; 2]) -> Vec<(i64, 
     let around = |n: usize, i: usize, reach: usize| i.saturating_sub(reach)..(i + reach + 1).min(n);
     // one wrong face doesn't pull the picture away
     let sure: Vec<(i64, [f64; 2])> = (0..found.len()).map(|i| { let part = &found[around(found.len(), i, 1)]; (found[i].0, [middle(part, 0), middle(part, 1)]) }).collect();
-    (0..sure.len())
+    let mean = |of: &[(i64, [f64; 2])], side: usize| of.iter().map(|(_, p)| p[side]).sum::<f64>() / of.len() as f64;
+    let near: Vec<(i64, [f64; 2])> = (0..sure.len())
         .map(|i| {
-            let part = &sure[around(sure.len(), i, CALM)];
+            let calm = |side: usize| {
+                let over = |reach: usize| mean(&sure[around(sure.len(), i, reach)], side);
+                (1..=CALM).rev().map(over).find(|face| (face - sure[i].1[side]).abs() * size[side] < frame[side] * AWAY).unwrap_or_else(|| over(1))
+            };
+            (sure[i].0, [calm(0), calm(1)])
+        })
+        .collect();
+    (0..near.len())
+        .map(|i| {
+            let part = &near[around(near.len(), i, 1)];
             let place = [0, 1].map(|side| {
-                let face = part.iter().map(|(_, p)| p[side]).sum::<f64>() / part.len() as f64;
+                let face = mean(part, side);
                 let room = ((size[side] - frame[side]) / 2.0).max(0.0);
                 let wanted = frame[side] * FACE_AT[side] - (face - 0.5) * size[side];
                 wanted.clamp(frame[side] / 2.0 - room, frame[side] / 2.0 + room)
@@ -450,6 +462,15 @@ mod tests {
         let mut wrong = looks.clone();
         wrong[10].1 = [0.9, 0.9];
         assert_eq!(way(&wrong, size, frame), still);
+        // somebody sits up within two seconds: the picture keeps up, and rests before and after
+        let looks: Vec<(i64, [f64; 2])> = (0..20).map(|i| (i, [0.65 - 0.17 * ((i as f64 - 7.0) / 4.0).clamp(0.0, 1.0), 0.4])).collect();
+        let moved = way(&looks, size, frame);
+        for ((_, face), (_, place)) in looks.iter().zip(&moved) {
+            let at = place[0] + (face[0] - 0.5) * size[0];
+            assert!((at - 540.0).abs() < 1080.0 * 0.15, "{at} {moved:?}");
+        }
+        assert!(moved[..3].iter().all(|(_, p)| (p[0] - moved[0].1[0]).abs() < 0.01), "{moved:?}");
+        assert!(moved.windows(2).all(|m| m[1].1[0] >= m[0].1[0] - 0.01), "no swinging back: {moved:?}");
     }
 
     #[test]

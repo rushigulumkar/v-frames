@@ -51,7 +51,7 @@ Cut-out material sits in the scene with clean edges, and reveals follow the shap
 
 ## Limits today
 
-v-frames can't remove a background by itself (F27). An export with transparency needs the ProRes 4444 choice, and only if the export window offers it; otherwise keep the layer inside the video.
+v-frames can cut out people by itself (F27), but no objects: ask for a file with transparency for those. An export with transparency needs the ProRes 4444 choice, and only if the export window offers it; otherwise keep the layer inside the video.
 
 ## Done when
 

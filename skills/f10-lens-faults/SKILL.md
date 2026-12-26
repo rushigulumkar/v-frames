@@ -22,9 +22,9 @@ Straight things look straight and edges are clean, without a visible repair.
 
 ## Steps
 
-1. Bent lines: apply `lens_distortion` and move `curvature` a few points at a time, checking the same line each time. Use `h_decentering` or `v_decentering` only when the bend isn't centred. Enlarge with `motion` → `scale` to hide the corners.
+1. Bent lines: apply `lens_distortion` and move `curvature` a few points at a time, checking the same line each time. Negative straightens lines that bulge outward, positive those that bend inward. Use `h_decentering` or `v_decentering` only when the bend isn't centred. A positive value leaves empty corners: enlarge with `motion` → `scale` to hide them.
 2. A screen or sign filmed at an angle: `corner_pin` can square it up. Set `upper_left`, `upper_right`, `lower_left` and `lower_right` in small steps.
-3. Coloured fringes that grow towards the corners: `fringe_repair`, with `red` and `blue` in steps of half a pixel until the edges are clean. For purple edges round bright things, raise `purple`. If one colour is left, use `lumetri`: turn the `hsl` section on with `lumetri.setSection`, pick the purple with `hsl_hue` and `hsl_hue_range`, check it with `hsl_show_mask`, then lower `hsl_sat`. Turn the mask view off again.
+3. Coloured fringes that grow towards the corners: `fringe_repair`, with `red` and `blue` in steps of half a pixel until the edges are clean. A colour that sits too far out needs a positive value, one that sits too far in a negative one. For purple edges round bright things, raise `purple`. If one colour is left, use `lumetri`: turn the `hsl` section on with `lumetri.setSection`, pick the purple with `hsl_hue` and `hsl_hue_range`, check it with `hsl_show_mask`, then lower `hsl_sat`. Turn the mask view off again.
 4. Leaning lines in a pan: `rolling_shutter`, with `readout` near 50 for phones. If the lean gets worse, use the negative value. If it still shows, use the slow part of the pan, cut away before the fast part, or hide it in a whip transition (F48).
 5. Correct one clip, look, then use the same values on the other clips from that camera.
 
@@ -32,13 +32,13 @@ Straight things look straight and edges are clean, without a visible repair.
 
 | | Long-form 16:9 | Short-form 9:16 |
 |---|---|---|
-| Action camera | `curvature` 15 to 30 | 10 to 25 |
-| Phone ultra-wide | 5 to 15 | 5 to 10 |
+| Action camera | `curvature` −15 to −30 | −10 to −25 |
+| Phone ultra-wide | −5 to −15 | −5 to −10 |
 | Fringe colour strength | `hsl_sat` 20 to 50 | 20 to 50 |
 | `readout` | 30 to 70 | 30 to 70 |
-| `red` and `blue` | −2 to 2 px | −2 to 2 px |
+| `red` and `blue` | −4 to 4 px | −4 to 4 px |
 
-The direction depends on the bend. If the line gets worse, use the negative value.
+If the fault gets worse, use the opposite sign.
 
 ## What separates good from poor
 

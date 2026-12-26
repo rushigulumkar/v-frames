@@ -35,7 +35,7 @@ Two separate things: life in a still shot, or weight in a hit. Never both at onc
 | `frequency` | 0.3 to 0.8 | 8 to 14 |
 | `rotation` | 0 to 0.3 | 0.5 to 2 |
 | Length | Whole shot | 0.2 to 0.5 s |
-| Extra size | 2 to 3% | 4 to 8% |
+| Extra size | 2 to 3% | 4 to 8%, up to 18% for a very hard hit |
 | How often, long-form | Any still shot that needs it | 1 or 2 in a chapter |
 | How often, short-form | Rarely | 1 to 3 in a reel |
 

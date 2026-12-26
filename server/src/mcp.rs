@@ -100,9 +100,21 @@ impl Tools {
             "tools/list" => json!({"tools": list()}),
             "tools/call" => {
                 let name = params["name"].as_str().unwrap_or_default();
+                let asked = params["arguments"]["version"].as_str().map(String::from);
                 match self.call(name, params["arguments"].clone()).await {
                     Ok(content) => json!({"content": content, "isError": false}),
-                    Err(e) => json!({"content": [{"type": "text", "text": with_help(e.message)}], "isError": true}),
+                    Err(e) => {
+                        let mut message = with_help(e.message);
+                        if let Some(now) = e.now {
+                            message += &format!(" The timeline is as you last read it. Its version is now {now}: use that for your next try.");
+                            // the AI tool's last edit is still the last one, so it may still take it back
+                            let mut mine = self.mine.lock().unwrap_or_else(PoisonError::into_inner);
+                            if mine.is_some() && *mine == asked {
+                                *mine = Some(now);
+                            }
+                        }
+                        json!({"content": [{"type": "text", "text": message}], "isError": true})
+                    }
                 }
             }
             other => return Some(json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": format!("Unknown method {other}")}})),
@@ -123,7 +135,7 @@ impl Tools {
                 project["taste"] = engine.taste.for_video(project["height"].as_u64() > project["width"].as_u64());
                 project["pictureLocked"] = json!(engine.with(|s| Ok(s.state.active_sequence.map(|id| id.0))).await?.is_some_and(|id| notes.picture_locked.contains(&id)));
                 project["savedLooks"] = engine.looks().await?;
-                project["finishedFileChecks"] = engine.reports();
+                project["finishedFileChecks"] = engine.newest_reports();
                 text(&project)
             }
             "get_transcript" => text(&engine.with(|s| transcript(s)).await?),
@@ -619,7 +631,7 @@ pub fn list() -> Vec<Value> {
             json!({"version": version, "label": {"type": "string", "description": "What this edit does, in a few words for the person"},
                 "edits": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "params": {"type": "object"}}, "required": ["id"]}}}),
             &["version", "label", "edits"], true),
-        tool("recipe", "A finished technique as one undo step. place {item,onto,time in ticks} puts a material on its usual track (V1 footage with its sound on A1, A2 voice, A3 music, A4 effects) at the next free spot, or an effect at its exact time on the first free track from A4; format {width,height,copy}; punch_ins {track (0 is V1),percent}; push_in {clips,percent}; speed_ramp {clip,from,to in percent}; cut_to_beat {items,music,beats_per_cut}; duck_music; smooth_sound_cuts; adjustment_layer adds an empty layer over the whole video for effects; group {clips,name} makes one clip of several; pop_in {clips,stagger_frames}. Graphics use seconds for start and seconds, colours like #ffd400, and areas as {x,y,width,height} from 0 to 1: lower_third {title,subtitle,start,seconds,color}; callout {mark: box|circle|underline|arrow|spotlight,area,start,seconds,color}; glass_card {area,text,start,seconds}; progress_bar {color,top}; counter {from,to,prefix,suffix,start,seconds}; bar_chart {bars:[{label,value}],start,seconds,color}; end_card {title,subtitle,seconds,color} adds time at the end; watermark {text or item,corner: top_left|top_right|bottom_left|bottom_right}; split_screen {clips on different tracks at the same time,layout: stacked|side_by_side|grid|picture_in_picture}. Finishing: lut {clips,name of an uploaded .cube file}; loop_sound {clip} repeats an ambience to the end at the same level, with blended joins on two tracks; smooth_gradients (light grain against banding); deflicker {clip}; room_tone fills the gaps on A1 with the sound of the empty room. Sound effects: sound_effect {sound: whoosh|pop|click|hit|riser|ding, at: [seconds where something lands], level in dB (-8 unless given)} makes the sound and puts its peak exactly on each moment, on A4 or below. \
+        tool("recipe", "A finished technique as one undo step. place {item,onto,time in ticks} puts a material on its usual track (V1 footage with its sound on A1, A2 voice, A3 music, A4 effects) at the next free spot, or an effect at its exact time on the first free track from A4; format {width,height,copy}; punch_ins {track (0 is V1),percent}; push_in {clips,percent}; speed_ramp {clip,from,to in percent}; cut_to_beat {items,music,beats_per_cut}; duck_music; smooth_sound_cuts; adjustment_layer adds an empty layer over the whole video for effects; group {clips,name} makes one clip of several; pop_in {clips,stagger_frames}. Graphics use seconds for start and seconds, colours like #ffd400, and areas as {x,y,width,height} from 0 to 1: lower_third {title,subtitle,start,seconds,color}; callout {mark: box|circle|underline|arrow|spotlight,area,start,seconds,color}; glass_card {area,text,start,seconds}; progress_bar {color,top}; counter {from,to,prefix,suffix,start,seconds}; bar_chart {bars:[{label,value}],start,seconds,color}; end_card {title,subtitle,seconds,color} adds time at the end; watermark {text or item,corner: top_left|top_right|bottom_left|bottom_right}; split_screen {clips on different tracks at the same time,layout: stacked|side_by_side|grid|picture_in_picture}. Finishing: lut {clips,name of an uploaded .cube file}; loop_sound {clip} repeats an ambience to the end at the same level, with blended joins on two tracks; smooth_gradients (light grain against banding); deflicker {clip}; room_tone fills the gaps in the speech track with the sound of the empty room. Sound effects: sound_effect {sound: whoosh|pop|click|hit|riser|ding, at: [seconds where something lands], level in dB (-8 unless given)} makes the sound and puts its peak exactly on each moment, on A4 or below. \
 These look at the footage first, which takes about ten times as long as the clip, and need a free model that only the person can download: \
 remove_background {clip, behind: item or color} keeps the person and puts a new background under them; behind_person {clip} copies only the person to the top, so text in between is behind them; \
 blur_background {clip,percent}; focus {clip, at: [across,down] from 0 to 1 in the video or nothing for the face, then: a second place to move the focus to, start, seconds, percent of blur}; \

@@ -16,6 +16,7 @@ mod files;
 mod follow;
 mod footage;
 mod hardware;
+mod inside;
 mod joins;
 mod lens;
 mod library;

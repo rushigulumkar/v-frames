@@ -11,7 +11,7 @@ The background sound never disappears. The viewer doesn't notice any edit in the
 
 ## When to use it
 
-- After cutting pauses or words, whenever there are gaps on A1.
+- After cutting pauses or words, whenever there are gaps in the speech track.
 - When you add a pause for effect.
 - Not needed where a full music bed hides everything, and not between scenes that should sound different.
 
@@ -24,7 +24,7 @@ The background sound never disappears. The viewer doesn't notice any edit in the
 ## Steps
 
 1. Finish the speech cuts first. Any later change of timing opens new gaps.
-2. Use recipe `room_tone`. It takes the quietest usable second of the main recording and fills the gaps between clips on A1.
+2. Use recipe `room_tone`. It takes the quietest usable second of the main recording and fills the gaps between its clips: on A1, or on the first track where one recording stops and goes on. The answer names the track.
 3. If the result repeats audibly, place a longer clean stretch by hand on another audio track with `timeline.place`, using `sourceIn`, `duration` and `video` false.
 4. Run recipe `smooth_sound_cuts` so each join has a short fade.
 5. If the speech clips have effects such as `denoise` or `parametric_eq`, apply the same ones to the new pieces.
@@ -50,7 +50,7 @@ The background sound never disappears. The viewer doesn't notice any edit in the
 
 ## Limits today
 
-The recipe only fills gaps on A1 between clips, using one second repeated. It refuses recordings where no part is quiet enough. You can't hear, only measure.
+The recipe fills the gaps of one track, using one second repeated. It refuses recordings where no part is quiet enough. You can't hear, only measure.
 
 ## Done when
 

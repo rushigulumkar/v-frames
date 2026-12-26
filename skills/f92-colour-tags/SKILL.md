@@ -16,7 +16,7 @@ The colours the person approved are the colours the viewer sees.
 
 ## Look first
 
-1. Read the video's colour space in `get_project`. For the web it should be BT.709.
+1. Read Colour marks in `finishedFileChecks` of `get_project`: it says what the finished file really tells players. Read the video's colour space there too. For the web it should be BT.709.
 2. Were any HDR or log clips converted correctly (F60)? A wrong conversion looks the same as a wrong tag.
 3. Ask exactly: which file, which app, which device, and what does it look like there?
 
@@ -51,7 +51,7 @@ Name the three compared places and the result for each: same, lighter, darker. `
 
 ## Limits today
 
-The finished-file check doesn't read the tags or compare colours yet. The comparison is done by a person's eyes.
+The finished-file check reads the colour marks of MP4 and MOV files, but doesn't compare colours. The comparison is done by a person's eyes.
 
 ## Done when
 
