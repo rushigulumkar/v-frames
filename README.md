@@ -1,9 +1,21 @@
-# v-frames
+# V-Frames: Open-Source AI Video Editor
 
-A video editor you talk to. You say what you want; the AI studies the footage, writes a plan, edits a real timeline and checks its own work. You approve the plan, can change anything, and export the video.
+**An AI video editor that understands your footage, plans your edits, and edits a real video timeline from natural language instructions.**
 
-It runs on your own computer. The backend is Rust, and the editor is a web app that opens in any browser.
+V-Frames is a local-first, open-source AI video editing application built with Rust, Next.js, and MCP. It connects AI agents to a real video editing engine, allowing them to analyze footage, find shots, create editing plans, edit timelines, add captions, generate sounds, and review the final video.
 
+Unlike AI video generators, V-Frames works with your actual footage and creates editable video timelines. You stay in control by reviewing plans, approving edits, and making manual changes whenever you want.
+
+**Key features**
+- AI-powered video editing through natural language.
+- AI agents with 121 editing skill areas.
+- MCP tools for direct timeline editing.
+- Footage analysis, shot search, and transcripts.
+- Captions, effects, audio, and sound generation.
+- Local-first projects and editing preferences.
+- Human approval, undo, and export checks.
+
+**Explore the project:** https://rushigulumkar.pages.dev/work/v-frames/
 > **Status: early, and not finished.** Every change is built, started and played in Chromium, Firefox and WebKit on Linux, macOS and Windows. A test on Linux takes a video all the way: chat, plan, approval, edits, export and file check, with stand-ins for the AI tools. Claude Code and Antigravity have been used for real. **Not tested yet:** Codex and the services with a key, real filmed footage, and exports on any graphics card but one NVIDIA card in Linux inside Windows.
 
 The rules behind it are in [VISION.md](VISION.md).
