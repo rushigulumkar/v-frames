@@ -22,6 +22,8 @@ Write the script as a list: who, text, second. Cut each message to about 12 word
 
 ## Steps
 
+For a short chat in the style of a design theme, recipe `theme_graphic` with `kind` "chat" is enough. Build it yourself, as below, when the thread moves up or needs typing dots.
+
 1. Background over the whole frame, then a header with an invented name on a higher track.
 2. Put all messages into one graphic clip. The first `graphics.newText` uses `newClip`, the others that `clip`. One clip for each message would fill the tracks.
 3. Bubble: with `graphics.set`, turn on `background` and set `background_color`, `background_opacity` 100, `background_size` and `background_radius`. It fits itself to the text. Received messages have `align` "left" at the left edge, sent ones "right" at the right edge.
@@ -67,3 +69,4 @@ It can be read easily on a phone, no message comes early, and nobody could take 
 - [F43 Safe areas](../f43-safe-areas/SKILL.md)
 - [F74 Small sound effects](../f74-sound-effects/SKILL.md)
 - [H23 Safety and privacy](../h23-safety-and-privacy/SKILL.md)
+- [Design themes](../themes/SKILL.md)

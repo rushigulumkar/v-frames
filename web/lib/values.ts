@@ -3,25 +3,48 @@ import { TICKS, type Bin, type BinItem, type Clip, type Kind, type Material, typ
 /** Where the browser remembers the theme the person chose: "light" or "dark". */
 export const THEME = "v-frames.theme";
 
-export const KINDS: { kind: Kind; name: string; one: string; accept: string }[] = [
+/** `name` is the bin in the project, `shown` what the person reads if that differs. */
+export const KINDS: { kind: Kind; name: string; shown?: string; one: string; accept: string }[] = [
   { kind: "video", name: "Videos", one: "video", accept: "video/*,.mkv,.mov,.mxf,.mts" },
   { kind: "image", name: "Images", one: "image", accept: "image/*" },
-  { kind: "reference", name: "Reference videos", one: "reference video", accept: "video/*,.mkv,.mov" },
+  { kind: "reference", name: "Reference videos", shown: "References", one: "reference", accept: "video/*,image/*,.mkv,.mov" },
   { kind: "voiceover", name: "Voiceovers", one: "voiceover", accept: "audio/*" },
   { kind: "music", name: "Music", one: "music track", accept: "audio/*" },
   { kind: "sound", name: "Sound effects", one: "sound effect", accept: "audio/*" },
 ];
 
 /** What a file most likely is, from its type and name. Null for a file that can't be used. */
-export function guessKind(file: File): Kind | null {
+export function guessKind(file: File, byName = true): Kind | null {
   const name = file.name.toLowerCase();
   const is = (type: string, endings: RegExp) => file.type.startsWith(`${type}/`) || endings.test(name);
-  if (is("image", /\.(png|jpe?g|webp|gif|bmp|tiff?|heic|avif)$/)) return "image";
-  if (is("video", /\.(mp4|mov|mkv|webm|avi|mxf|mts|m4v)$/)) return /(^|[^a-z])ref(erence)?([^a-z]|$)/.test(name) ? "reference" : "video";
+  const reference = byName && /(^|[^a-z])ref(erence)?s?([^a-z]|$)/.test(name) ? "reference" : null;
+  if (is("image", /\.(png|jpe?g|webp|gif|bmp|tiff?|heic|avif)$/)) return reference ?? "image";
+  if (is("video", /\.(mp4|mov|mkv|webm|avi|mxf|mts|m4v)$/)) return reference ?? "video";
   if (!is("audio", /\.(wav|mp3|m4a|aac|flac|ogg|opus|aiff?)$/)) return null;
   if (/voice|narrat|speech|(^|[^a-z])vo([^a-z]|$)/.test(name)) return "voiceover";
   return /sfx|effect|whoosh|click|(^|[^a-z])pop([^a-z]|$)/.test(name) ? "sound" : "music";
 }
+
+/** The longest message, with the text files in it. `server/src/agent/mod.rs` has the same number. */
+export const MOST_TEXT = 100_000;
+
+/** Files whose words go into the message, such as a prompt, a timeline or subtitles. */
+export const isText = (file: File) => /\.(txt|md|csv|tsv|srt|vtt)$/i.test(file.name);
+
+/** The words of a text file. Excel and Notepad don't always save as UTF-8. */
+export async function readText(file: File) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const wide = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : null;
+  if (wide) return new TextDecoder(wide).decode(bytes).trim();
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes).trim();
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes).trim();
+  }
+}
+
+/** A text file as it stands in a message. The chat shows it folded: see `Conversation.tsx`. */
+export const asMessage = (name: string, words: string) => `[File: ${name}]\n${words}\n[End of file]`;
 
 export const FORMATS = [
   { id: "short", name: "Short, 9:16", use: "Reels, Shorts and TikTok", width: 1080, height: 1920 },

@@ -11,6 +11,7 @@
 //! (frames for analysis, sequence geometry) — read it through [`FxEnv`]; without an environment
 //! (isolated tests, adjustment layers) they leave the image unchanged.
 
+mod backdrops;
 mod blur;
 pub(crate) use blur::bokeh;
 pub use blur::{KERNEL_REACH, bokeh_kernel};
@@ -21,6 +22,7 @@ mod film;
 mod immersive;
 mod lights;
 mod people;
+mod prints;
 mod repair;
 mod stylize;
 mod temporal;
@@ -346,6 +348,10 @@ pub(crate) fn lerp3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
 }
 #[inline]
+/// Like [`smoothstep`], but the edges may also be given the other way round, for something that ends.
+pub(crate) fn between(e0: f32, e1: f32, x: f32) -> f32 {
+    if e0 <= e1 { smoothstep(e0, e1, x) } else { 1.0 - smoothstep(e1, e0, x) }
+}
 pub(crate) fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
     let t = ((x - e0) / (e1 - e0).max(1e-6)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
@@ -654,6 +660,13 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) -> bool {
         "rolling_shutter" => repair::rolling_shutter(img, e, cx),
         "time_denoise" => repair::time_denoise(img, e, cx),
         "band_flicker" => repair::band_flicker(img, e, cx),
+        // Themes: added by v-frames
+        "moving_background" => backdrops::moving_background(img, e, cx),
+        "halftone" => prints::halftone(img, e, cx),
+        "dither" => prints::dither(img, e, cx),
+        "photocopy" => prints::photocopy(img, e, cx),
+        "ribbed_glass" => prints::ribbed_glass(img, e, cx),
+        "old_tape" => prints::old_tape(img, e, cx),
         // Text
         "simple_text" => text::simple_text(img, e, cx),
         "metadata_burnin" => text::metadata_burnin(img, e, cx),

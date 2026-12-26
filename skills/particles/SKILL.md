@@ -18,7 +18,7 @@ A short burst of feeling that never covers the message.
 
 ## Look first
 
-1. Is there a clip of real confetti, snow or smoke in the materials, or can the person add one (F17)? It looks better than anything drawn. On black, set `opacity` → `blend` to "Screen"; if it is see-through, just place it.
+1. Is there a clip of real confetti, snow or smoke in the materials, or can you find one with `find_free_media`? It looks better than anything drawn. On black, set `opacity` → `blend` to "Screen"; if it is see-through, just place it.
 2. Find the exact second of the event, and the area that must stay clear.
 
 ## Steps
@@ -68,3 +68,4 @@ The moment feels bigger, the message is still read, and nothing is left over.
 - [F74 Small sound effects](../f74-sound-effects/SKILL.md)
 - [F28 Parallax and depth layers](../f28-depth-layers/SKILL.md)
 - [F15 Texture overlays](../f15-texture-overlays/SKILL.md)
+- [Free videos, pictures, music and sounds](../free-media/SKILL.md)

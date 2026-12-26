@@ -85,7 +85,7 @@ mod tests {
     use crate::{mcp, policy};
 
     /// Words the skills use for values and results that no list in the engine names.
-    const ALSO: &[&str] = &["basics", "god", "pioneer", "taste", "lessons", "mostUsed", "notStudied", "removedByPerson", "sure", "x", "y", "blend", "ducking.fadeS", "start", "target", "focusFrom", "focusTo", "camera", "shares", "says", "repeatedPictures", "choppy", "frameRateChanges", "finishedFileChecks", "lostAt", "changesFrom", "changesTo", "savedLooks", "pictureLocked", "alike", "coversPercent", "headJumpsPercent", "followsCamera", "passes", "silent", "problems", "notUsed", "notPlanned", "hueDegrees", "colourPercent", "burntOutPercentOfArea"];
+    const ALSO: &[&str] = &["basics", "god", "pioneer", "taste", "lessons", "mostUsed", "notStudied", "removedByPerson", "sure", "x", "y", "blend", "ducking.fadeS", "start", "target", "focusFrom", "focusTo", "camera", "shares", "says", "repeatedPictures", "choppy", "frameRateChanges", "finishedFileChecks", "lostAt", "changesFrom", "changesTo", "savedLooks", "suitsAPicture", "references", "pictureLocked", "alike", "coversPercent", "headJumpsPercent", "followsCamera", "passes", "silent", "problems", "notUsed", "notPlanned", "hueDegrees", "colourPercent", "burntOutPercentOfArea"];
 
     fn words(text: &str) -> impl Iterator<Item = String> + '_ {
         text.split(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '.').map(|w| w.trim_matches('.').to_string())
@@ -104,7 +104,7 @@ mod tests {
                 assert!(text(&format!("{letter}{n:02}")).is_ok(), "{letter}{n:02}");
             }
         }
-        assert_eq!(all().count(), 151);
+        assert_eq!(all().count(), 154);
         assert!(text("basics").unwrap().contains("propose_plan"));
         assert!(text("nonsense").is_err());
         assert!(text("f3").is_err());
@@ -132,6 +132,8 @@ mod tests {
             ("speed ramp", "f29-speed-ramp"),
             ("remove pauses and fillers", "f85-dead-air"),
             ("white balance is too orange", "f61-white-balance"),
+            ("find free stock videos", "free-media"),
+            ("study my Pinterest references", "references"),
             ("name banner lower third", "f37-name-banners"),
             ("animate a route on a map", "map-animation"),
             ("reveal our logo", "logo-reveal"),

@@ -18,7 +18,7 @@ The picture lives, and nobody notices the background.
 
 ## Look first
 
-Which colours does the video already have (F65)? How long must it last, and must it repeat without a visible join (F87)? Where does the text stand?
+If the video has a design theme, its own background fits best: use recipe `theme_background` and go straight to the check. Which colours does the video already have (F65)? How long must it last, and must it repeat without a visible join (F87)? Where does the text stand?
 
 ## Steps
 
@@ -56,7 +56,7 @@ Which colours does the video already have (F65)? How long must it last, and must
 
 ## Limits today
 
-No ready-made backgrounds are built in. Effects that change every frame make export slower. `cell_pattern` and strong noise often look like software; use them rarely.
+The ready backgrounds belong to the design themes, and `find_graphics` lists them. Effects that change every frame make export slower. `cell_pattern` and strong noise often look like software; use them rarely.
 
 ## Done when
 
@@ -70,3 +70,4 @@ The text is the first thing seen at every moment, and the join of the loop can't
 - [F87 Seamless loops](../f87-loops/SKILL.md)
 - [F15 Texture overlays](../f15-texture-overlays/SKILL.md)
 - [Confetti, snow and sparks](../particles/SKILL.md)
+- [Design themes](../themes/SKILL.md)

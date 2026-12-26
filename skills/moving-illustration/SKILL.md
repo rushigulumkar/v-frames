@@ -20,7 +20,7 @@ One clear picture idea that the viewer feels before the words explain it.
 
 1. Find the picture idea in the subject itself: too much work can be papers that pile up until the desk is gone. A plant that grows is the first idea of everybody; look for a second.
 2. List the parts that must move by themselves. Each has to be its own see-through file. One flat picture can only move as a whole.
-3. Ask for the missing parts in one list, with the same style, light and colours, and without letters in them. Note which were made with AI (F96).
+3. Look for parts with `find_graphics`, which also has drawn people. Ask for what is still missing in one list, with the same style, light and colours, and without letters in them. Note which were made with AI (F96).
 
 ## Steps
 
@@ -55,7 +55,7 @@ One clear picture idea that the viewer feels before the words explain it.
 
 ## Limits today
 
-v-frames doesn't draw or generate pictures, and it can't bend an arm inside one picture. The parts have to come from the person or a free library.
+v-frames doesn't draw or generate pictures, and it can't bend an arm inside one picture. The parts come from `find_graphics`, from the person or from a free library (`free-media`).
 
 ## Done when
 
@@ -70,3 +70,4 @@ A person can say what it is about without reading the words.
 - [F15 Texture overlays](../f15-texture-overlays/SKILL.md)
 - [F75 Ambience and foley](../f75-ambience-and-foley/SKILL.md)
 - [F96 Licences, credits, AI labels and video details](../f96-rights-and-details/SKILL.md)
+- [Free videos, pictures, music and sounds](../free-media/SKILL.md)

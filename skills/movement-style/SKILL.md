@@ -19,7 +19,7 @@ Everything moves as if one hand had made it.
 ## Look first
 
 1. The brief: who watches, one message, and three words for the mood.
-2. Their taste and saved looks. An existing style wins.
+2. Their taste, saved looks and the design theme, if there is one. An existing style wins.
 3. For a brand, ask whether it has rules for movement.
 
 ## Steps
@@ -71,3 +71,4 @@ The five choices are written down, every graphic follows them, and the exception
 - [F65 Colour harmony and split toning](../f65-colour-harmony/SKILL.md)
 - [H05 Brief](../h05-brief/SKILL.md)
 - [H19 Style memory](../h19-style-memory/SKILL.md)
+- [Design themes](../themes/SKILL.md)

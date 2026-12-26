@@ -20,6 +20,7 @@ use crate::scene;
 use crate::sounds;
 use crate::stems::{self, Split};
 use crate::surface::{self, Surface};
+use crate::themes;
 
 pub type Step<T> = std::result::Result<T, EngineError>;
 
@@ -204,6 +205,16 @@ pub enum Recipe {
         #[serde(skip)]
         title: Option<Box<Title>>,
     },
+    /// A moving background, a surface or a painting in the style of a theme.
+    ThemeBackground(themes::Background),
+    /// A title, card, quote, list, chat or other graphic in the style of a theme.
+    ThemeGraphic(themes::Piece),
+    /// An icon on its own.
+    ThemeIcon(themes::IconClip),
+    /// Grain, tape, dots or whatever a theme has over the whole picture.
+    ThemeFinish(themes::Finish),
+    /// The transitions of a theme on the cuts.
+    ThemeTransitions(themes::Transitions),
     /// Keep the voice and take away wind, traffic, fans and echo.
     CleanVoice {
         clips: Vec<u64>,
@@ -425,6 +436,11 @@ pub fn run(s: &mut Session, version: Option<&str>, recipe: Recipe) -> Result<Val
         recipe @ Recipe::FollowObject { .. } => engine::change(s, version, "Follow an object", |s| scene::run(s, &recipe)),
         Recipe::DrawLine(d) => engine::change(s, version, "Draw a line", |s| d.add(s)),
         Recipe::Morph(d) => engine::change(s, version, "Turn one shape into another", |s| d.add(s)),
+        Recipe::ThemeBackground(d) => engine::change(s, version, "Add a theme background", |s| d.add(s)),
+        Recipe::ThemeGraphic(d) => engine::change(s, version, "Add a theme graphic", |s| d.add(s)),
+        Recipe::ThemeIcon(d) => engine::change(s, version, "Add an icon", |s| d.add(s)),
+        Recipe::ThemeFinish(d) => engine::change(s, version, "Add a theme finish", |s| d.add(s)),
+        Recipe::ThemeTransitions(d) => engine::change(s, version, "Add theme transitions", |s| d.add(s)),
         Recipe::Look { clips, name } => engine::change(s, version, "Apply a saved look", |s| looks::apply(s, &clips, &name)),
         Recipe::SavedTitle { title, start, texts, .. } => {
             let title = title.ok_or_else(|| AppError::not_found("There is no saved title with that name"))?;

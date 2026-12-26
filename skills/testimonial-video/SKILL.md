@@ -24,7 +24,7 @@ The viewer trusts the words, because they see who said them.
 
 ## Steps
 
-1. Calm background: a brand colour, a blurred place, or `moving-backgrounds`.
+1. With a design theme, recipe `theme_graphic` with `kind` "quote" makes the page, and you add stars and name. Without one, a calm background: a brand colour, a blurred place, or `moving-backgrounds`.
 2. Large quotation mark first, then the text line by line in reading order (F33).
 3. When the line with the key phrase stands, change its colour with `graphics.setCharStyle` on a second layer that fades in, or draw a line under it (F31).
 4. Stars after the text: five pale "★" as text, the same in gold above it, with `crop` whose `right` is keyframed up to the true value. 4.5 stays 4.5.
@@ -70,3 +70,4 @@ Quote, stars and person are exact and allowed, and everything can be read once w
 - [F96 Licences, credits, AI labels and video details](../f96-rights-and-details/SKILL.md)
 - [Moving backgrounds](../moving-backgrounds/SKILL.md)
 - [Ad versions for testing](../ad-versions/SKILL.md)
+- [Design themes](../themes/SKILL.md)
