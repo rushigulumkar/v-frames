@@ -21,7 +21,7 @@ Distance can be felt: far things are paler, softer and cooler than near things.
 ## Steps
 
 1. Haze by real distance: recipe `haze` with `clip` and `percent`. What is as near as the person stays clear. The first look at a clip takes about ten times its length, so trim first.
-2. Then adjust `depth_haze`: `start` is how far stays clear, `color` comes from the light in the picture, `drift` makes slow patches.
+2. Then adjust `depth_haze`: `start` is how far stays clear (50 to 70 when people in the middle turn grey), `color` comes from the light in the picture, `drift` makes slow patches.
 3. Layered scenes (F28): this works really well. Make the far layers paler with `lumetri`: raise `blacks`, lower `contrast` and `saturation`, and cool `temperature`.
 4. Flat shot with a clear horizon: put a pale, soft gradient above the footage with `opacity` → `blend` "Screen", strongest at the horizon and fading towards the camera. Use a mask with a wide `feather`.
 5. Supplied fog footage on black: place it above and blend with "Screen" at low `opacity`.

@@ -35,6 +35,8 @@ const MAX_TEXT: usize = 20_000;
 /// One request may use this many tools and this much time. Then it stops and asks the person.
 const MAX_TOOLS: usize = 150;
 const MAX_TIME: Duration = Duration::from_secs(45 * 60);
+/// The longest one tool may take: cutting someone out or measuring depth looks at every frame.
+const TOOL_SECONDS: u32 = 900;
 /// How much of the chat a tool that joins later gets to read.
 const MAX_EARLIER: usize = 12;
 /// How long what is left on the plan stays true while nobody chats here.
@@ -493,9 +495,11 @@ impl Agent {
 
     fn claude(&self, job: &Job, program: &Path) -> Result<Program> {
         let config = self.engine.folders.agent.join("tools.config");
-        std::fs::write(&config, json!({"mcpServers": {"vframes": {"type": "http", "url": self.address()}}}).to_string())?;
+        std::fs::write(&config, json!({"mcpServers": {"vframes": {"type": "http", "url": self.address(), "timeout": TOOL_SECONDS * 1000}}}).to_string())?;
         let allowed = mcp::TOOLS.iter().map(|t| format!("mcp__vframes__{t}")).collect::<Vec<_>>().join(",");
         let mut program = Program::new(program, &self.engine.folders.agent);
+        // without this a tool that says nothing for a while is given up
+        program.env("CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT", (TOOL_SECONDS * 1000).to_string());
         program
             .args(["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--strict-mcp-config", "--mcp-config"])
             .arg(config)
@@ -511,6 +515,7 @@ impl Agent {
         let mut program = Program::new(program, &self.engine.folders.agent);
         program.args(["exec", "--json", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", "--sandbox", "read-only"]);
         let address = format!("mcp_servers.vframes.url={}", self.address());
+        let patience = format!("mcp_servers.vframes.tool_timeout_sec={TOOL_SECONDS}");
         for setting in [
             // none of Codex's own tools
             "features.shell_tool=false",
@@ -524,7 +529,7 @@ impl Agent {
             &address,
             "mcp_servers.vframes.required=true",
             "mcp_servers.vframes.default_tools_approval_mode=approve",
-            "mcp_servers.vframes.tool_timeout_sec=900",
+            &patience,
         ] {
             program.args(["-c", setting]);
         }
