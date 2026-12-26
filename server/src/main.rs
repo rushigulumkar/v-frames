@@ -2,6 +2,7 @@
 
 mod balance;
 mod agent;
+mod assets;
 mod captions;
 mod check;
 mod clean;
@@ -44,6 +45,7 @@ mod sounds;
 mod stems;
 mod surface;
 mod taste;
+mod themes;
 mod tone;
 mod voice;
 

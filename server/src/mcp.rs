@@ -13,6 +13,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
 
+use crate::assets;
 use crate::captions;
 use crate::design;
 use crate::engine::{self, EditRequest, Engine, TICKS_PER_SECOND, round};
@@ -26,6 +27,7 @@ use crate::recipes::{self, Recipe};
 use crate::review;
 use crate::scene;
 use crate::skills;
+use crate::themes;
 use crate::taste::{self, Learned};
 use crate::voice;
 
@@ -33,7 +35,7 @@ pub const TOOLS: &[&str] = &[
     "get_project", "get_transcript", "find_commands", "edit", "recipe", "save_look", "add_captions", "look", "measure_colour", "listen", "find_beats",
     "find_footage", "find_shots", "study_material", "compare", "check_edit", "propose_plan", "check_plan", "remember", "learn_taste", "undo_my_last_edit",
     "find_skills", "read_skill", "save_brief", "speech_to_text", "make_voiceover", "make_sound",
-    "find_free_media", "find_matches",
+    "find_free_media", "find_matches", "find_themes", "find_graphics",
 ];
 
 const RECIPES: &[&str] = &[
@@ -42,7 +44,7 @@ const RECIPES: &[&str] = &[
     "loop_sound", "smooth_gradients", "deflicker", "room_tone", "sound_effect", "remove_background", "behind_person", "blur_background", "focus",
     "haze", "parallax", "follow_face", "clean_voice",
     "light_face", "follow_object", "draw_line", "morph", "look", "saved_title",
-    "object_wipe", "smooth_cut", "match_cut", "remove_thing", "split_music", "controller", "release_controller", "on_surface", "white_balance",
+    "object_wipe", "smooth_cut", "match_cut", "remove_thing", "split_music", "theme_background", "theme_graphic", "theme_icon", "theme_finish", "theme_transitions", "controller", "release_controller", "on_surface", "white_balance",
 ];
 
 /// How long an AI waits for speech to become text before it is told to come back later.
@@ -256,6 +258,25 @@ impl Tools {
                 let wanted: FreeMedia = read(args)?;
                 text(&library::find(wanted.kind, &wanted.words).await?)
             }
+            "find_themes" => {
+                let wanted: Words = read(args)?;
+                let found = themes::search(&wanted.words);
+                if wanted.words.trim().is_empty() {
+                    // all of them would be long: only the names, group by group
+                    let mut groups: std::collections::BTreeMap<&str, Vec<&str>> = std::collections::BTreeMap::new();
+                    for t in found {
+                        groups.entry(t.group).or_default().push(t.name);
+                    }
+                    text(&json!({"themes": groups}))
+                } else {
+                    text(&json!({"themes": found.into_iter().take(6).map(themes::about).collect::<Vec<_>>()}))
+                }
+            }
+            "find_graphics" => {
+                let wanted: Words = read(args)?;
+                let icons = assets::search(&wanted.words, wanted.set.as_deref(), 24);
+                text(&json!({"icons": icons, "sets": assets::sets().collect::<Vec<_>>(), "patterns": themes::patterns(), "surfaces": assets::surfaces().iter().map(|s| format!("tex:{s}")).collect::<Vec<_>>(), "paintings": assets::paintings()}))
+            }
             "find_matches" => text(&engine.matches_of(read::<ClipOf>(args)?.clip).await?),
             "save_look" => {
                 let wanted: SaveLook = read(args)?;
@@ -372,6 +393,22 @@ pub async fn run_recipe(engine: &Arc<Engine>, version: Option<String>, mut recip
         let done = engine.with(move |s| recipes::run(s, version.as_deref(), recipe)).await?;
         if let Some(item) = done["results"]["item"].as_u64() {
             engine.note_sound(item).await?;
+        }
+        return Ok(done);
+    }
+    if let Recipe::ThemeBackground(themes::Background { wanted, .. }) | Recipe::ThemeGraphic(themes::Piece { wanted, .. }) | Recipe::ThemeIcon(themes::IconClip { wanted, .. }) = &mut recipe {
+        wanted.folder = themes::folder(&engine.folders.media);
+        let done = engine.with(move |s| recipes::run(s, version.as_deref(), recipe)).await?;
+        let made: Vec<(u64, String)> = done["results"]["made"].as_array().into_iter().flatten().filter_map(|m| Some((m["item"].as_u64()?, m["from"].as_str()?.to_string()))).collect();
+        if !made.is_empty() {
+            engine
+                .change_notes(move |n| {
+                    for (item, from) in made {
+                        n.sources.entry(item).or_insert_with(|| crate::assets::source(&from));
+                    }
+                    Ok(())
+                })
+                .await?;
         }
         return Ok(done);
     }
@@ -494,6 +531,13 @@ struct Item {
 #[derive(Deserialize)]
 struct ClipOf {
     clip: u64,
+}
+
+#[derive(Deserialize)]
+struct Words {
+    #[serde(default)]
+    words: String,
+    set: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -674,10 +718,15 @@ split_music {clips} takes a song apart into drums, bass, melody and vocals, each
 on_surface {clip: the footage, item: a picture or video, corners: [[across,down],...] of the flat surface in the video from 0 to 1, always top left, top right, bottom right, bottom left, second: when the corners are there} puts the material on a screen, page, sign or wall and follows it with its perspective, and needs no download. Look at that second first and mark the corners exactly. `lostAt` in its answer is where it lost the surface. \
 white_balance {clips,second,area} makes a spot that should be white or grey neutral, at any strength, and gives all the clips the same correction; controller {clips} adds one empty clip above them that they all follow: change or keyframe its motion, and the clips move, turn and grow together around its middle, each keeping its own movement. release_controller {clips} lets them go again. \
 Saved with save_look: look {clips, name} gives clips a saved look; saved_title {name, start, texts} adds a saved title with other words. \
+Design themes give a whole video one style; find_themes names them, and read_skill themes explains how to use them. All take {theme, colors: up to five instead of the theme's own, in the order background, letters, accent, second, third}: \
+theme_background {start, seconds, background: a pattern, tex: or art: name from find_graphics instead of the theme's own} makes a moving background on the lowest free track, so add it before what stands on it; \
+theme_graphic {kind: title|card|cards|quote|number|banner|list|chat|window|end, title, text, icon, cards: [{title,text,icon},...] for cards, list and chat, and one with the button's words for end, start, seconds, area}; \
+theme_icon {icon, at: [across,down], size as a part of the shorter side, color, start, seconds}; theme_transitions {clips, frames} puts the theme's transitions on the cuts; \
+theme_finish {start, seconds, percent} adds grain, tape, dots or whatever the theme has over the whole picture. Add it last. \
 While get_project says pictureLocked, footage can't be cut, moved, added or removed; titles, colour, effects and sound can still change.",
             inputs(&[
                 ("number", &["start", "seconds", "percent", "from", "to", "level", "size", "draw", "change", "change_at", "second", "clean_second", "zoom"]),
-                ("string", &["title", "subtitle", "text", "color", "mark", "layout", "corner", "prefix", "suffix", "onto", "name"]),
+                ("string", &["title", "subtitle", "text", "color", "mark", "layout", "corner", "prefix", "suffix", "onto", "name", "theme", "kind", "icon", "background"]),
                 ("boolean", &["top", "copy", "circle", "arrow"]),
                 ("integer", &["width", "height", "item", "time", "track", "clip", "music", "beats_per_cut", "stagger_frames", "behind", "frames"]),
             ], json!({"version": version,
@@ -689,6 +738,8 @@ While get_project says pictureLocked, footage can't be cut, moved, added or remo
                 "texts": {"type": "array", "items": {"type": "string"}},
                 "bars": {"type": "array", "items": {"type": "object", "properties": {"label": {"type": "string"}, "value": {"type": "number"}}}},
                 "clips": {"type": "array", "items": {"type": "integer"}}, "items": {"type": "array", "items": {"type": "integer"}},
+                "cards": {"type": "array", "items": {"type": "object", "properties": {"title": {"type": "string"}, "text": {"type": "string"}, "icon": {"type": "string"}}}},
+                "colors": {"type": "array", "items": {"type": "string"}},
                 "shift": {"type": "array", "items": {"type": "number"}}, "at": {"type": "array", "items": {"type": "number"}}, "then": {"type": "array", "items": {"type": "number"}},
                 "corners": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "array", "items": {"type": "number"}}},
                 "sound": {"type": "string", "enum": ["whoosh", "pop", "click", "hit", "riser", "ding"]}})),
@@ -756,6 +807,10 @@ Nothing is downloaded: tell the person which one fits and why, and that they can
             json!({"kind": {"type": "string", "enum": ["music", "sound", "image"]}, "words": {"type": "string", "description": "In English, such as: calm piano"}}), &["kind", "words"], false),
         tool("find_matches", "Look through all videos for moments that look like the end of this clip: the same shape in the same place, colours and movement. For a match cut. It takes a few seconds for each minute of footage.",
             json!({"clip": {"type": "integer"}}), &["clip"], false),
+        tool("find_themes", "The 215 design themes, such as glassmorphism, bento grid, neubrutalism, cyberpunk, VHS or art deco. With words: the six that suit best, each with its colours, fonts, movement and transitions. Without: the names of all. Use it when the person names or describes a style.",
+            json!({"words": {"type": "string", "description": "A style, mood or subject, such as: modern tech"}}), &[], false),
+        tool("find_graphics", "Search 13,000 icons and small pictures, and list the patterns, surfaces and paintings for backgrounds. All may be used in any video. Use what it finds in the recipes theme_icon, theme_graphic and theme_background.",
+            json!({"words": {"type": "string", "description": "In English, such as: rocket"}, "set": {"type": "string", "enum": assets::sets().collect::<Vec<_>>(), "description": "Only from this set"}}), &["words"], false),
     ]
 }
 

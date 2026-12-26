@@ -29,6 +29,10 @@ pollster = "1"
 wgpu = { version = "30", features = ["wgsl", "metal", "vulkan", "dx12"] }
 # How much memory exports keep for pictures that don't change.
 filmcraft-render = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+# The fonts of the themes, and how wide words are.
+filmcraft-text = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
+# Drawing icons.
+resvg = { version = "0.48", default-features = false }
 # Reading media files.
 filmcraft-media = { git = "https://github.com/storytold/filmcraft", rev = "323d3456cd12bc3e4134421c413b636dd5064d9b" }
 # Old kinds of video the engine has no picture for: see src/old_video.rs.

@@ -312,3 +312,111 @@ fn haze_and_movement_grow_with_distance() {
     let (near, far) = (place(&b, 10) - place(&a, 10), place(&b, 130) - place(&a, 130));
     assert!((near - far).abs() > 8.0 && near * far < 0.0, "near {near}, far {far}");
 }
+
+/// A picture with a light, a dark and a coloured part.
+fn scene_for_prints(w: usize, h: usize) -> Image {
+    let mut img = Image::new(w, h);
+    for (i, p) in img.px.chunks_mut(4).enumerate() {
+        let (x, y) = ((i % w) as f32 / w as f32, (i / w) as f32 / h as f32);
+        let c = if (x - 0.65).hypot((y - 0.5) * 0.56) < 0.17 { [0.75, 0.2, 0.08] } else { [x * 0.8, x * 0.8, x * 0.7 + 0.1] };
+        p.copy_from_slice(&[c[0], c[1], c[2], 1.0]);
+    }
+    img
+}
+
+fn drawn(effect: &str, params: &[(&str, ParamValue)], img: &Image, seconds: f64) -> Image {
+    let mut e = find_effect(effect).unwrap().instance();
+    for (id, value) in params {
+        e.param_mut(id).unwrap().value = value.clone();
+    }
+    let mut out = img.clone();
+    let cx = FxCtx {
+        t: Tick::ZERO,
+        px_scale: img.h as f32 / 1080.0,
+        mask_scale: 1.0,
+        seconds,
+        timecode: "",
+        clip_name: "",
+        project: None,
+        env: None,
+        frame_rate: RATE,
+        working: Default::default(),
+    };
+    assert!(apply(&mut out, &e, &cx));
+    out
+}
+
+#[test]
+fn every_moving_background_fills_the_picture_moves_and_comes_out_the_same_twice() {
+    let empty = Image::filled(192, 108, [0.0, 0.0, 0.0, 1.0]);
+    for (i, name) in filmcraft_project::effect::PATTERNS.iter().enumerate() {
+        let params = [("pattern", ParamValue::Choice(i as u32))];
+        let (first, again, later) = (drawn("moving_background", &params, &empty, 1.0), drawn("moving_background", &params, &empty, 1.0), drawn("moving_background", &params, &empty, 3.0));
+        assert!(first.px == again.px, "{name} is not the same twice");
+        assert!(first.px.iter().all(|v| v.is_finite() && (0.0..=1.0).contains(v)), "{name}");
+        let change = first.px.iter().zip(&later.px).map(|(a, b)| (a - b).abs()).sum::<f32>() / first.px.len() as f32;
+        assert!(change > 0.002 || ["Plain", "Terrazzo", "Ruled Paper", "Grid", "Contours", "Scan Lines", "Lights", "Fans", "Tiles", "Checks", "Dots", "Line Waves", "Stars"].contains(name), "{name} stands still: {change}");
+        assert!(change > 0.0, "{name}");
+    }
+}
+
+#[test]
+fn print_looks_keep_light_and_dark_apart() {
+    let img = scene_for_prints(480, 270);
+    let mean = |img: &Image, from: usize, to: usize| {
+        let all: Vec<f32> = (0..img.h).flat_map(|y| (from..to).map(move |x| (x, y))).map(|(x, y)| luma([img.get(x, y)[0], img.get(x, y)[1], img.get(x, y)[2]])).collect();
+        all.iter().sum::<f32>() / all.len() as f32
+    };
+    for (effect, params) in [
+        ("halftone", vec![]),
+        ("halftone", vec![("style", ParamValue::Choice(1))]),
+        ("halftone", vec![("style", ParamValue::Choice(2))]),
+        ("dither", vec![]),
+        ("dither", vec![("own_colors", ParamValue::Bool(true)), ("steps", num(4.0))]),
+        ("photocopy", vec![]),
+        ("ribbed_glass", vec![]),
+        ("old_tape", vec![]),
+    ] {
+        let out = drawn(effect, &params, &img, 1.0);
+        assert!(out.px.iter().all(|v| v.is_finite()), "{effect}");
+        assert!(out.px != img.px, "{effect} does something");
+        assert!(mean(&out, 0, 60) + 0.1 < mean(&out, 420, 480), "{effect}: {} {}", mean(&out, 0, 60), mean(&out, 420, 480));
+        assert!(drawn(effect, &params, &img, 1.0).px == out.px, "{effect} is the same twice");
+        // nothing is drawn where the clip is clear
+        let clear = drawn(effect, &params, &Image::new(64, 36), 1.0);
+        assert!(clear.px.iter().all(|v| *v == 0.0), "{effect} draws on nothing");
+    }
+}
+
+/// Not a check: `SHEET=folder cargo test … sheet_of_themes -- --ignored` writes a picture of each.
+#[test]
+#[ignore = "writes pictures to look at"]
+fn sheet_of_themes() {
+    let Ok(folder) = std::env::var("SHEET") else { return };
+    let save = |name: &str, img: &Image| {
+        let mut out = format!("P6 {} {} 255\n", img.w, img.h).into_bytes();
+        out.extend(img.over_black_rgba8().chunks(4).flat_map(|p| [p[0], p[1], p[2]]));
+        std::fs::write(format!("{folder}/{name}.ppm"), out).unwrap();
+    };
+    let empty = Image::filled(1920, 1080, [0.0, 0.0, 0.0, 1.0]);
+    for (i, name) in filmcraft_project::effect::PATTERNS.iter().enumerate() {
+        let now = std::time::Instant::now();
+        let img = drawn("moving_background", &[("pattern", ParamValue::Choice(i as u32))], &empty, 2.0);
+        println!("{name}: {} ms", now.elapsed().as_millis());
+        save(&format!("{i:02}-{}", name.replace(' ', "-")), &img);
+    }
+    let img = scene_for_prints(1920, 1080);
+    for (name, effect, params) in [
+        ("p1-ink", "halftone", vec![]),
+        ("p2-cmyk", "halftone", vec![("style", ParamValue::Choice(1))]),
+        ("p3-dither", "dither", vec![("size", num(8.0))]),
+        ("p4-photocopy", "photocopy", vec![]),
+        ("p5-ribbed", "ribbed_glass", vec![]),
+        ("p6-tape", "old_tape", vec![("tracking", ParamValue::Bool(true))]),
+    ] {
+        let now = std::time::Instant::now();
+        let out = drawn(effect, &params, &img, 2.0);
+        println!("{name}: {} ms", now.elapsed().as_millis());
+        save(name, &out);
+    }
+}

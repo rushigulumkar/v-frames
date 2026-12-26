@@ -184,22 +184,22 @@ pub struct Morph {
 }
 
 /// The picture's size, and what most sizes are worked out from: its shorter side.
-struct Stage {
-    w: f64,
-    h: f64,
-    short: f64,
-    end: i64,
+pub struct Stage {
+    pub w: f64,
+    pub h: f64,
+    pub short: f64,
+    pub end: i64,
 }
 
 impl Stage {
-    fn of(s: &Session) -> Step<Self> {
+    pub fn of(s: &Session) -> Step<Self> {
         let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
         let (w, h) = (f64::from(q.settings.width), f64::from(q.settings.height));
         Ok(Self { w, h, short: w.min(h), end: q.duration().0 })
     }
 
     /// Centre and size in pixels.
-    fn pixels(&self, a: Area) -> Step<([f64; 2], [f64; 2])> {
+    pub fn pixels(&self, a: Area) -> Step<([f64; 2], [f64; 2])> {
         let inside = [a.x, a.y].iter().all(|v| (0.0..1.0).contains(v)) && [a.width, a.height].iter().all(|v| (0.01..=1.0).contains(v));
         if !inside || a.x + a.width > 1.001 || a.y + a.height > 1.001 {
             return Err(refuse("The area must be inside the picture. Its x, y, width and height go from 0 to 1."));
@@ -225,20 +225,25 @@ fn color(chosen: Option<&String>) -> Step<String> {
 }
 
 /// One graphic clip that shapes and text are added to, back to front.
-struct Graphic {
+pub struct Graphic {
     clip: Option<u64>,
     when: When,
 }
 
 impl Graphic {
-    fn new(when: When) -> Step<Self> {
+    pub fn new(when: When) -> Step<Self> {
         if !(0.0..=36_000.0).contains(&when.start) || !(0.3..=36_000.0).contains(&when.seconds) {
             return Err(refuse("Give a start of 0 or more and at least 0.3 seconds"));
         }
         Ok(Self { clip: None, when })
     }
 
-    fn add(&mut self, s: &mut Session, command: &str, mut request: Value, props: Value) -> Step<u64> {
+    /// Whether nothing was drawn yet.
+    pub fn is_new(&self) -> bool {
+        self.clip.is_none()
+    }
+
+    pub fn add(&mut self, s: &mut Session, command: &str, mut request: Value, props: Value) -> Step<u64> {
         match self.clip {
             Some(clip) => request["clip"] = json!(clip),
             None => {
@@ -254,7 +259,7 @@ impl Graphic {
         Ok(layer)
     }
 
-    fn shape(&mut self, s: &mut Session, shape: &str, centre: [f64; 2], size: [f64; 2], props: Value) -> Step<u64> {
+    pub fn shape(&mut self, s: &mut Session, shape: &str, centre: [f64; 2], size: [f64; 2], props: Value) -> Step<u64> {
         self.add(s, "graphics.newShape", json!({"shape": shape, "position": centre, "size": size}), props)
     }
 
@@ -263,7 +268,7 @@ impl Graphic {
     }
 
     /// Put keyframes on a layer, each at so many seconds after the start.
-    fn animate(&self, s: &mut Session, layer: u64, keys: &[(f64, Value)]) -> Step<()> {
+    pub fn animate(&self, s: &mut Session, layer: u64, keys: &[(f64, Value)]) -> Step<()> {
         for (after, props) in keys {
             let after = after.min(self.when.seconds - 0.05).max(0.0);
             s.execute("graphics.set", json!({"clip": self.clip, "layer": layer, "props": props, "time": ticks(self.when.start + after), "keyframe": true}))?;
@@ -299,7 +304,7 @@ impl Graphic {
     }
 
     /// Fade in and out, so nothing appears or leaves with a jump.
-    fn finish(&self, s: &mut Session) -> Step<Value> {
+    pub fn finish(&self, s: &mut Session) -> Step<Value> {
         let clip = self.clip.ok_or_else(|| refuse("There was nothing to show"))?;
         let fade = 0.2f64.min(self.when.seconds / 3.0);
         for (after, seen) in [(0.0, 0.0), (fade, 100.0), (self.when.seconds - fade - 0.05, 100.0), (self.when.seconds - 0.05, 0.0)] {
@@ -309,7 +314,7 @@ impl Graphic {
     }
 }
 
-fn keyframe(s: &mut Session, clip: u64, effect: &str, param: &str, second: f64, value: Value, ease: &str) -> Step<Value> {
+pub fn keyframe(s: &mut Session, clip: u64, effect: &str, param: &str, second: f64, value: Value, ease: &str) -> Step<Value> {
     s.execute("effects.setParam", json!({"clip": clip, "effect": effect, "param": param, "value": value, "time": ticks(second), "keyframe": true, "interp": ease}))
 }
 

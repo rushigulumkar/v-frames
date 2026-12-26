@@ -180,6 +180,12 @@ function write(list) {
     }
     break;
   }
+  // the design materials in server/assets
+  const materials = join(root, "server", "assets");
+  for (const name of readdirSync(join(materials, "licences"))) add(read(join(materials, "licences", name)), `the design material ${name.slice(0, -4)}`);
+  for (const name of readdirSync(join(materials, "fonts"))) {
+    if (name.endsWith(".txt")) add(read(join(materials, "fonts", name)), `the font ${name.replace(/-(OFL|LICENSE)\.txt$/, "")}`);
+  }
   const line = "=".repeat(80);
   const row = (p) => `${key(p)}\n    ${p.apart ? `${p.licence}: ${p.apart}` : p.licence}\n    ${p.link}`;
   const order = (a, b) => (key(a) < key(b) ? -1 : 1);

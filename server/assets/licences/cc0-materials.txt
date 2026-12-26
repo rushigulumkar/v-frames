@@ -1,0 +1,5 @@
+The surfaces from ambientCG (https://ambientcg.com), the small 3D pictures from 3dicons (https://3dicons.co) and the
+paintings from The Cleveland Museum of Art Open Access collection (https://www.clevelandart.org/open-access) were given to
+everyone under CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+
+No credit is required. The makers and pages of the paintings are in server/assets/art/credits.json.

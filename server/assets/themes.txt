@@ -1,0 +1,216 @@
+# number|name|group|look|background ink accent second third|heading font|text font|background|card|icons|entrance|transitions|finish|a picture that suits it
+1|Glassmorphism (Frosted Touch)|Glass and light|Frosted see-through cards with blur behind|0B1026 FFFFFF 5B7CFA A86BFF 4FD8E8|Plus Jakarta Sans|Inter|Mesh Gradient|glass|line|fade|blur_dissolve glass zoom_blur||
+2|Liquid glass|Glass and light|Clear glass that bends and splits light|0E1530 FFFFFF 3FA9F5 F36BC6 FFD36B|Manrope|Inter|Silk|glass|line|rise|glass lens_blur zoom_blur||
+3|Spatial / VisionOS|Glass and light|Glass panels floating in 3D space|2B2F3A FFFFFF 8FB4E8 D9C6B0 B9A3E3|Manrope|Inter|Lights|glass|line|fade|blur_dissolve zoom_blur||
+4|Dimensional layering|Glass and light|Overlapping sheets with raised shadows|EAF0FA 14213D 7AA2F7 C3B5FD 9AE6D8|Plus Jakarta Sans|Inter|Soft Blobs|flat|line|rise|slide push||
+5|Frutiger Aero|Glass and light|Glossy glass, water, sky and green|BDEBFF 0B3B5C 2FB4F0 7ED957 FFFFFF|Nunito|Nunito|Water|glass|weather|pop|vr_light_rays glass||
+6|Four Colors|Glass and light|Lime, sky blue, hot pink and orange tech look|FFFFFF 111111 A4E100 3CB9FF FF3FA4|Outfit|DM Sans|Soft Blobs|flat|solid-line|pop|panel_wipe whip||
+7|Neumorphism|Soft 3D and real materials|Soft shapes pushed out of the background|E4E9F1 3B4660 8FA3C8 B9C6DD 5B7CFA|Nunito|Nunito|Plain|neu|line|fade|cross_dissolve||
+8|Soft UI Evolution|Soft 3D and real materials|Neumorphism with better contrast|E9EDF5 1D2742 6C8CFF 9BD5C0 F5B971|Nunito|Nunito|Plain|neu|solid-line|rise|cross_dissolve slide||
+9|Claymorphism|Soft 3D and real materials|Puffy, rounded clay shapes|FBEAFF 4A2B63 FF9EC4 A8D8FF FFE08A|Baloo 2|Nunito|Soft Blobs|clay|solid|pop|pop_motion spring_motion||
+10|Skeuomorphism (Light Skeuomorphism)|Soft 3D and real materials|Looks like real leather, wood or buttons|6B3F22 FFF3DC D9A35B 8B5A2B F0D9A8|Fraunces|Newsreader|tex:leather|clay|solid|rise|page_turn cross_dissolve|vignette:35|a realistic object of leather, brass and wood on a desk
+11|3D and hyperrealism|Soft 3D and real materials|Realistic 3D objects and textures|101217 FFFFFF F2A65A 5AA9E6 D9D9E3|Sora|Inter|Lights|glass|solid|grow|cross_zoom cube_spin|vignette:35|a hyperrealistic 3D object with fine surface detail in studio light
+12|3D product preview|Soft 3D and real materials|One product turning in 3D|F2F2F4 15161A 3A6BFF BFC5D2 FF7A45|Sora|Inter|Soft Blobs|clay|solid|grow|spin_3d cross_zoom||the product alone on a plain studio background, soft shadow
+13|Tactile / squishy|Soft 3D and real materials|Surfaces that bounce and squash|FFD8E6 45203A FF7DA8 FFB36B 8ED7FF|Fredoka|Nunito|Lava|clay|solid|pop|spring_motion pop_motion||
+14|Blob World|Soft 3D and real materials|Strange, playful 3D blobs|2A1B5F FFFFFF FF6BD6 6BFFD0 FFD84D|Fredoka|Nunito|Lava|clay|shapes|pop|chaos spring_motion||
+15|Metal and chrome|Soft 3D and real materials|Shiny liquid metal|0C0D10 F4F6FA C9D0DB 7D8798 9FB7FF|Michroma|Sora|Silk|chrome|solid-line|grow|flare glass|vignette:30|
+16|Low poly 3D|Soft 3D and real materials|3D made of flat triangles|12323A FFFFFF F2A541 E4572E 5FC3B1|Oxanium|Sora|Cells|flat|shapes|rise|cube_spin slice||
+17|Stop-motion CGI|Soft 3D and real materials|3D that looks like clay puppets|F6E3C5 4B2E1E E9844C 7FB069 5C9EAD|Baloo 2|Nunito|tex:felt|clay|solid|step|checker_wipe cross_dissolve||clay puppets in a small handmade set
+18|Minimalism|Minimal and clean|Few elements, lots of empty space|FFFFFF 111111 111111 BDBDBD E8E8E8|Inter|Inter|Plain|none|line|fade|cross_dissolve||
+19|Bold / exaggerated minimalism|Minimal and clean|Huge type, strong contrast, empty space|FFFFFF 0A0A0A FF3B1F 0A0A0A E8E8E8|Archivo Black|Inter|Plain|none|line|rise|push||
+20|Neo-minimalism and micro-maximalism|Minimal and clean|Clean page with one rich detail|FAFAF7 171717 FF5C35 3DDC97 6A5CFF|Bricolage Grotesque|Inter|Plain|line|shapes|rise|slide cross_dissolve||
+21|Resonant Stark|Minimal and clean|Bare and clear, but with feeling|F4F4F2 1A1A1A 2E4BFF 9A9A95 D8D8D2|Instrument Serif|Inter|Plain|none|line|fade|cross_dissolve dip_to_white||
+22|Snug Simple|Minimal and clean|Warm, cosy, human minimalism|F7EFE4 3E2C23 C97B5A E3B98E 8A9A7B|Fraunces|Nunito|Soft Blobs 25|flat|doodle|fade|cross_dissolve|grain:12|
+23|Flat design|Minimal and clean|Simple 2D shapes, no shadows|2FB5A0 0B2B27 FFC94D EF5B5B 2D4059|Poppins|Poppins|Plain|flat|solid-line|slide|linear_wipe push||
+24|Vector Minimalism|Minimal and clean|2010s flat tech graphics|24A0ED 04202F FFD166 EF476F 073B4C|Outfit|DM Sans|Tiles 25|flat|solid-line|slide|linear_wipe slide||
+25|Material design|Minimal and clean|Paper layers with soft shadows|FAFAFA 202124 6750A4 03DAC6 FFB300|DM Sans|DM Sans|Plain|flat|solid-line|rise|slide push||
+26|Dark mode (OLED)|Minimal and clean|True black with bright accents|000000 F5F5F5 7C5CFF 00E0A4 FF5C8A|Inter|Inter|Light Rays 25|line|line|fade|dip_to_black cross_dissolve||
+27|E-ink / paper|Minimal and clean|Black on paper, almost no motion|F1EEE4 1B1B1B 1B1B1B 8A877E C9C5B8|Newsreader|Newsreader|Plain|line|line|still|ink_bleed cross_dissolve|dither:2|
+28|Mono luxury|Minimal and clean|One or two rich colours, such as black and ivory|0D0D0D FFFFF0 C9B98B FFFFF0 3A3A36|Cormorant|Jost|Plain|line|line|fade|dip_to_black cross_dissolve||
+29|Austurbane|Minimal and clean|Classy whitespace, serif type, black, beige and gold|EFE6D6 1C1712 B08D57 1C1712 D8C9AE|Playfair|Jost|Plain|line|line|fade|cross_dissolve||
+30|Japandi|Minimal and clean|Calm, warm Japanese and Nordic simplicity|EDE6DA 3B362F A98467 7D8471 C9BBA5|Instrument Serif|Jost|tex:linen|flat|line|fade|cross_dissolve soft_wipe||
+31|Eco-Beige|Minimal and clean|Plain, natural early 1990s look|E6DCC6 3F3A2E 7C8B5A B79B6C 5E7F86|Newsreader|Newsreader|tex:kraft-paper|paper|line|fade|cross_dissolve|grain:15|
+32|AI-native|Minimal and clean|Chat layouts and streaming text|0F1015 ECECF1 A78BFA 5EEAD4 F9A8D4|Inter|Inter|Mesh Gradient 25|glass|line|type|blur_dissolve cross_dissolve||
+33|Bento grid|Grid and editorial|Neat rounded boxes of mixed sizes|F3F4F6 111827 6366F1 F59E0B 10B981|Plus Jakarta Sans|Inter|Plain|flat|solid-line|pop|slide panel_wipe||
+34|Swiss / International|Grid and editorial|Strict grid and sans-serif type|E4002B FFFFFF FFFFFF 111111 F4F4F4|Archivo|Inter|Plain|none|line|slide|push linear_wipe||
+35|Swiss Modernism 2.0|Grid and editorial|Modern, mathematical version of Swiss|F5F5F0 111111 FF3D00 0046FF FFC400|Archivo|Inter|Grid 25|flat|line|slide|panel_wipe linear_wipe||
+36|Editorial / magazine|Grid and editorial|Uneven grids, pull quotes, elegant type|F6F1E9 1D1A17 B4472F 1D1A17 D8CBB8|Playfair|Newsreader|Plain|none|line|rise|page_turn cross_dissolve||
+37|Utilitarian|Grid and editorial|Signs, labels and wayfinding|FFD100 111111 111111 FFFFFF 0057B8|Archivo|Archivo|Plain|flat|solid-line|wipe|push linear_wipe||
+38|Micro-Industrial|Grid and editorial|Small technical labels and codes|DCDDD8 151515 FF4B00 151515 9DA09A|Space Grotesk|JetBrains Mono|Grid 25|line|line|type|panel_wipe slice||
+39|Blueprint|Grid and editorial|Objects taken apart and labelled|0B3D78 EAF4FF BFE0FF FFFFFF 7FB4E6|Space Grotesk|JetBrains Mono|Grid 80|line|line|type|linear_wipe cross_dissolve||
+40|Data dashboard|Grid and editorial|Charts and live numbers as the design|0B1220 E6EDF7 38BDF8 34D399 FBBF24|Inter|JetBrains Mono|Grid 30|glass|line|rise|slide panel_wipe||
+41|Broadcast news|Grid and editorial|Bars, tickers and clear headlines|0A1E46 FFFFFF E3122B FFFFFF 2D6CDF|Archivo|Inter|Light Rays 40|flat|solid-line|wipe|panel_wipe linear_wipe||
+42|Utopian Scholastic|Grid and editorial|1990s encyclopedia photos on white|FFFFFF 1D1D1D C8102E 0F6CB6 F2B705|Newsreader|Inter|Plain|none|solid-line|rise|page_turn slide||one encyclopedia object cut out on white
+43|Paperback Chic|Grid and editorial|Soft natural colours and retro serif type|EFE1C6 4A2C1A C5522D 6B7F4E E0A33A|Fraunces|Newsreader|tex:paper|paper|doodle|fade|page_turn cross_dissolve|grain:22|
+44|Aurora|Gradient, colour and blur|Flowing northern-light colours|03101F EAFBFF 19E3B1 5B7CFA C04CFD|Sora|Inter|Mesh Gradient 60|glass|line|fade|blur_dissolve soft_wipe|grain:8|
+45|Gradient mesh|Gradient, colour and blur|Rich blended colour fields|FFE9DC 2A1633 FF7A7A FFB86B 9B7BFF|Syne|Inter|Mesh Gradient 60|glass|line|fade|blur_dissolve soft_wipe||
+46|Holographic|Gradient, colour and blur|Rainbow foil shine|E9E6FF 1D1740 8EF6E4 FFB3F0 C2A7FF|Syne|Inter|Silk|glass|shapes|grow|flare glass||
+47|Grainy blur|Gradient, colour and blur|Dreamy blur with film grain|1B1030 FFF4EC FF7A59 C65BCF 4C5BD4|Syne|Inter|Grain Gradient|none|line|fade|blur_dissolve lens_blur|grain:45|
+48|Hyper-Bloom|Gradient, colour and blur|Soft, glowing dream worlds|FBE3F2 4A2350 FFA9D4 FFD9A0 B7C9FF|Outfit|Nunito|Mesh Gradient 40|glass|kawaii|fade|glow blur_dissolve|halation:60|
+49|Vibrant block colour|Gradient, colour and blur|Big bright blocks and shapes|FFD400 111111 FF3D7F 0057FF 00B894|Archivo Black|Outfit|Tiles|flat|shapes|slide|panel_wipe push||
+50|Dopamine design|Gradient, colour and blur|Happy, very saturated colours|FF4F9A 2A0A3C FFE600 00C2FF 7A3CFF|Baloo 2|Nunito|Soft Blobs|flat|emoji|pop|spring_motion shape_flow||
+51|Polychrome|Gradient, colour and blur|Many shifting rainbow colours|1B0B3A FFFFFF FF3D81 FFB800 00E5FF|Syne|Sora|Silk|glass|shapes|grow|kaleidoscope glow||
+52|Brutalism|Bold and brutal|Raw, plain and unpolished on purpose|FFFFFF 000000 0000FF 000000 C0C0C0|Archivo|JetBrains Mono|Plain|line|line|still|cross_dissolve||
+53|Neubrutalism|Bold and brutal|Thick borders, bright colours, hard shadows|FFE66D 000000 FF6B9D 4ECDC4 6A5CFF|Archivo Black|Space Grotesk|Dots 25|hard|solid-line|pop|push stretch||
+54|Nu-Brutalism|Bold and brutal|Heavy Swiss type in clashing colours|FF4A1C 111111 D4FF3A 111111 F5F5F5|Archivo Black|Archivo|Plain|hard|line|slide|push slice||
+55|Sportsbrut|Bold and brutal|Coarse grids and powerful sports type|0D0D0D FFFFFF D7FF1E FFFFFF FF3B30|Anton|Archivo|Dots 60|flat|solid-line|shake|whip cross_zoom|grain:15|
+56|Anti-design|Bold and brutal|Breaks design rules on purpose|F2F2F2 111111 00FF4C FF00E5 0038FF|Special Elite|Archivo|Checks|hard|sticker|shake|chaos slice||
+57|Maximalism|Bold and brutal|More of everything, layered and loud|FF2E63 200416 FFD23F 08D9D6 7B2CBF|Righteous|Baloo 2|Fans|hard|sticker|pop|shape_flow split||
+58|Gen Z chaos|Bold and brutal|Stickers, memes and collage|C6FF3D 111111 FF4FD8 6E3BFF FFFFFF|Rubik Glitch|Space Grotesk|Checks|hard|sticker|shake|glitch_bands whip||
+59|Hyper-Individualism|Bold and brutal|Personal, strange and one of a kind|F4E8FF 1C1130 FF6A3D 2BC48A 6D3BFF|Bricolage Grotesque|DM Sans|Soft Blobs|hard|sticker|pop|chaos stretch||
+60|Surreal and absurd|Bold and brutal|Visual jokes and impossible scale|8FD3F4 1D2B53 FFCF56 FF5E5B 2E8B57|Syne|DM Sans|Clouds|flat|retro|grow|cross_zoom vr_mobius_zoom||an everyday object at an impossible size in a plain landscape
+61|Naive design|Playful and cute|Wobbly, childlike drawings|FFF6D9 3B2A20 F25F4C 3DA5D9 73BF69|Gaegu|Gaegu|tex:paper|paper|doodle|step|page_turn checker_wipe||
+62|Digi-Cute|Playful and cute|Sweet pixel characters and icons|DDEBFF 3A2E6B FF8FC7 8FD0FF FFE27A|Press Start 2P|VT323|Checks|window|pixel|pop|pixelate shape_flow||
+63|Cute-alism|Playful and cute|Cute details in a brutalist layout|FFD9EC 111111 FF6FB1 8CE0C9 FFF08A|Fredoka|Space Grotesk|Checks|hard|kawaii|pop|push pop_motion||
+64|Kidcore|Playful and cute|Crayons, toys and childhood colours|FFDE3B 1F2A6B E6322E 2B7BE4 2FB457|Baloo 2|Baloo 2|Confetti|hard|sticker|pop|spring_motion shape_flow||
+65|Preschool Pop|Playful and cute|Crayon drawings and alphabet blocks|FFF3D6 27406B E94F37 3FA7D6 59CD90|Baloo 2|Nunito|tex:paper|paper|doodle|drop|page_turn pop_motion||
+66|Corporate Memphis|Playful and cute|Flat people with long limbs|F7F1FF 2B2350 7B61FF FF8A5B 2EC4B6|Poppins|Poppins|Soft Blobs 25|flat|people|slide|slide push||
+67|Quirky illustration|Playful and cute|Odd proportions and playful drawing|FDEFD9 33261D F2994A 56CCF2 EB5E7D|Bricolage Grotesque|DM Sans|Soft Blobs 25|flat|people|pop|flip_motion slide||
+68|Mascot-led|Playful and cute|A character carries the brand|FFE08A 3A2300 FF7A00 3BB273 3A86FF|Fredoka|Nunito|Sunburst 25|clay|kawaii|pop|pop_motion shape_flow||one friendly cartoon mascot, full body, plain background
+69|Gamified|Playful and cute|Points, levels and rewards|1D1147 FFFFFF FFC400 2EE59D FF4D8D|Fredoka|Nunito|Sunburst 25|clay|solid|pop|flash pop_motion||
+70|Kawaii|Playful and cute|Japanese cute style|FFE4F1 6B3A5B FF9CC8 A5D8FF FFF0A5|Fredoka|Nunito|Dots 25|clay|kawaii|pop|shape_flow pop_motion||
+71|Superflat Pop|Playful and cute|Glossy flat Japanese pop art|FF5FA2 33082A FFE100 00B7FF 5BD75B|Fredoka|Baloo 2|Confetti|flat|kawaii|pop|shape_flow iris_round||
+72|Curly Girly|Playful and cute|Curled letters and frilly shapes|FFE9F3 7A1F4F FF6FA8 C79BFF FFC36B|Limelight|Cormorant|Fans 25|paper|doodle|fade|iris_round soft_wipe||
+73|Wacky Pomo|Playful and cute|Zany 1990s kids' marketing|FFB400 2A0A5E 00B3A6 FF3D7F 7B2FF7|Bricolage Grotesque|Baloo 2|Confetti|hard|sticker|shake|chaos spin_3d||
+74|Memphis Jr.|Playful and cute|Children's version of Memphis|FFF2B8 1E2F5C FF5964 35A7FF 38B000|Fredoka|Baloo 2|Confetti|flat|shapes|drop|shape_flow pop_motion||
+75|Neon Ooze|Playful and cute|Slime and toxic green|101408 E8FFD1 8CFF1A B026FF FF7A00|Bricolage Grotesque|Baloo 2|Lava|clay|retro|drop|chaos stretch||
+76|Isometric|Playful and cute|Small 3D scenes seen from an angle|DDE7F3 22314F 3D7DFF FF9F43 24C08E|Outfit|DM Sans|Tiles 25|flat|solid|rise|cube_spin slide||a small isometric 3D scene seen from above at an angle
+77|Trinket|Playful and cute|Small objects shown like a collection|F3EDE4 38302A C98B6B 7C9A92 E1B75C|Fraunces|DM Sans|Dots 20|paper|solid|pop|slide cross_dissolve||
+78|Cyberpunk|Futuristic and tech|Dark city, neon and glitches|0A0714 E8F9FF 00F0FF FF2A6D F9F002|Chakra Petch|JetBrains Mono|Neon Floor|line|solid-line|type|glitch_bands phosphor|split:4,halation:40|
+79|HUD / sci-fi|Futuristic and tech|Thin lines, targets and data|03141C CFF6FF 27D3F5 F5A623 0E6E8C|Chakra Petch|JetBrains Mono|Grid 50|line|line|type|panel_wipe phosphor|halation:35|
+80|Surveillance|Futuristic and tech|CCTV frames, face boxes and logs|0B0F0B DDEBDD 53FF7A FF3B30 2C3A2C|JetBrains Mono|JetBrains Mono|Scan Lines|line|line|type|glitch_bands tv_power|dither:2,vignette:40|
+81|Terminal / code|Futuristic and tech|Typed text on black|050805 B8FFC8 33FF66 9CFFB4 0F3D1C|JetBrains Mono|JetBrains Mono|Scan Lines|terminal|pixel|type|code_rain phosphor|halation:30|
+82|Cybernetic|Futuristic and tech|Vivid, machine-like future look|10002B FFFFFF 00FFC6 FF00A8 7B2FFF|Oxanium|Chakra Petch|Nerves|glass|solid-line|type|glitch_bands phosphor||
+83|Retro-futurism|Futuristic and tech|The future as the past imagined it|13343B FFE9C9 FF6B35 F7C59F 2EC4B6|Righteous|Jost|Sunburst 25|flat|retro|rise|iris_round linear_wipe|grain:15|
+84|Cassette Futurism|Futuristic and tech|Chunky 1970s–80s machines|D9C8A5 2C241B E2632B 3F6C6A 8C6A3F|Michroma|JetBrains Mono|Stripes 35|terminal|pixel|type|tv_power linear_wipe|tape:15|
+85|Hexatron|Futuristic and tech|Angular sci-fi with hexagon grids|070B16 E8F1FF 3D8BFF FFB300 2A3B66|Oxanium|Chakra Petch|Cells|line|solid-line|wipe|slice panel_wipe||
+86|Cyberbougie|Futuristic and tech|Polished look of late 2010s tech start-ups|0F1B4C FFFFFF 5F7BFF 24E0C8 A66BFF|Poppins|Poppins|Line Waves|glass|line|rise|slide blur_dissolve||
+87|Corporate Cyberspace|Futuristic and tech|1990s computer images and wild type|0A2A5E FFFFFF 00A7E1 FF7F11 8AC926|Bricolage Grotesque|Archivo|Grid 60|chrome|retro|grow|cube_spin spin_3d||
+88|Early Cyber|Futuristic and tech|Warped type and harsh early computer images|120026 F4FFE1 B4FF00 FF3CAC 2B86C5|Audiowide|VT323|Swirl|chrome|pixel|shake|pixelate chaos|dither:3|
+89|Silicon Dreams|Futuristic and tech|Surreal 1980s–90s computer 3D|1A1446 FFFFFF FF9E7A 6AD4E8 B58CFF|Michroma|Sora|Neon Floor|chrome|shapes|grow|spin_3d vr_mobius_zoom|grain:12|a surreal early computer 3D scene with spheres and a checkered floor
+90|Space / galactic|Futuristic and tech|Stars, planets and deep space|04050F F2F4FF 6E7BFF C56BFF 4FD8E8|Sora|Inter|Stars|glass|solid-line|fade|vr_light_rays cross_zoom||
+91|Neo-Vectorheart|Futuristic and tech|45-degree angles and gamer colours|0B0B12 FFFFFF FF3355 00E5FF 9D4DFF|Oxanium|Chakra Petch|Stripes 60|line|solid-line|slide|slice whip||
+92|Collage (Type Collage)|Handmade and collage|Cut and layered pictures and letters|EDE3D0 1F1B18 D6402B 2F6690 F2C14E|Special Elite|Bricolage Grotesque|tex:crumpled-paper|paper|sticker|step|paper_tear page_turn|grain:15|
+93|Mixed media|Handmade and collage|Photos, drawing and type together|F0E7DA 221F1D E85D3A 2A9D8F E9C46A|Syne|Caveat|tex:paper|paper|doodle|step|paper_tear panel_wipe|grain:15|
+94|Tactile Craft|Handmade and collage|Stitching, fabric and paper texture|D9C4A3 3D2A1D B5533C 4C7A6A E0AA3E|Fraunces|Caveat|tex:linen|paper|sticker|step|page_turn cross_dissolve||
+95|Paper cut|Handmade and collage|Layers of cut paper|F9E4C8 2F3E46 F28482 84A59D F6BD60|Outfit|Nunito|Soft Blobs|paper|sticker|step|paper_tear page_turn||
+96|Hand-drawn / Human Scribble|Handmade and collage|Sketches, arrows and doodles|FFFFFF 22222A 2F6BFF FF5A5F FFC93C|Caveat|Gaegu|Ruled Paper|paper|doodle|step|page_turn linear_wipe||
+97|Anti-polish / raw|Handmade and collage|Unfinished, scanned and imperfect|EDEDE8 141414 FF3D2E 141414 9A9A94|Special Elite|Special Elite|tex:crumpled-paper|paper|doodle|step|paper_tear slice|copy|
+98|Organic and imperfect|Handmade and collage|Letterpress type and visible flaws|F2E9DA 2E2A25 8C4A2F 5A6B4A C9A66B|Special Elite|Newsreader|tex:kraft-paper|paper|doodle|fade|paper_tear cross_dissolve|grain:20|
+99|Watercolour|Handmade and collage|Soft paint edges|FDFBF5 2F3B52 8EC5E8 F3A6B8 B7D9A8|Cormorant|Caveat|tex:paper|none|doodle|grow|ink_bleed soft_wipe||a loose watercolour wash on white paper
+100|Chalkboard|Handmade and collage|Chalk drawing on a dark board|22342B F4F4EC FFE27A F7A6B4 9AD7F0|Caveat|Gaegu|Clouds 15|line|doodle|type|linear_wipe cross_dissolve|grain:25|
+101|Risograph|Handmade and collage|Grainy print in two or three colours|F6EFDF 1E3A8A FF5C5C 1E3A8A FFC93C|Bricolage Grotesque|Space Grotesk|Tiles 60|flat|shapes|step|halftone_wipe push|dots:7,grain:20|
+102|Stop motion|Handmade and collage|Frame-by-frame real objects|E9D3AE 38261A D8572A 4C8577 F0A202|Baloo 2|Nunito|tex:cardboard|paper|solid|step|checker_wipe page_turn||small handmade objects photographed on a table
+103|Candid Camera Roll|Handmade and collage|Unposed phone photos|F5F2EC 1B1B1B FF6F3C 3D7EA6 F2C14E|Caveat|DM Sans|Lights|paper|doodle|slide|film_burn slide|leak:35,grain:20|
+104|Sticker|Handmade and collage|Cut-outs with a thick white edge|B8E1FF 1C2340 FF5D8F FFD23F 3DDC97|Fredoka|Nunito|Dots 25|paper|sticker|pop|pop_motion shape_flow||
+105|Indiecraft|Handmade and collage|Charming handcrafted hipster look|EADFC8 3A2E25 7A9E9F D1603D E3B23C|Fraunces|Caveat|tex:kraft-paper|paper|doodle|fade|paper_tear page_turn|grain:15|
+106|Hipness Purgatory|Handmade and collage|Loose, ironic hipster drawings|EFE8DC 30302C 7D8C6C C77B58 5D7B93|Gaegu|Special Elite|tex:paper|none|doodle|step|cross_dissolve page_turn|grain:20|
+107|Whimsicraft|Handmade and collage|Folk art, collage and craft|F8E8CF 3C2A3E D7576B 4F9D86 EDAE49|Fraunces|Gaegu|tex:linen|paper|sticker|step|page_turn shape_flow||
+108|Mission School|Handmade and collage|Muted, weathered collage|CDBFA7 332B25 9C4A3A 58736B B98B4E|Gaegu|Special Elite|tex:wood|paper|doodle|fade|cross_dissolve soft_wipe|grain:25|
+109|Live Laugh Love|Handmade and collage|Wood grain and brush script|8A6A4E FFF8EC E8D8C0 B98B6A 7E8F76|Caveat|Cormorant|tex:wood|paper|line|fade|cross_dissolve|vignette:30|
+110|Dollar Store Vernacular|Handmade and collage|Cheap homemade flyers and labels|FFEF3E B8000C E3000F 0033A0 111111|Anton|Permanent Marker|Sunburst|hard|emoji|shake|push flash||
+111|Punk grunge / zine|Grunge, punk and distortion|Photocopies, torn edges and noise|E8E6E1 0C0C0C E4002B 0C0C0C 8A8883|Permanent Marker|Special Elite|tex:crumpled-paper|paper|sticker|shake|paper_tear chaos|copy|
+112|Glitch|Grunge, punk and distortion|Broken digital signal|08080C FFFFFF 00F0FF FF0055 39FF14|Rubik Glitch|JetBrains Mono|Scan Lines|line|pixel|shake|glitch_bands vhs_damage|split:8|
+113|RGB split|Grunge, punk and distortion|Red, green and blue pulled apart|0B0B0F FFFFFF FF2D55 00E5FF 6C5CE7|Anton|Space Grotesk|Plain|none|line|shake|glitch_bands chroma_leak|split:12|
+114|Distorted portrait|Grunge, punk and distortion|Stretched and warped faces|151515 F5F5F5 FF4B2B D9D9D9 7A7A7A|Syne|Archivo|Silk|none|line|shake|stretch vr_spherical_blur|grain:30|the person's own portrait
+115|Distorted Cut|Grunge, punk and distortion|Sharp, broken photo pieces|F1F1F1 0D0D0D FF3300 0D0D0D 5B5B5B|Anton|Archivo|Cells|hard|line|slide|slice split||
+116|Acidgrafix|Grunge, punk and distortion|Chrome type and strange textures|0A0A0A E9FFE0 B6FF00 C9D0DB FF2BD6|Syne|Space Grotesk|Silk|chrome|solid-line|grow|solarize chaos|grain:25|
+117|Corporate Grunge|Grunge, punk and distortion|Cleaned-up 1990s grunge|3E3A35 F1E9DA C9822B 7C8F8A A63D2F|Special Elite|Archivo|tex:rust|paper|line|shake|burn_through cross_dissolve|grain:35|
+118|Corporate Scene|Grunge, punk and distortion|Pop-punk grunge of the 2000s|111111 FFFFFF FF1F6B 9BE800 FFFFFF|Permanent Marker|Archivo|Checks|hard|sticker|shake|whip chaos|grain:20|
+119|Urban Grunge|Grunge, punk and distortion|Silhouettes and layered street style|D9D2C5 151515 E85D04 151515 5C677D|Bebas Neue|Permanent Marker|tex:concrete|paper|retro|shake|paper_tear chaos|grain:30|
+120|Graffiti Pop|Grunge, punk and distortion|Bright 1980s street art|1D1D2B FFFFFF FF2E93 FFE600 00D1FF|Permanent Marker|Bebas Neue|tex:concrete|hard|sticker|shake|chaos shape_flow||
+121|Jumbled Font|Grunge, punk and distortion|Stretched and mixed letters|F7F3EA 121212 FF4D00 1455FF 121212|Bricolage Grotesque|Anton|Plain|none|line|shake|stretch slice||
+122|Pacific Punk Wave|Grunge, punk and distortion|Playful punk and new wave layouts|FFEC5C 151515 FF3E8A 00B5AD 151515|Bricolage Grotesque|Special Elite|Stripes|hard|sticker|shake|slice push|dots:7|
+123|Rad Dog / Neon Surf|Grunge, punk and distortion|Paint splashes, surf and skate|00C2D1 1B0A3C FF3EA5 FFE74C 6A00F4|Permanent Marker|Baloo 2|Silk|hard|retro|slide|whip stretch||
+124|Indie Sleaze|Grunge, punk and distortion|Messy flash-photo parties|17130F FFF6E6 FF4F6D FFC857 7E5A4B|Bebas Neue|Permanent Marker|Lights|paper|line|shake|film_burn flash|leak:45,grain:40|the person's own flash photos
+125|Electroclash|Grunge, punk and distortion|Loud, clashing glam colours|0D0221 FFFFFF FF00A0 F9FF21 00F5D4|Anton|Audiowide|Stripes|hard|solid-line|shake|flash solarize|split:5|
+126|Y2K|Internet nostalgia|Chrome, bubbles and bright 2000 optimism|C9E4F6 14305C 5AB7F0 FF8AC6 D7DEE8|Audiowide|Sora|Soft Blobs|chrome|solid-line|pop|flare glow||
+127|Neo-Y2K|Internet nostalgia|Y2K revival with stronger colours|F0D9FF 2B0A4F FF3DBB 7A5CFF 3DE0FF|Audiowide|Outfit|Silk|chrome|shapes|pop|flare chroma_leak||
+128|Dial-Up Delight|Internet nostalgia|Messy late 1990s web pages|000080 FFFF00 FF00FF 00FF00 00FFFF|VT323|VT323|Stars|window|pixel|still|checker_wipe venetian_blinds||
+129|Signal graphics|Internet nostalgia|Energetic 1990s and Y2K computer graphics|FF5A00 141414 0091FF C8FF00 111111|Oxanium|Archivo|Line Waves|line|solid-line|slide|whip slice||
+130|Pixel art|Internet nostalgia|Blocky old video game look|22254B FFFFFF FFCD75 38B764 EF7D57|Press Start 2P|VT323|Stars|window|pixel|step|pixelate checker_wipe|dither:5|
+131|Pixelscape|Internet nostalgia|Detailed isometric pixel worlds|5FCDE4 222034 FBF236 6ABE30 D95763|Press Start 2P|VT323|Clouds|window|pixel|step|pixelate checker_wipe|own_dither:6|a detailed isometric pixel city
+132|Retro video game|Internet nostalgia|Early 3D console look|1B1B3A FFFFFF FF6F59 43BCCD F9C80E|Michroma|VT323|Neon Floor|window|pixel|grow|pixelate spin_3d|own_dither:4|an early console 3D scene with few polygons
+133|Metalheart|Internet nostalgia|Dense metallic 3D shapes|14171C E6ECF3 8FA3B8 4D5B6B FF7A00|Michroma|Oxanium|Contours|chrome|solid-line|grow|slice flare|vignette:35|dense interlocking metal shapes
+134|Vectorheart|Internet nostalgia|Sharp 2D vector tech shapes|F2F4F7 121A24 FF6A00 2B7FFF 9AA5B1|Oxanium|Chakra Petch|Contours|line|solid-line|slide|slice panel_wipe||
+135|McBling|Internet nostalgia|2000s pink, glitter and jewels|FF5EB0 45052A FFD1EA E0B84C C2187A|Fredoka|Outfit|Stars|chrome|kawaii|pop|flare shape_flow|halation:50|
+136|Bubblegum Bling|Internet nostalgia|Glossy modern McBling|FFC2E2 7A1150 FF5FB0 FFE9F6 C79BFF|Fredoka|Outfit|Lava|clay|solid|pop|flare pop_motion|halation:40|
+137|Gen X Soft Club|Internet nostalgia|Cool, blurry 1990s city club|3E5C76 F0F4F8 8FB8D0 B7C9BD 5E7F9A|Jost|Inter|Mesh Gradient 40|none|line|fade|blur_dissolve directional_blur_transition|grain:20|
+138|Gen-X Home|Internet nostalgia|Soft home version of 1990s cyber|D8DED2 33413B 9FB8A8 C8A27C 7E9FB0|Outfit|Jost|Soft Blobs 25|flat|line|fade|blur_dissolve slide||
+139|Millennium Disco|Internet nostalgia|Slick, techy disco revival|1A0F2E FFFFFF E2B7FF 5DE2E7 FFB4D9|Audiowide|Outfit|Lights|chrome|solid-line|pop|flare glow|halation:45|
+140|Ultramodern Revival|Internet nostalgia|Sleek, bright 1970s forms again|F3E9DC 3A1F14 F25C05 F2A516 8C1C13|Righteous|Outfit|Stripes|flat|shapes|slide|linear_wipe soft_wipe||
+141|Internet Awesomesauce|Internet nostalgia|Epic early 2010s meme images|0A2A6B FFFFFF FF8A00 FFE100 00C2FF|Anton|Baloo 2|Sunburst|hard|emoji|pop|flash cross_zoom||a cat or another animal in space, epic light
+142|Vintage film|1970s, 1980s and film retro|Grain, faded colour and light leaks|2A1D14 FBEBD0 E09F3E 9E2A2B 5B7065|Playfair|Special Elite|Mesh Gradient 25|none|retro|fade|film_burn light_leak|grain:45,leak:30,vignette:40|
+143|VHS / analogue|1970s, 1980s and film retro|Tape lines and colour bleed|10101A F4F4F4 3AA0FF FF4B5C F7D046|VT323|VT323|Scan Lines|none|pixel|type|vhs_damage tv_power|tape:45|
+144|Vaporwave|1970s, 1980s and film retro|Pink and purple, statues and old computers|2B1055 FFFFFF FF71CE 01CDFE B967FF|Monoton|VT323|Neon Floor|window|pixel|fade|chroma_leak vhs_damage|tape:20|a white classical statue bust on a plain pink background
+145|Synthwave / Outrun|1970s, 1980s and film retro|Neon sun, grid and chrome|14062B FFFFFF FF2E88 FF9A3C 7A2CFF|Monoton|Audiowide|Neon Floor|chrome|solid-line|grow|flare cross_zoom|halation:50|
+146|Laser Grid|1970s, 1980s and film retro|Neon grid on black|000000 EFFFFF 00FFE0 FF00C8 0050FF|Michroma|Audiowide|Grid 80|line|solid-line|wipe|phosphor linear_wipe|halation:55|
+147|Memphis|1970s, 1980s and film retro|Squiggles, shapes and clashing colour|FFF4E0 1A1A1A FF5C8D 00B8A9 FFD23F|Righteous|Poppins|Confetti|hard|shapes|drop|shape_flow checker_wipe||
+148|Airbrush Surrealism|1970s, 1980s and film retro|Floating chrome objects in rich colour|1B1E5A FFFFFF FF9AA2 5CE1E6 C9D0DB|Righteous|Limelight|Clouds|chrome|shapes|grow|soft_wipe glow|grain:18,halation:35|a floating chrome sphere in an airbrushed sunset sky
+149|Supergraphic Ultramodern|1970s, 1980s and film retro|Huge bright stripes and curves|F7E1B5 5A1E12 E4572E F3A712 A8201A|Righteous|Outfit|Stripes|flat|shapes|slide|linear_wipe split||
+150|Radical Surrealism|1970s, 1980s and film retro|1970s pop art objects|FF7F50 2A0944 FFD93D 6BCB77 4D96FF|Righteous|Fraunces|Clouds|flat|retro|grow|iris_round shape_flow|grain:18|an object of 1970s pop art with a surreal twist
+151|Deco-Luxe|1970s, 1980s and film retro|1980s luxury Art Deco|0E1A1F F5E6C8 C9A227 1F5F5B B76E79|Limelight|Poiret One|Fans|line|line|wipe|iris_diamond barn_doors||
+152|Disco Deco|1970s, 1980s and film retro|Art Deco with disco colour|1C0F2B FFE9F5 FF4FA3 F4C430 21D0C3|Limelight|Poiret One|Fans|line|retro|wipe|iris_diamond glow|halation:35|
+153|Factory Pomo|1970s, 1980s and film retro|Simple shapes with Bauhaus and machine parts|E9DFC7 25221E D1495B 2E6F95 EDAE49|Jost|Jost|Tiles|flat|shapes|drop|clock_wipe split||
+154|Contempo Eclectic|1970s, 1980s and film retro|Mixed 1980s shapes and patterns|F6D6C9 27313F 2A9D8F E76F51 6D597A|Righteous|Jost|Confetti|flat|shapes|slide|panel_wipe shape_flow||
+155|New Wave Tropical|1970s, 1980s and film retro|Bright jungle and tropical images|FF7E8B 0B3C49 00A896 FFE066 F25F5C|Righteous|Outfit|art:jungle|flat|retro|slide|slide shape_flow||
+156|Pastel Southwestern|1970s, 1980s and film retro|Pastel desert look|F6D9C4 5B3A3A 6FB3A8 E29578 B8A1C9|Fraunces|Outfit|Contours|flat|retro|fade|soft_wipe linear_wipe||
+157|Corporate Hippie|1970s, 1980s and film retro|1970s hippie art used by brands|F2C14E 5A2A0C E4572E 6B8E23 9B4F96|Righteous|Fraunces|Swirl|flat|retro|grow|soft_wipe iris_round|grain:18|
+158|Diner Kitsch|1970s, 1980s and film retro|1950s diner nostalgia|F7F3E8 1D3C45 E63946 5DC1B9 F4A7B9|Righteous|Nunito|Checks|flat|retro|pop|iris_round slide||
+159|Googie Kitsch|1970s, 1980s and film retro|Space-age boomerangs and stars|2A9D8F 08211E F4A261 E76F51 FFE066|Righteous|Jost|Confetti|flat|retro|pop|iris_round shape_flow||
+160|Frasurbane|1970s, 1980s and film retro|Elegant 1990s serif and warm tones|E8DCC4 3B2A20 9C5B3C 6B705C C9A66B|Cormorant|Jost|tex:paper|none|line|fade|cross_dissolve|grain:15|
+161|Neoclassical Pomo|1970s, 1980s and film retro|Roman columns, postmodern style|E3DCD2 34302B C08497 7D9D9C D4A373|Cinzel|Jost|tex:light-marble|flat|line|rise|barn_doors split||
+162|Pomo Faux Ruins|1970s, 1980s and film retro|Fake crumbling buildings|D2B48C 3B2F2F B5651D 6B8E8E E8C9A0|Cinzel|Fraunces|tex:concrete|paper|line|drop|split soft_wipe||fake Roman ruins in pastel colours
+163|Festival Marketplace|1970s, 1980s and film retro|Colourful old shopping street|1F4E3D FFF1D6 E4B363 C8553D 6FA8A0|Limelight|Fraunces|Stripes|flat|sticker|drop|barn_doors panel_wipe||
+164|Themed Spaces|1970s, 1980s and film retro|Complete themed places|24432E FFF0CF E9A23B B5432E 4F8A8B|Limelight|Fraunces|tex:wood|paper|retro|drop|iris_round barn_doors|vignette:30|a richly built themed place, such as a jungle lodge
+165|Victorian|Art history classics|Ornate borders and many typefaces|2B1A1A F3E3C3 B08D57 7A1F2B 4C5B47|Limelight|Newsreader|art:carpet|line|line|fade|barn_doors page_turn|grain:20,vignette:35|
+166|Gay Nineties Revival|Art history classics|1890s style brought back in the 1970s|F4E1C1 5C1F1A B23A2E 2F5D50 D9A441|Limelight|Fraunces|Sunburst 25|paper|retro|drop|barn_doors iris_round|grain:20|
+167|Arts and Crafts|Art history classics|Natural patterns and handmade detail|22362B F1E6CC B8863B 7A9A6B A44A3F|Cinzel|Newsreader|art:strawberry-thief|paper|line|fade|page_turn cross_dissolve||
+168|Art Nouveau|Art history classics|Flowing plant lines|EFE3C8 2F3E2E 7C9A5E B9803C 8C4A5A|Limelight|Cormorant|art:red-lilies|paper|line|grow|soft_wipe gradient_wipe||
+169|Art Deco|Art history classics|Gold lines and strong symmetry|0C0C0C F4E3B2 D4AF37 F4E3B2 1F4E4A|Limelight|Poiret One|Fans|line|line|wipe|iris_diamond barn_doors||
+170|Decoplex|Art history classics|1990s Hollywood Art Deco|14213D FFF3D1 E0A526 B23A48 3F7D8C|Limelight|Jost|Sunburst|line|retro|wipe|barn_doors iris_diamond|vignette:30|
+171|Bauhaus|Art history classics|Circles, squares and primary colours|F2E8D5 1A1A1A D62828 1D4E9E F4B400|Jost|Jost|Tiles|flat|shapes|drop|clock_wipe panel_wipe||
+172|Constructivism|Art history classics|Red, black and diagonal shapes|EADBC0 151515 D7261E 151515 EADBC0|Anton|Archivo|Sunburst|flat|solid-line|slide|linear_wipe slice|grain:20|
+173|De Stijl|Art history classics|Black lines with red, blue and yellow blocks|FFFFFF 111111 E3000F 0051A5 FFD500|Archivo|Archivo|Tiles|hard|line|slide|panel_wipe split||
+174|Dada|Art history classics|Random cut-up type and photos|EAE0CC 1B1B1B D13B2A 1B1B1B 7F8C8D|Special Elite|Limelight|tex:crumpled-paper|paper|sticker|step|paper_tear split|dots:6|
+175|Cubism|Art history classics|One object seen from many sides|C9B79C 2B2622 7F5539 5E7C88 D8A657|Syne|Jost|Cells|flat|line|slide|slice kaleidoscope|grain:15|one object seen from many sides at once, in flat angular planes
+176|Futurism|Art history classics|Speed lines and energy|1D2433 FFF1DC F2542D F5DFBB 0E9594|Anton|Oxanium|Light Rays|flat|line|slide|whip directional_blur_transition||
+177|Surrealism|Art history classics|Dreamlike, impossible scenes|F2D8B1 2E2A3B 5C80BC C44536 F0A868|Playfair|Cormorant|Clouds|none|retro|grow|morph_cut soft_wipe||a dreamlike impossible scene with long shadows
+178|Mid-century modern|Art history classics|Warm colours, simple 1950s shapes|F4E8D0 2B3A42 E07A2F 3A7D7C D9A514|Jost|Jost|Tiles 60|flat|retro|slide|linear_wipe shape_flow||
+179|Pop art|Art history classics|Comic dots and thick outlines|FFE600 111111 ED1C24 00A2E8 FFFFFF|Anton|Archivo Black|Dots|hard|sticker|pop|halftone_wipe flash|dots:8|
+180|Op art|Art history classics|Patterns that seem to move|FFFFFF 000000 000000 FFFFFF 7F7F7F|Archivo Black|Archivo|Swirl|flat|shapes|grow|kaleidoscope iris_round||
+181|Psychedelic|Art history classics|Wavy 1960s shapes and strong colour|5B0E8B FFF35C FF3D00 FF9F1C 00C49A|Monoton|Righteous|Silk|flat|retro|grow|kaleidoscope vr_mobius_zoom||
+182|Groovival|Art history classics|1990s flower power revival|FFD166 5A189A FF5C8A 6BCB77 FF9F1C|Righteous|Baloo 2|Soft Blobs|flat|sticker|pop|shape_flow iris_round||
+183|Postmodern|Art history classics|Mixed styles and broken rules|F5C6D0 1F2041 119DA4 FFC857 E4572E|Righteous|Cinzel|Checks|hard|shapes|drop|split shape_flow||
+184|Genericana|Art history classics|Old American labels and sign painting|EAD7B2 3A1D14 B3261E 1F3F66 D49B3A|Limelight|Special Elite|tex:wood|paper|retro|fade|barn_doors page_turn|grain:20|
+185|Industrial Americana|Art history classics|1940s–60s clip art, muted colours|D8CDB4 2C3539 A8473A 4F6D7A B99A5B|Bebas Neue|Jost|tex:kraft-paper|paper|retro|slide|linear_wipe cross_dissolve|grain:22|
+186|Soft Colonial Wanderlust|Art history classics|Old travel photos; CARI calls it problematic|E3D2B3 4A3525 8B5E3C 5E7F73 C49A6C|Cormorant|Special Elite|tex:kraft-paper|paper|solid-line|fade|ink_bleed page_turn|grain:25|
+187|Organic / biophilic|Nature and culture|Natural shapes, plants and calm colour|EAF0E0 24402F 5B8C5A A3B18A D9A566|Fraunces|Nunito|Soft Blobs 30|flat|line|grow|soft_wipe cross_dissolve||
+188|Biomimetic|Nature and culture|Growing cells and breathing motion|0C2A2B EAFBF3 3DDC97 F2A65A 2C7DA0|Outfit|Nunito|Cells|glass|shapes|grow|soft_wipe blur_dissolve||
+189|Nature Distilled|Nature and culture|Earth tones and natural materials|D8C3A5 3E3228 A0522D 7A7F5A B88B5D|Fraunces|Newsreader|tex:linen|paper|line|fade|cross_dissolve soft_wipe||
+190|Elemental Folk|Nature and culture|Folk patterns and handmade symbols|F3E3C6 2D2A32 C1392B 1F6F54 E2A72E|Fraunces|Nunito|tex:linen|flat|sticker|step|panel_wipe split||
+191|Local and cultural|Nature and culture|Art and patterns from one place|F5E9D3 3A2618 C8553D 2F6F73 E3A73F|Fraunces|DM Sans|Fans|flat|sticker|slide|panel_wipe soft_wipe||patterns and photos from the place itself
+192|Ukiyo-e|Nature and culture|Japanese woodblock prints|E9DEC5 22313F 2F5C8A C8452E 8FA8A3|Newsreader|Cormorant|art:red-fuji|paper|line|slide|ink_bleed slide||
+193|Boho-Chic|Nature and culture|Relaxed, natural bohemian look|F1E4D3 4B3428 C9785D 8C9A72 E0B07A|Cormorant|Nunito|tex:linen|paper|doodle|fade|soft_wipe cross_dissolve|leak:20|
+194|Nouveau Organic|Nature and culture|1990s flowing natural forms|E6E0CC 36402F 8A9A5B B5835A 6D8B8C|Cormorant|Jost|Line Waves|flat|line|grow|soft_wipe gradient_wipe|grain:12|
+195|Global Village Coffeehouse|Nature and culture|Swirls, suns and woodcut shapes|E8CF9F 3A1F14 B5482A 2F6660 D8932F|Fraunces|Gaegu|tex:kraft-paper|paper|sticker|step|shape_flow page_turn|grain:20|
+196|Zen-X|Nature and culture|Calm 1990s natural, spiritual look|DADFD0 2F3B33 7D9476 B7A27C 5F7F86|Cormorant|Jost|Water 20|none|line|fade|blur_dissolve cross_dissolve||
+197|Neon-Noir|Dark, gothic and fantasy|Deep black, bright red and neon|050507 F5EDED FF1E3C 7A0C1A 00B8D9|Bebas Neue|Jost|Light Rays|none|line|fade|dip_to_black flare|vignette:55,grain:25,halation:45|
+198|Cinematic|Dark, gothic and fantasy|Wide, dark film titles|07090C F1EBDD C8A96A 3B5566 8C3B2E|Cinzel|Jost|Lights 30|none|line|grow|dip_to_black film_dissolve|vignette:50,grain:25|
+199|Future Medieval|Dark, gothic and fantasy|Gothic letters with digital effects|0B0B10 E8ECF5 9FB3FF C9D0DB B3001B|UnifrakturCook|Space Grotesk|art:melencolia|chrome|line|type|glitch_bands burn_through|split:4,vignette:45|
+200|Whimsigothic|Dark, gothic and fantasy|Moons, stars and dark purple|1B1033 F7E9C6 C9A227 7B4B94 E07A5F|Limelight|Cormorant|Stars|line|sticker|fade|iris_round soft_wipe|vignette:35|
+201|Industrial Gothic|Dark, gothic and fantasy|Wires, rust and dark machines|14110F E7DED3 A65E2E 6F7378 8C1C13|Cinzel|Special Elite|tex:rust|paper|line|shake|burn_through dip_to_black|grain:35,vignette:55|
+202|Cyberdelia|Dark, gothic and fantasy|Cyberpunk mixed with psychedelic|12002F EFFFEF 00FF9C FF00D4 FF8A00|Rubik Glitch|Audiowide|Swirl|chrome|shapes|shake|kaleidoscope solarize|split:5|
+203|Analogue horror|Dark, gothic and fantasy|Unsettling old tape footage|0C0C0C D8D8CC 8C8C80 5A0F0F 3A3A34|VT323|Special Elite|Scan Lines|none|pixel|still|tv_power vhs_damage|tape:75,vignette:55|
+204|Pulp Fantasy|Dark, gothic and fantasy|Dreamy 1970s sci-fi paintings|1F1147 FFE8C7 FF7B54 FFB26B 2EC4B6|Righteous|Cinzel|Stars|flat|retro|grow|film_burn iris_round|grain:30|a painted 1970s fantasy landscape with two moons
+205|Renaissance Revival|Dark, gothic and fantasy|Old master art, magic and fairy tales|241610 F3E2BF C39B4B 7B2D26 4E6151|Cinzel|Cormorant|art:apollo-and-daphne|line|line|fade|burn_through film_dissolve|vignette:45|
+206|Mid-Century Medieval|Dark, gothic and fantasy|1950s fairy-tale castles|2C4A5E FBE9C6 E3A63B C2452D 7FA69B|UnifrakturCook|Fraunces|Tiles 60|paper|retro|drop|page_turn iris_diamond||a flat 1950s storybook castle
+207|Kinetic typography|Type and motion led|Moving words are the design|0A0A0A FFFFFF FFE600 FF3D00 FFFFFF|Anton|Archivo Black|Plain|none|line|shake|cross_zoom whip||
+208|Liquid / experimental type|Type and motion led|Letters that stretch and melt|F1ECFF 1B0F3B 6A3CFF FF5F8F 1B0F3B|Syne|Roboto Flex|Silk|none|shapes|grow|stretch vr_mobius_zoom||
+209|Ink trap type|Type and motion led|Deep notches cut into letters|FF5B2E 1A1A1A FFF2E2 1A1A1A FFD23F|Bricolage Grotesque|Archivo|Plain|none|line|rise|push slice||
+210|Motion-led branding|Type and motion led|The logo and shapes always move|101820 FFFFFF F2AA4C 4C8BF5 F25F5C|Sora|DM Sans|Tiles|flat|shapes|grow|shape_flow panel_wipe||
+211|Parallax storytelling|Type and motion led|Layers move at different speeds|0F2A43 FFF4E0 F28F3B 3C91A6 C8553D|Outfit|DM Sans|Clouds|glass|weather|rise|slide push||
+212|Micro-interactions|Type and motion led|Tiny, satisfying movements|F6F7FB 171A2B 4F6BFF 22C58B FF7A59|DM Sans|Inter|Plain|flat|solid-line|pop|pop_motion slide||
+213|Mixed 2D and 3D|Type and motion led|Flat drawings with 3D depth|FFE5B4 2B2D42 EF6351 3D9BE9 7BC950|Fredoka|Nunito|Confetti|flat|solid|pop|cube_spin pop_motion||
+214|Photos in shapes|Type and motion led|Pictures cut into unusual frames|F4F1EC 1C1C1C E26D5A 3D5A80 E0B354|Syne|DM Sans|Soft Blobs|none|shapes|grow|shape_flow iris_round||the person's own photos
+215|Quiet restraint|Type and motion led|One slow move and little else|EFEDE8 2A2927 8C8576 C6BFB2 2A2927|Instrument Serif|Inter|Plain|none|line|fade|cross_dissolve||

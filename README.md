@@ -163,6 +163,7 @@ These bring smaller libraries of their own. [THIRD-PARTY-NOTICES.txt](THIRD-PART
   - Filling a place in the picture: [LaMa](https://github.com/advimman/lama) by Samsung Research, Apache-2.0, in the [version by Carve](https://huggingface.co/Carve/LaMa-ONNX).
   - Finding faces: [YuNet](https://github.com/opencv/opencv_zoo) by Shiqi Yu and others, MIT. It comes with v-frames, in [server/models/face](server/models/face).
 - [audio.cpp](https://github.com/0xShug0/audio.cpp), for making music and sounds: Apache-2.0. The models are [ACE-Step 1.5](https://huggingface.co/ACE-Step/Ace-Step1.5) for music, MIT, and [MOSS-SoundEffect v2](https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0) by the OpenMOSS team for effects and ambience, Apache-2.0.
+- The icons, fonts, surfaces and paintings of the [215 design themes](docs/THEMES.md): see [where each comes from](server/assets/SOURCES.md).
 - [Openverse](https://openverse.org) by WordPress, to search for free music, sounds and pictures. Your search words are sent there. Every work keeps its own licence and author.
 - [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), the typeface of the web app, under the SIL Open Font License 1.1. Next.js fetches it from Google Fonts while building and serves it from your computer.
 - [Whisper](https://github.com/openai/whisper) by OpenAI, for speech to text: MIT, and its models Apache-2.0 or MIT.

@@ -188,6 +188,7 @@ impl Engine {
         }
         let cut_off = clear_half_export(&folders);
         crate::old_video::register();
+        crate::assets::fonts();
         filmcraft_engine::render::maps::keep_in(crate::seeing::folder(data));
         let mut session = Session::default();
         session.presets.set_dir(data);
