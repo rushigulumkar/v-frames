@@ -95,21 +95,56 @@ fn lines(w: u32, h: u32, r: &Request) -> Vec<Edit> {
     ]
 }
 
-/// Up to `size` words together; a pause or the end of a sentence starts a new group.
-fn groups(words: &[Word], size: usize) -> Vec<&[Word]> {
+/// Words that belong to the next one, so a group should not end with them.
+const LEADS_ON: &[&str] = &[
+    "a", "an", "the", "to", "of", "in", "on", "at", "for", "from", "with", "by", "and", "or", "but", "so", "not", "no", "very", "is", "are", "was", "were", "be",
+    "i", "you", "he", "she", "it", "we", "they", "my", "your", "his", "her", "its", "our", "their", "this", "that", "if", "as", "because", "just", "when", "than",
+];
+
+/// Up to `size` words together and about `room` letters; a pause or the end of a sentence starts a
+/// new group.
+fn groups(words: &[Word], size: usize, room: usize) -> Vec<&[Word]> {
     let mut found = Vec::new();
     let mut from = 0;
     for i in 1..=words.len() {
         let ends = i == words.len()
-            || i - from >= size
             || (words[i].start - words[i - 1].end) as f64 > PAUSE * TICKS_PER_SECOND
             || words[i - 1].text.ends_with(['.', '?', '!']);
         if ends {
-            found.push(&words[from..i]);
+            share_out(&words[from..i], size, room, &mut found);
             from = i;
         }
     }
     found
+}
+
+/// Cuts one sentence into groups that read well: evenly filled, no word left alone, and no group
+/// that ends with a word like "the". Tries every way, from the last word back.
+fn share_out<'a>(words: &'a [Word], size: usize, room: usize, found: &mut Vec<&'a [Word]>) {
+    let n = words.len();
+    // the least trouble from word i to the end, and how many words to take there
+    let mut best = vec![(0_u32, 0_usize); n + 1];
+    for i in (0..n).rev() {
+        best[i] = (1..=size.min(n - i))
+            .map(|take| {
+                let last = words[i + take - 1].text.to_lowercase();
+                let open = (size - take) as u32;
+                let alone = if take == 1 && n > 1 && size > 1 { 6 } else { 0 };
+                let hangs = if i + take < n && LEADS_ON.contains(&last.as_str()) { 4 } else { 0 };
+                let letters: usize = words[i..i + take].iter().map(|w| w.text.chars().count() + 1).sum();
+                let long = if take > 1 { letters.saturating_sub(room + 1) as u32 * 4 } else { 0 };
+                let comma = if words[i..i + take - 1].iter().any(|w| w.text.ends_with(',')) { 2 } else { 0 };
+                (1 + open * open + alone + hangs + long + comma + best[i + take].0, take)
+            })
+            // of two equal ways, the one with more words first
+            .min_by_key(|(trouble, take)| (*trouble, size - take))
+            .unwrap_or_default();
+    }
+    let mut i = 0;
+    while i < n {
+        found.push(&words[i..i + best[i].1]);
+        i += best[i].1;
+    }
 }
 
 /// One text clip per spoken word: the whole group is shown and the word being said is coloured.
@@ -121,11 +156,16 @@ fn highlighted(words: &[Word], w: u32, h: u32, tracks: usize, frame: i64, r: &Re
     // speech doesn't keep to frames, so each word begins and ends on the nearest one, after the word before
     let nearest = |time: i64| (time + frame / 2).div_euclid(frame);
     let mut free = 0;
-    for group in groups(words, size) {
-        let text = group.iter().map(|word| word.text.as_str()).collect::<Vec<_>>().join(" ");
-        let letters = text.chars().count().max(1) as f64;
-        // about 0.58 of the text size per letter, kept inside 84% of the width
-        let size = (wide * 0.84 / (letters * 0.58)).min(wide.min(high) * 0.105);
+    let largest = wide.min(high) * 0.105;
+    let smallest = largest * 0.65;
+    let room = (wide * 0.84 / (smallest * 0.58)) as usize;
+    let groups: Vec<(&[Word], String)> = groups(words, size, room).into_iter().map(|g| (g, g.iter().map(|word| word.text.as_str()).collect::<Vec<_>>().join(" "))).collect();
+    // about 0.58 of the text size per letter, kept inside 84% of the width
+    let fits = |text: &str| (wide * 0.84 / (text.chars().count().max(1) as f64 * 0.58)).min(largest);
+    // one size for the whole video; only a very long word gets a smaller one of its own
+    let common = groups.iter().map(|(_, text)| fits(text)).fold(largest, f64::min).max(smallest);
+    for (group, text) in &groups {
+        let size = fits(text).min(common);
         let mut at = 0;
         for (i, word) in group.iter().enumerate() {
             let until = group.get(i + 1).map_or(word.end, |next| next.start);
@@ -197,8 +237,26 @@ mod tests {
     #[test]
     fn groups_break_at_pauses_and_sentences() {
         let words = [word("So", 0.0, 0.2), word("listen.", 0.2, 0.6), word("This", 0.7, 0.9), word("is", 2.0, 2.1), word("it", 2.1, 2.2)];
-        let sizes: Vec<usize> = groups(&words, 3).iter().map(|g| g.len()).collect();
+        let sizes: Vec<usize> = groups(&words, 3, 21).iter().map(|g| g.len()).collect();
         assert_eq!(sizes, [2, 1, 2]);
+    }
+
+    #[test]
+    fn groups_leave_no_word_alone() {
+        let say = |text: &str| -> Vec<Word> { text.split(' ').enumerate().map(|(i, w)| word(w, i as f64 * 0.3, i as f64 * 0.3 + 0.3)).collect() };
+        let shown = |text: &str, size| groups(&say(text), size, 21).iter().map(|g| g.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>();
+        assert_eq!(shown("suffered a little bit prior to launch just because we were so busy.", 3), ["suffered a little", "bit prior", "to launch", "just because we", "were so busy."]);
+        assert_eq!(shown("one two three four", 3), ["one two", "three four"]);
+        assert_eq!(shown("one two three", 1), ["one", "two", "three"]);
+        assert_eq!(shown("Yes.", 3), ["Yes."]);
+        assert_eq!(shown("one two three four five six seven", 6).len(), 2);
+    }
+
+    #[test]
+    fn all_captions_have_one_size() {
+        let words = [word("Hi.", 0.0, 0.3), word("Extraordinarily", 0.4, 0.8), word("complicated", 0.8, 1.2), word("things.", 1.2, 1.5)];
+        let sizes: std::collections::BTreeSet<String> = highlighted(&words, 1080, 1920, 3, FRAME, &Request::default()).iter().filter_map(|e| Some(e.params.get("size")?.to_string())).collect();
+        assert_eq!(sizes.len(), 1, "{sizes:?}");
     }
 
     #[test]

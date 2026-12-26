@@ -174,8 +174,10 @@ pub struct Morph {
     area: Area,
     /// Where the second shape is. Without it, the same place.
     to_area: Option<Area>,
-    /// How long the change takes, in seconds. It is in the middle of the time that is shown.
+    /// How long the change takes, in seconds.
     change: Option<f64>,
+    /// When it begins, in seconds of the video. Without it, in the middle of the time that is shown.
+    change_at: Option<f64>,
     #[serde(flatten)]
     when: When,
     color: Option<String>,
@@ -332,7 +334,8 @@ impl LowerThird {
         let letters = |text: &str, size: f64| text.chars().count() as f64 * size * LETTER;
         let width = letters(&self.title, title).max(letters(&self.subtitle, subtitle)) + title * 1.6;
         let height = if self.subtitle.is_empty() { title * 1.9 } else { title * 1.9 + subtitle * 1.5 };
-        let top = stage.h * if stage.h > stage.w { 0.64 } else { 0.78 };
+        // on wide videos it ends above the lowest tenth, where players draw their bar
+        let top = if stage.h > stage.w { stage.h * 0.64 } else { stage.h * 0.9 - height };
         let mut g = Graphic::new(self.when)?;
         g.shape(s, "rectangle", [left + width / 2.0, top + height / 2.0], [width, height], json!({"fill_color": "#101010", "opacity": 78}))?;
         let bar = title * 0.16;
@@ -433,7 +436,10 @@ impl Morph {
         }
         let layer = g.add(s, "graphics.newShape", first, props)?;
         let change = self.change.unwrap_or(0.6).clamp(0.1, self.when.seconds * 0.6);
-        let begin = (self.when.seconds - change) / 2.0;
+        let begin = self.change_at.map_or((self.when.seconds - change) / 2.0, |at| at - self.when.start);
+        if begin < 0.0 || begin + change > self.when.seconds {
+            return Err(refuse("The change has to begin and end while the shape is shown"));
+        }
         let keys: Vec<(f64, Value)> = (0..=8)
             .map(|i| {
                 let part = f64::from(i) / 8.0;
@@ -864,11 +870,12 @@ mod tests {
 
     #[test]
     fn a_name_banner_shows_and_leaves_in_both_shapes() {
-        for (w, h, y) in [(360, 640, 0.66), (640, 360, 0.80)] {
+        for (w, h, y) in [(360, 640, 0.66), (640, 360, 0.76)] {
             let mut s = video(w, h, 5.0);
             recipe(&mut s, json!({"recipe": "lower_third", "title": "Asha Rao", "subtitle": "Architect", "start": 1.0, "seconds": 3.0}));
             assert!(close(pixel(&mut s, 0.5, 0.1, y), GREY));
             assert!(pixel(&mut s, 2.5, 0.1, y)[0] < 80, "the dark panel is there");
+            assert!(close(pixel(&mut s, 2.5, 0.1, 0.92), GREY), "nothing where players and apps draw");
             assert!(close(pixel(&mut s, 4.5, 0.1, y), GREY));
         }
     }
@@ -1023,6 +1030,13 @@ mod tests {
         let done = recipe(&mut s, json!({"recipe": "morph", "shape": "box", "to_shape": "circle", "color": "#ff0000", "start": 0.0, "seconds": 3.0, "change": 1.0,
             "area": {"x": 0.1, "y": 0.1, "width": 0.3, "height": 0.3}, "to_area": {"x": 0.5, "y": 0.5, "width": 0.4, "height": 0.4}}));
         assert_eq!((done["results"]["changesFrom"].as_f64(), done["results"]["changesTo"].as_f64()), (Some(1.0), Some(2.0)));
+        let exact = json!({"recipe": "morph", "shape": "box", "to_shape": "circle", "start": 1.0, "seconds": 3.0, "change": 0.5, "change_at": 1.8, "area": {"x": 0.1, "y": 0.1, "width": 0.3, "height": 0.3}});
+        assert_eq!(recipe(&mut video(320, 320, 4.0), exact.clone())["results"]["changesFrom"].as_f64(), Some(1.8));
+        for wrong in [0.5, 3.8] {
+            let mut late = exact.clone();
+            late["change_at"] = json!(wrong);
+            assert!(run(&mut video(320, 320, 4.0), None, serde_json::from_value(late).unwrap()).is_err());
+        }
         let red = |p: [u8; 3]| p[0] > 200 && p[1] < 60;
         assert!(red(pixel(&mut s, 0.6, 0.11, 0.11)) && red(pixel(&mut s, 0.6, 0.39, 0.39)), "a box has corners");
         assert!(red(pixel(&mut s, 2.4, 0.7, 0.7)) && red(pixel(&mut s, 2.4, 0.7, 0.51)) && !red(pixel(&mut s, 2.4, 0.52, 0.52)), "a circle has none");

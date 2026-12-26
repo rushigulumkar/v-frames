@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use filmcraft_engine::project::ItemId;
 use serde_json::{Value, json};
 
 use crate::engine::{Engine, TICKS_PER_SECOND, round};
@@ -10,6 +11,9 @@ use crate::error::{AppError, Result};
 use crate::materials::{self, Kind};
 
 const MOST: usize = 40;
+/// Seconds of silence, or a number of words, that end a sentence without a full stop.
+const PAUSE: f64 = 1.0;
+const LONGEST_SENTENCE: usize = 40;
 
 impl Engine {
     pub async fn find_footage(self: &Arc<Self>, wanted: String) -> Result<Value> {
@@ -68,6 +72,31 @@ fn spoken(s: &mut filmcraft_engine::Session, words: &str) -> Result<Vec<Value>> 
     Ok(found["matches"].as_array().cloned().unwrap_or_default())
 }
 
+/// What is said in a material, on the timeline or not, in seconds of the file itself: whole
+/// sentences, or every word between two moments.
+pub fn said_in(s: &filmcraft_engine::Session, item: u64, between: Option<(f64, f64)>) -> Result<Value> {
+    let none = || AppError::bad(format!("Nobody has written down the words of material {item} yet: use speech_to_text"));
+    let (media, _, _) = s.project.resolve_media(ItemId(item)).ok_or_else(|| AppError::bad(format!("There is no material {item}")))?;
+    let words = &s.project.transcripts.get(&media).ok_or_else(none)?.words;
+    let second = |t: i64| t as f64 / TICKS_PER_SECOND;
+    if let Some((from, to)) = between {
+        let inside = words.iter().filter(|w| second(w.end.0) >= from && second(w.start.0) <= to);
+        let words: Vec<Value> = inside.map(|w| json!([w.text, round(second(w.start.0)), round(second(w.end.0))])).collect();
+        return Ok(json!({"item": item, "eachWordIs": ["word", "start second in the file", "end second in the file"], "words": words}));
+    }
+    let mut sentences: Vec<Value> = Vec::new();
+    let mut from = 0;
+    for (i, word) in words.iter().enumerate() {
+        let pause = words.get(i + 1).is_none_or(|next| second(next.start.0 - word.end.0) > PAUSE);
+        if pause || word.text.ends_with(['.', '?', '!', '।']) || i + 1 - from >= LONGEST_SENTENCE {
+            let text: Vec<&str> = words[from..=i].iter().map(|w| w.text.trim()).collect();
+            sentences.push(json!([round(second(words[from].start.0)), round(second(word.end.0)), text.join(" ")]));
+            from = i + 1;
+        }
+    }
+    Ok(json!({"item": item, "eachSentenceIs": ["start second in the file", "end second in the file", "words"], "sentences": sentences}))
+}
+
 fn words_of(text: &str) -> Vec<String> {
     text.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(String::from).collect()
 }
@@ -119,6 +148,12 @@ mod tests {
         let said = first("fresh bread").await;
         assert_eq!((&said["in"], said["second"].as_f64()), (&json!("spoken"), Some(1.0)));
         assert_eq!(first("kitchen").await["in"], "name");
+        let said = engine.with(move |s| said_in(s, item, None)).await.unwrap();
+        assert_eq!(said["sentences"].as_array().unwrap().len(), 1, "short gaps don't end a sentence: {said}");
+        assert_eq!((&said["sentences"][0][0], &said["sentences"][0][2]), (&json!(1.0), &json!("fresh bread daily")));
+        let some = engine.with(move |s| said_in(s, item, Some((1.5, 2.5)))).await.unwrap();
+        assert_eq!((some["words"].as_array().unwrap().len(), &some["words"][0][0]), (1, &json!("bread")));
+        assert!(engine.with(move |s| said_in(s, item + 99, None)).await.is_err());
         assert_eq!(engine.find_footage("mountain".into()).await.unwrap()["moments"], json!([]));
         assert!(engine.find_footage(" ,".into()).await.is_err());
         engine.close();

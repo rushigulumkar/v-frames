@@ -2,8 +2,10 @@
 //! careful editor would fix first. It never changes the project.
 
 use filmcraft_engine::Session;
-use filmcraft_engine::project::ItemId;
 use filmcraft_engine::project::effect::CONTROLLER;
+use filmcraft_engine::project::graphic::LayerContent;
+use filmcraft_engine::project::{ItemId, ItemKind};
+use filmcraft_render::graphic_clip::{item_layer_specs, layer_quad};
 use serde_json::{Value, json};
 
 use crate::engine::{TICKS_PER_SECOND, round};
@@ -22,16 +24,47 @@ struct Shown {
     start: f64,
     end: f64,
     text: bool,
-    /// Where text sits, from 0 at the top to 1 at the bottom.
-    height: Option<f64>,
     moves: bool,
+}
+
+/// A clip with words on it.
+struct Words {
+    track: usize,
+    start: f64,
+    end: f64,
+    text: String,
+    /// Left, top, right and bottom, early, halfway and late in the clip. The frame goes from 0 to 1.
+    boxes: [[f64; 4]; 3],
+}
+
+impl Words {
+    /// Too short to read. Captions word by word and lines that build up are quick on purpose.
+    fn hasty(&self, all: &[Self]) -> bool {
+        let long = 0.5 + 0.15 * self.text.split_whitespace().count().min(20) as f64;
+        let next_to = |o: &Self| o.track == self.track && ((o.end - self.start).abs() < 0.1 || (o.start - self.end).abs() < 0.1);
+        let builds_up = |o: &Self| o.start < self.start && (o.end - self.end).abs() < 0.1;
+        self.end - self.start < long - 1e-6 && !all.iter().any(|o| next_to(o) || builds_up(o))
+    }
+
+    /// Part of it is outside the picture, and it isn't on its way through.
+    fn cut_off(&self) -> bool {
+        let [early, _, late] = &self.boxes;
+        let still = early.iter().zip(late).all(|(a, b)| (a - b).abs() < 0.02);
+        still && self.boxes.iter().all(|b| b[0] < -0.01 || b[1] < -0.01 || b[2] > 1.01 || b[3] > 1.01)
+    }
+
+    fn short(&self) -> String {
+        let line = self.text.split_whitespace().collect::<Vec<_>>().join(" ");
+        if line.chars().count() > 40 { format!("{}…", line.chars().take(40).collect::<String>().trim_end()) } else { line }
+    }
 }
 
 pub fn run(s: &mut Session, notes: &Notes) -> Result<Value> {
     let sequence = s.execute("sequence.inspect", json!({}))?;
     let size = |side: &str| sequence["settings"][side].as_f64().unwrap_or(1.0).max(1.0);
     let vertical = size("height") > size("width");
-    let shown = shown(&sequence, size("height"));
+    let shown = shown(&sequence);
+    let texts = texts(s);
     let end = shown.iter().map(|c| c.end).fold(0.0, f64::max);
     let mut found = Vec::new();
     let mut add = |level: &str, about: &str, text: String, second: Option<f64>| found.push(json!({"level": level, "about": about, "text": text, "second": second.map(round)}));
@@ -66,9 +99,16 @@ pub fn run(s: &mut Session, notes: &Notes) -> Result<Value> {
 
     let words = s.execute("transcript.inspect", json!({})).ok().and_then(|t| t["words"].as_array().map(Vec::len)).unwrap_or(0);
     let caption_track = s.active_sequence().is_some_and(|q| q.caption_tracks.iter().any(|t| !t.captions.is_empty()));
-    let texts = shown.iter().filter(|c| c.text).count();
-    if words > 5 && !caption_track && texts < words / 6 {
+    if words > 5 && !caption_track && shown.iter().filter(|c| c.text).count() < words / 6 {
         add("look", "Captions", "People speak, but there are no captions. Many people watch without sound.".into(), None);
+    }
+    for t in &texts {
+        if t.hasty(&texts) {
+            add("look", "Reading time", format!("\"{}\" is on screen for only {} seconds, too short to read", t.short(), round(t.end - t.start)), Some(t.start));
+        }
+        if t.cut_off() {
+            add("look", "Text cut off", format!("Part of \"{}\" is outside the picture", t.short()), Some(t.start));
+        }
     }
     if vertical {
         if end > HOOK && !shown.iter().any(|c| c.start < HOOK && (c.text || c.track > 0 || c.moves)) {
@@ -81,7 +121,7 @@ pub fn run(s: &mut Session, notes: &Notes) -> Result<Value> {
                 add("look", "Pace", format!("Nothing changes for {} seconds. Add a cut, a closer view or a graphic.", round(pair[1] - pair[0])), Some(pair[0]));
             }
         }
-        for clip in shown.iter().filter(|c| c.height.is_some_and(|h| !(0.08..=0.8).contains(&h))) {
+        for clip in texts.iter().filter(|t| !(0.08..=0.8).contains(&f64::midpoint(t.boxes[1][1], t.boxes[1][3]))) {
             add("look", "Safe area", "Text sits where the apps draw their buttons and description".into(), Some(clip.start));
         }
     }
@@ -137,7 +177,55 @@ pub fn worst(found: &Value) -> &'static str {
     ["fail", "look"].into_iter().find(|level| found.as_array().into_iter().flatten().any(|f| f["level"] == *level)).unwrap_or("pass")
 }
 
-fn shown(sequence: &Value, high: f64) -> Vec<Shown> {
+/// The words that are partly outside the picture, with their left, top, right and bottom in pixels.
+pub fn text_outside(s: &Session) -> Vec<Value> {
+    let Some((w, h)) = s.active_sequence().map(|q| (f64::from(q.settings.width), f64::from(q.settings.height))) else { return Vec::new() };
+    let place = |b: &[f64; 4]| [b[0] * w, b[1] * h, b[2] * w, b[3] * h].map(f64::round);
+    texts(s).iter().filter(|t| t.cut_off()).map(|t| json!({"text": t.short(), "second": round(t.start), "box": place(&t.boxes[1])})).collect()
+}
+
+/// The clips with words on them, and where the words really are in the picture.
+fn texts(s: &Session) -> Vec<Words> {
+    let Some(seq) = s.active_sequence() else { return Vec::new() };
+    let frame = (seq.settings.width, seq.settings.height);
+    let mut all = Vec::new();
+    for (track, t) in seq.video_tracks.iter().enumerate().filter(|(_, t)| t.enabled) {
+        for clip in t.items.iter().filter(|c| c.enabled) {
+            let canvas = match s.project.item(clip.item).map(|i| &i.kind) {
+                Some(ItemKind::Graphic { width, height, .. }) => (*width, *height),
+                _ => frame,
+            };
+            let mut text = String::new();
+            let boxes = [0.25, 0.5, 0.75].map(|part| {
+                let mut at = clip.start;
+                at.0 += (clip.duration.0 as f64 * part) as i64;
+                let at = clip.effect_time_at(at);
+                let place = filmcraft_render::motion_matrix(seq, clip, canvas, None, at);
+                let mut found = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+                text.clear();
+                for (_, layer) in item_layer_specs(clip, at, canvas).iter().filter(|(_, l)| l.enabled) {
+                    let LayerContent::Text(words) = &layer.content else { continue };
+                    if words.text.trim().is_empty() {
+                        continue;
+                    }
+                    text = format!("{text} {}", words.text);
+                    for corner in layer_quad(layer).map(|p| place.apply(p)) {
+                        let (x, y) = (corner.x / f64::from(frame.0.max(1)), corner.y / f64::from(frame.1.max(1)));
+                        found = [found[0].min(x), found[1].min(y), found[2].max(x), found[3].max(y)];
+                    }
+                }
+                found
+            });
+            if !text.is_empty() {
+                let second = |t: i64| t as f64 / TICKS_PER_SECOND;
+                all.push(Words { track, start: second(clip.start.0), end: second(clip.end().0), text, boxes });
+            }
+        }
+    }
+    all
+}
+
+fn shown(sequence: &Value) -> Vec<Shown> {
     let seconds = |v: &Value| v.as_f64().unwrap_or(0.0) / TICKS_PER_SECOND;
     let mut all = Vec::new();
     for (track, t) in sequence["video"].as_array().into_iter().flatten().enumerate() {
@@ -147,24 +235,17 @@ fn shown(sequence: &Value, high: f64) -> Vec<Shown> {
             if effects().any(|e| e["effect"] == CONTROLLER) {
                 continue;
             }
-            let text = effects().find(|e| e["effect"] == "graphic_text");
             all.push(Shown {
                 item: c["item"].as_u64().unwrap_or_default(),
                 track,
                 start: seconds(&c["start"]),
                 end: seconds(&c["end"]),
-                text: text.is_some(),
-                height: text.and_then(|t| down(t["params"]["position"]["value"].as_str()?)).map(|y| y / high),
+                text: effects().any(|e| e["effect"] == "graphic_text"),
                 moves: effects().any(|e| e["params"].as_object().is_some_and(|p| p.values().any(|v| v["keyframes"].as_u64().unwrap_or(0) > 1))),
             });
         }
     }
     all
-}
-
-/// The engine shows a place as `Vec2(Vec2 { x: 1.0, y: 2.0 })`.
-fn down(shown: &str) -> Option<f64> {
-    shown.split("y: ").nth(1)?.split([' ', '}', ',', ')']).next()?.parse().ok().filter(|y: &f64| y.is_finite())
 }
 
 /// The stretches before `end` where no clip is shown.
@@ -237,8 +318,33 @@ mod tests {
     }
 
     #[test]
-    fn places_are_read() {
-        assert_eq!(down("Vec2(Vec2 { x: 540.0, y: 1800.5 })"), Some(1800.5));
-        assert_eq!(down("Vec2(Vec2 { x: NaN, y: NaN })"), None);
+    fn text_that_is_cut_off_or_too_quick_is_found() {
+        let mut s = Session::default();
+        s.execute("file.newSequence", json!({"name": "Test", "width": 1280, "height": 720, "fps": 30})).unwrap();
+        let mut text = |words: &str, at: [i64; 2], frame: i64, seconds: f64| {
+            let made = json!({"text": words, "position": at, "size": 80, "newClip": true, "frame": frame, "seconds": seconds});
+            s.execute("graphics.newText", made).unwrap()["clip"].as_u64().unwrap()
+        };
+        text("Fine", [200, 300], 0, 2.0);
+        text("Too quick to read", [200, 300], 90, 0.4);
+        let moved = text("Runs out of the picture", [700, 300], 150, 3.0);
+        // words that follow each other are captions
+        for (i, word) in ["one", "two", "three"].into_iter().enumerate() {
+            text(word, [200, 300], 300 + 9 * i as i64, 0.3);
+        }
+        let named = |s: &mut Session| {
+            let report = run(s, &Notes::default()).unwrap();
+            let all = report["findings"].as_array().unwrap().clone();
+            all.into_iter().filter(|f| ["Reading time", "Text cut off"].contains(&f["about"].as_str().unwrap())).collect::<Vec<_>>()
+        };
+        let found = named(&mut s);
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!(found[0]["about"] == "Reading time" && found[0]["text"].as_str().unwrap().contains("Too quick"), "{found:?}");
+        assert!(found[1]["about"] == "Text cut off" && found[1]["second"] == 5.0, "{found:?}");
+        assert_eq!(text_outside(&s)[0]["text"], "Runs out of the picture");
+        // the place of the whole clip counts too
+        s.execute("effects.setParam", json!({"clip": moved, "effect": "motion", "param": "position", "value": [40, 360]})).unwrap();
+        assert_eq!(named(&mut s).len(), 1);
+        assert!(text_outside(&s).is_empty());
     }
 }

@@ -28,8 +28,8 @@ No effort is spent on something that is cut out later, and all cameras run in st
 5. Only then: colour, graphics, sound mix, captions check, export. All of these still work while `pictureLocked` in `get_project` is true.
 6. An edit was refused because of the lock? Don't look for a way around it. Say what you wanted to change and why; only the person can unlock it, with **Unlock picture**. Then tell them which steps must be repeated (captions, ducking, progress bar, fades).
 7. Sync: place the cameras on V1, V2 and so on, and run `clip.synchronize` with `method` "audio", the `clips` and a `reference`. Use "timecode" only if the devices were linked.
-8. Check a sharp sound near the start and near the end. Two devices drift apart in long recordings.
-9. Choose the best sound for all cameras and mute the others. Then cut between cameras by removing the parts on the upper tracks you don't want, so the camera below shows through.
+8. The sound is lined up exactly, so the picture can still be one frame off. `look` at closed lips in both cameras and move the second one by a frame if needed. Then check a sharp sound near the start and near the end. Two devices drift apart in long recordings.
+9. Choose the best sound for all cameras and mute the others. To delete a sound but keep its picture, unlink them first with `clip.link`. Then cut between cameras by removing the parts on the upper tracks you don't want, so the camera below shows through.
 
 ## Starting values
 

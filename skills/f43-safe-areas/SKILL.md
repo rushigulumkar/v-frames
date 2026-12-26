@@ -48,7 +48,7 @@ At 2160 × 3840 double the pixels. Apps change their layout, so treat these as c
 
 ## Check
 
-`check_edit` reports text centred in the top 8% or the bottom 20% of a vertical video. It doesn't check the sides, widths or faces, so `look` at each text at rest.
+`check_edit` reports text centred in the top 8% or the bottom 20% of a vertical video. It also reports text that runs out of the picture in any video. It doesn't check the side areas or faces, so `look` at each text at rest.
 
 ## Limits today
 

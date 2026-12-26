@@ -36,6 +36,8 @@ Is the edit complete enough to check? A half-built timeline gives a long list of
 | No change in vertical videos | More than 6 s |
 | Weak opening in vertical videos | Only plain footage in the first 2 s |
 | Text height in vertical videos | Outside 8 to 80% |
+| Reading time | Shorter than 0.5 s and 0.15 s more for each word |
+| Text cut off | Part of the words is outside the picture |
 | Rounds of repair | Up to 3 |
 
 Long-form and short-form both get the checks for gaps, flashes, files, captions and sources.

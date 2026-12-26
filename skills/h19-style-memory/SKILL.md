@@ -13,6 +13,7 @@ The same correction is never needed twice. `pioneer` runs the learning; this ski
 
 - "I never want ...", "always ...", or the same correction for the second time.
 - Not for a wish about one video only. That belongs in the notes (H03).
+- Not for taking back a change they had just asked for. "The yellow was a mistake" is about this title. It becomes a rule when it happens in a second video.
 - Not for guesses about the person that none of their words support.
 
 ## Look first
