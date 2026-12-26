@@ -35,7 +35,7 @@ The rules behind it are in [VISION.md](VISION.md).
 - **Music and sounds from words:** describe background music, a sound effect or the ambience of a place, and it is made on your computer. This is optional and needs a graphics card with 8 GB of memory: [how to get it](#music-and-sounds-from-words).
 - **Export:** H.264, H.265 or ProRes, on the graphics card when the computer has one that works, or on the CPU. Every finished file is checked for faults.
 - **Chat:** the first screen. Say what you want and drop your files in. Claude, OpenAI, Gemini, OpenRouter, Ollama or another service answers with your own key, or Claude Code, Codex or Antigravity with your own account. It shows you a plan, edits the timeline once you approve, compares its work and fixes faults. Any other tool can connect through MCP.
-- **God, the operator:** you never choose a skill. [One skill](skills/god/SKILL.md) works out from your words what the job needs, picks from [a written skill for each of the 121 factors](skills/README.md), runs the stages and checks the quality. You decide what you want; it manages the work.
+- **God, the operator:** you never choose a skill. [One skill](skills/god/SKILL.md) works out from your words what the job needs, picks from [a written skill for each of the 121 factors](skills/README.md) and 27 more for kinds of video and animated scenes, such as an explainer, a map or a logo reveal, runs the stages and checks the quality. You decide what you want; it manages the work.
 - **Pioneer, the keeper of taste:** v-frames notes what you say, take back, approve and export. [Pioneer](skills/pioneer/SKILL.md) turns that into lessons about what you like, what you don't, and how you think about a video, and God follows them in every project, with every AI. It also counts the settings your videos mostly have. Each lesson shows in the chat, and under **Your taste** you can confirm, add or remove it. It is all in `data/taste.json` on your computer, and the AI you use reads it.
 - **Editor:** one click from the chat, for changing anything by hand. Drag the borders between the sections to change their size; double-click a border for the normal size.
 
@@ -104,7 +104,7 @@ Your videos, projects and exports stay in `data/`, which Git ignores.
 | --- | --- |
 | `server/` | The Rust server on port 3013: projects, safe edits, materials, voice, captions, export, file check, and the tools for AI |
 | `web/` | The Next.js and TypeScript editor on port 3012 |
-| `skills/` | One skill for each factor: when, how, starting values, checks and limits |
+| `skills/` | One skill for each factor, and more for kinds of video and animated scenes: when, how, starting values, checks and limits |
 | `scripts/` | `npm run dev`, and the checks of the skills and of every library's licence |
 | `tests/` | Edits and exports real videos through the chat, with stand-ins for the AI tools and services. `start.mjs` does what a new user does, in three browsers |
 | `docs/` | The pipeline stage by stage, the factor list and the checks against it |

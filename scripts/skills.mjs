@@ -11,6 +11,8 @@ const root = join(import.meta.dirname, "..");
 const folder = join(root, "skills");
 const factors = readFileSync(join(root, "docs", "VIDEO-EDITING-FACTORS.md"), "utf8");
 const SECTIONS = ["Goal", "When to use it", "Look first", "Steps", "What separates good from poor", "Check", "Limits today", "Done when", "Related skills"];
+/** The editing categories, in the order of the factors. A skill without a factor belongs to one of them. */
+const CATEGORIES = [...factors.split("## Part 2: Editing factors")[1].matchAll(/^### (.+) \(F\d\d to F\d\d\)$/gm)].map((m) => m[1]);
 const problems = [];
 
 const skills = readdirSync(folder, { withFileTypes: true })
@@ -25,7 +27,9 @@ const skills = readdirSync(folder, { withFileTypes: true })
     if (id !== name) bad("the name differs from the folder");
     if (about.length < 60 || about.length > 400 || !/\bUse\b|\bRead\b/.test(about)) bad("the description must say what it does and when to use it, in 60 to 400 letters");
     if (factor && !name.startsWith(`${factor.toLowerCase()}-`)) bad("the folder doesn't start with its factor");
-    if (factor) {
+    const category = text.match(/^Category: (.+)$/m)?.[1];
+    if (category && (factor || !CATEGORIES.includes(category))) bad(`"${category}" is not a category for it`);
+    if (factor || category) {
       const found = [...text.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
       for (const wanted of SECTIONS) if (!found.includes(wanted)) bad(`"${wanted}" is missing`);
       if (!found.some((s) => s.startsWith("Starting values"))) bad(`"Starting values" is missing`);
@@ -40,7 +44,7 @@ const skills = readdirSync(folder, { withFileTypes: true })
     const words = text.split(/\s+/).length;
     const most = name === "god" ? 3000 : 1200;
     if (words < 250 || words > most) bad(`${words} words; keep it between 250 and ${most}`);
-    return { name, about, factor, title, words };
+    return { name, about, factor, category, title, words };
   })
   .filter(Boolean);
 
@@ -51,9 +55,10 @@ for (const code of new Set(wanted)) {
 }
 
 const list = (letter) => skills.filter((s) => s.factor?.startsWith(letter)).map((s) => `| ${s.factor} | [${s.title}](${s.name}/SKILL.md) | ${s.about} |`).join("\n");
+const motion = CATEGORIES.flatMap((category) => skills.filter((s) => s.category === category).map((s) => `| ${category} | [${s.title}](${s.name}/SKILL.md) | ${s.about} |`)).join("\n");
 const index = `# Skills
 
-One skill for each factor in [VIDEO-EDITING-FACTORS.md](../docs/VIDEO-EDITING-FACTORS.md), one with the shared basics, one operator that leads them all, one that learns the person's taste, one for free media, and one for references. Each factor skill says when to use a technique, what to look at first, which steps to take, sensible starting values for long and short videos, what separates good work from poor work, how to check it, and what v-frames can't do yet.
+One skill for each factor in [VIDEO-EDITING-FACTORS.md](../docs/VIDEO-EDITING-FACTORS.md), one with the shared basics, one operator that leads them all, one that learns the person's taste, one for design themes, one for free media, and one for references. More skills, sorted into the same categories, cover whole kinds of video and animated scenes. Each of these skills says when to use a technique, what to look at first, which steps to take, sensible starting values for long and short videos, what separates good work from poor work, how to check it, and what v-frames can't do yet.
 
 **[God, the operator](god/SKILL.md)** is the one the person talks to. It sorts the request, chooses the skills the job needs, runs the stages and checks the quality. Every AI in the chat starts with it, with Pioneer and with the [working basics](basics/SKILL.md), and reads the others when God calls for them.
 
@@ -72,6 +77,14 @@ This page is written by \`node scripts/skills.mjs --write\`. Change the skills, 
 | Factor | Skill | What it does and when to use it |
 |---|---|---|
 ${list("F")}
+
+## Kinds of video and animated scenes
+
+| Category | Skill | What it does and when to use it |
+|---|---|---|
+${motion}
+
+The ideas for these come from [motion-skills](https://github.com/iart-ai/motion-skills) by iart.ai (MIT licence, © 2026 iart.ai). They were chosen, tested and written anew for the commands v-frames has.
 
 ## Harness factors
 

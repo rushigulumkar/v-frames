@@ -1,5 +1,6 @@
 //! The editing skills in `skills/`: one for each factor in docs/VIDEO-EDITING-FACTORS.md, the basics,
 //! `god`, the operator that chooses from all of them, and `pioneer`, which learns the person's taste.
+//! Others have a category instead of a factor: whole kinds of video, and animated scenes.
 //! They are packed into the server. Every AI gets `god`, `pioneer` and `basics` from the start, and
 //! reads the others when `god` calls for them.
 
@@ -103,7 +104,7 @@ mod tests {
                 assert!(text(&format!("{letter}{n:02}")).is_ok(), "{letter}{n:02}");
             }
         }
-        assert_eq!(all().count(), 127);
+        assert_eq!(all().count(), 154);
         assert!(text("basics").unwrap().contains("propose_plan"));
         assert!(text("nonsense").is_err());
         assert!(text("f3").is_err());
@@ -114,8 +115,8 @@ mod tests {
         let god = text("god").unwrap();
         let map = god.split_once("## The map").and_then(|(_, rest)| rest.split_once("## What people say")).unwrap().0;
         for skill in all().filter(|s| s.name != "god") {
-            let known = skill.name.split('-').next().unwrap().to_uppercase();
-            let known = if ["basics", "pioneer", "themes", "free-media", "references"].contains(&skill.name) { format!("`{}`", skill.name) } else { known };
+            // a factor skill is known by its code, every other one by its name
+            let known = skill.title.split_once(" · ").map_or(format!("`{}`", skill.name), |(code, _)| code.to_string());
             assert!(map.contains(&known), "the map in god says nothing about {}", skill.name);
         }
         let start = operator();
@@ -134,6 +135,13 @@ mod tests {
             ("find free stock videos", "free-media"),
             ("study my Pinterest references", "references"),
             ("name banner lower third", "f37-name-banners"),
+            ("animate a route on a map", "map-animation"),
+            ("reveal our logo", "logo-reveal"),
+            ("fake text message conversation", "chat-messages"),
+            ("slideshow of wedding photos", "photo-slideshow"),
+            ("turn my podcast into a video with a sound wave", "audiogram"),
+            ("confetti when we reach the goal", "particles"),
+            ("explainer about our service", "explainer-video"),
         ] {
             let found = find(job);
             let names: Vec<&str> = found["skills"].as_array().unwrap().iter().take(3).map(|s| s["name"].as_str().unwrap()).collect();
@@ -149,6 +157,7 @@ mod tests {
         let recipes = json!(mcp::list().iter().find(|t| t["name"] == "recipe").unwrap()["inputSchema"]["properties"]["recipe"]["enum"]).to_string();
         let mut known: BTreeSet<String> = ALSO.iter().map(|w| w.to_string()).collect();
         known.extend(words(&tools));
+        known.extend(all().map(|s| s.name.to_string()));
         for c in commands {
             known.extend(words(c.params));
         }

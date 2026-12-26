@@ -62,3 +62,6 @@ The line ends exactly at its target, with its word, in one consistent style.
 - [F33 Staggered entrances](../f33-stagger/SKILL.md)
 - [F35 Counters and charts](../f35-counters-and-charts/SKILL.md)
 - [F38 Callouts and pointers](../f38-callouts/SKILL.md)
+- [Map animation](../map-animation/SKILL.md)
+- [Whiteboard drawing](../whiteboard-drawing/SKILL.md)
+- [Diagrams and flowcharts](../diagram-animation/SKILL.md)

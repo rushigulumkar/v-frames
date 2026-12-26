@@ -91,6 +91,8 @@ If two skills disagree, this order decides: what the person says now, the brief,
 
 - Always: H06 story, F83 the first seconds, F84 change and rest, F11 what carries the video and what supports it.
 - More than 6 parts, or more material than you need: H07. Which shot sizes: F01. Two stories or a hard contrast: F52. A list or steps: F40. A short video that should repeat: F87.
+- The video has a known form: read its skill before you plan. `explainer-video`, `launch-video`, `product-demo`, `sale-promo`, `testimonial-video`, `photo-slideshow`, `presentation-video`, `year-in-review`, `audiogram` for sound without a picture, `chat-messages` for a story in messages, `channel-intro-and-outro` for a series. Several versions of one ad: `ad-versions`.
+- A talking person and little footage: `graphics-over-speech`.
 - Send it with `propose_plan` (H18) and stop there. The person approves with the button under the plan.
 - **Gate:** the plan breaks no lesson in `taste`, and the person approved it.
 
@@ -126,6 +128,9 @@ Repair first, then match, then style. Keep this order:
 - Say it with text: F30 key words, F37 who is speaking, F42 the ending, a logo or a credit, F40 progress.
 - Explain it: F38 point at something, F31 a line, F35 numbers and charts, F32 one shape becomes another.
 - Things that arrive: F21 always for added moves, F33 several in turn, F22 playful, F24 where it grows from, F25 moving together, F23 very fast, F34 handmade. No recipe fits: F20.
+- Many graphics, a series or a brand: `movement-style` first. Flashes, shake or spins: `comfortable-motion`.
+- Scenes made without footage: `map-animation`, `diagram-animation`, `whiteboard-drawing`, `isometric-scenes`, `typed-code`, `maths-animation`, `animated-infographic`, `moving-illustration`. Behind text: `moving-backgrounds`.
+- `logo-reveal` for a brand, `countdown-timer` for time that runs out, `particles` for a short celebration.
 - Life in a still picture: F07 slow zoom, F28 layers, F08 shake.
 - Layers that must blend: F68, F70 edges, F26 follow a target, F27 person in front of text, F69 light around a cut-out.
 - **Gate:** every word on screen is spelled right, stays long enough to be read twice and covers no face. At most 2 fonts and 1 highlight colour.

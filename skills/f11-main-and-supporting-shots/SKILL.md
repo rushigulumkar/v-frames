@@ -67,3 +67,4 @@ Each supporting shot has a word it explains, no repeats are accidental, and miss
 - [F85 Dead air, fillers and breaths](../f85-dead-air/SKILL.md)
 - [H01 Footage index](../h01-footage-index/SKILL.md)
 - [H06 Story and shot plan](../h06-story-plan/SKILL.md)
+- [Graphics over a talking person](../graphics-over-speech/SKILL.md)
