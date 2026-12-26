@@ -17,11 +17,13 @@ use crate::captions;
 use crate::design;
 use crate::engine::{self, EditRequest, Engine, TICKS_PER_SECOND, round};
 use crate::error::{AppError, Result};
+use crate::footage;
 use crate::library;
 use crate::materials::{self, Kind};
 use crate::notes::{Approval, Brief, Finding, Plan};
 use crate::policy;
 use crate::recipes::{self, Recipe};
+use crate::review;
 use crate::scene;
 use crate::skills;
 use crate::taste::{self, Learned};
@@ -106,6 +108,9 @@ impl Tools {
                     Err(e) => {
                         let mut message = with_help(e.message);
                         if let Some(now) = e.now {
+                            if !message.trim_end().ends_with(['.', '!', '?']) {
+                                message.push('.');
+                            }
                             message += &format!(" The timeline is as you last read it. Its version is now {now}: use that for your next try.");
                             // the AI tool's last edit is still the last one, so it may still take it back
                             let mut mine = self.mine.lock().unwrap_or_else(PoisonError::into_inner);
@@ -138,7 +143,11 @@ impl Tools {
                 project["finishedFileChecks"] = engine.newest_reports();
                 text(&project)
             }
-            "get_transcript" => text(&engine.with(|s| transcript(s)).await?),
+            "get_transcript" => {
+                let wanted: Said = read(args)?;
+                let between = wanted.from.zip(wanted.to);
+                text(&engine.with(move |s| if let Some(item) = wanted.item { footage::said_in(s, item, between) } else { transcript(s) }).await?)
+            }
             "find_commands" => {
                 let wanted: Search = read(args)?;
                 text(&find_commands(&wanted.search))
@@ -150,7 +159,12 @@ impl Tools {
                     return Err(AppError::bad("Send the version from your latest get_project"));
                 }
                 let before = engine.snapshot().0;
-                self.done(before, engine.edit(request).await?).await
+                let mut done = engine.edit(request).await?;
+                let lost = engine.with(|s| Ok(review::text_outside(s))).await?;
+                if !lost.is_empty() {
+                    done["textCutOff"] = json!({"texts": lost, "why": "Part of these words is outside the picture. The text's own `position` is counted inside its clip, and the clip's motion `position` moves it again: both add up."});
+                }
+                self.done(before, done).await
             }
             "recipe" => {
                 self.approved().await?;
@@ -387,7 +401,7 @@ async fn speech_to_text(engine: &Arc<Engine>, wanted: Speech) -> Result<Value> {
     if wanted.items.is_empty() {
         return Err(AppError::bad("Name the materials to listen to"));
     }
-    let request = json!({"items": wanted.items, "language": wanted.language.unwrap_or_else(|| "auto".into()), "wait": false});
+    let request = json!({"items": wanted.items, "language": wanted.language.as_deref().unwrap_or("auto"), "wait": false});
     let started = engine.with(move |s| Ok(s.execute("transcript.generate", request)?)).await.map_err(|e| {
         let missing = e.message.contains("is not downloaded");
         if missing { AppError::bad("The speech model isn't on this computer yet. Only the person can download it: in the Editor, open Captions, press Show speech models, then Download.") } else { e }
@@ -405,11 +419,21 @@ async fn speech_to_text(engine: &Arc<Engine>, wanted: Speech) -> Result<Value> {
         if now["finished"] == true {
             return match now["result"]["error"].as_str() {
                 Some(why) => Err(AppError::bad(format!("The speech could not be turned into text: {why}"))),
-                None => Ok(json!({"done": true, "next": "Put the material on the timeline, then read the words with get_transcript"})),
+                None => {
+                    let said = engine.with(move |s| Ok(wanted.items.iter().filter_map(|i| footage::said_in(s, *i, None).ok()).collect::<Vec<_>>())).await?;
+                    Ok(json!({"done": true, "said": said, "next": "For the exact words of one part call get_transcript with item, from and to. For the words on the timeline call it without them."}))
+                }
             };
         }
     }
     Ok(json!({"done": false, "note": "It is still listening. Go on with other work and call get_transcript later."}))
+}
+
+#[derive(Deserialize)]
+struct Said {
+    item: Option<u64>,
+    from: Option<f64>,
+    to: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -624,7 +648,8 @@ pub fn list() -> Vec<Value> {
     let item = json!({"item": {"type": "integer", "description": "The material's item id"}});
     vec![
         tool("get_project", "The brief, plan, materials and whole timeline, with the version that edits need.", json!({}), &[], false),
-        tool("get_transcript", "Every spoken word on the timeline with its index and times.", json!({}), &[], false),
+        tool("get_transcript", "Every spoken word on the timeline with its index and times. With `item` instead: the sentences said in that material, also when it isn't on the timeline. With `from` and `to` as well: every word in that part.",
+            json!({"item": {"type": "integer", "description": "The material's item id"}, "from": {"type": "number", "description": "Second in the file"}, "to": {"type": "number", "description": "Second in the file"}}), &[], false),
         tool("find_commands", "Search the editing commands and the effects, and see their inputs and settings. Use words such as: trim, speed, color, blur, text, transition, mask, volume, compressor.",
             json!({"search": {"type": "string"}}), &["search"], false),
         tool("edit", "Run editing commands as one undo step. If one fails, none happen. A later command can use an earlier result: \"$1/clips/0\" is the first clip command 1 made.",
@@ -686,7 +711,7 @@ While get_project says pictureLocked, footage can't be cut, moved, added or remo
         tool("study_material", "Measure one material once and keep the result with the project: its size, shots, loudest seconds, quiet stretches and tempo. Then look at its shots and save what each one shows with remember.", item, &["item"], false),
         tool("compare", "The same moment before and after your last edit, as two pictures. Use it to decide whether the edit made the video better. With `versions_ago` it compares with an earlier version of the whole project instead, and lists every difference: one is kept before each message the person sends.",
             json!({"second": {"type": "number"}, "versions_ago": {"type": "integer", "minimum": 1, "description": "1 is the newest version that was kept, 2 the one before it"}}), &["second"], false),
-        tool("check_edit", "Check the whole edit before it is exported: black gaps, flashes, missing captions, a weak opening, slow pace, text under the apps' buttons, missing files and licences.", json!({}), &[], false),
+        tool("check_edit", "Check the whole edit before it is exported: black gaps, flashes, missing captions, a weak opening, slow pace, text that is cut off, too quick to read or under the apps' buttons, missing files and licences.", json!({}), &[], false),
         tool("propose_plan", "Show the person your plan shot by shot, each with its exact moment in the material. Edits are refused until they approve it. Answers with what is wrong, such as a moment used twice or a file that is too short, and with noted moments the plan leaves out.",
             json!({"summary": {"type": "string"}, "shots": {"type": "array", "items": {"type": "object", "properties": {
                 "start": {"type": "number"}, "end": {"type": "number"}, "picture": {"type": "string"}, "sound": {"type": "string"},
@@ -715,7 +740,7 @@ While get_project says pictureLocked, footage can't be cut, moved, added or remo
         tool("save_brief", "Save what this video is for, from the person's own words. Send only what you know or what changed; the rest stays.",
             json!({"goal": {"type": "string", "description": "What the viewer should know, feel or do"}, "audience": {"type": "string"}, "platform": {"type": "string"}, "length": {"type": "string"},
                 "style": {"type": "string", "description": "Look, tone, brand rules, what must be in and what must not"}}), &[], true),
-        tool("speech_to_text", "Listen to materials with speech and write down every word with its time. Waits until it is done. Read the words with get_transcript once the material is on the timeline.",
+        tool("speech_to_text", "Listen to materials with speech and write down every word with its time. Waits until it is done and gives the sentences with their seconds in the file.",
             json!({"items": {"type": "array", "items": {"type": "integer"}}, "language": {"type": "string", "description": "A code such as en, hi or mr. Leave it out to find it out."}}), &["items"], true),
         tool("make_voiceover", "Speak a text with a computer voice and add it to the voiceovers. It isn't on the timeline yet: use the recipe place. Only with a script the person wrote or approved.",
             json!({"text": {"type": "string"}, "voice": {"type": "string", "enum": voice::list()["voices"].as_array().into_iter().flatten().map(|v| v["id"].clone()).collect::<Vec<_>>(),

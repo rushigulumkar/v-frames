@@ -1174,6 +1174,8 @@ fn cuts(s: &Session, id: ItemId) -> Vec<String> {
     cuts
 }
 
+const LONGEST_LABEL: usize = 80;
+
 /// The one way the timeline changes: refuses outdated requests, makes one undo step, takes
 /// everything back if any part fails, and reports which clips are different afterwards.
 pub fn change<F>(s: &mut Session, expected: Option<&str>, label: &str, f: F) -> Result<Value>
@@ -1185,9 +1187,12 @@ where
         return Err(AppError::stale(&now));
     }
     let label = label.trim();
-    if label.is_empty() || label.chars().count() > 80 {
-        return Err(AppError::bad("Describe the edit in 1 to 80 characters"));
+    if label.is_empty() {
+        return Err(AppError::bad("Describe the edit in a few words"));
     }
+    // a long name is no reason to turn good work down: it is only cut short
+    let short = label.char_indices().nth(LONGEST_LABEL).map(|(end, _)| format!("{}…", label[..end].trim_end()));
+    let label = short.as_deref().unwrap_or(label);
     let before = clips(s);
     let guard = Guard::new(s)?;
     let results = s.edit_group(label, |s| {
@@ -1590,6 +1595,8 @@ mod tests {
         assert!(edit(&mut s, EditRequest { version: None, label: "Bad".into(), edits: bad }).is_err());
         undo(&mut s).unwrap();
         assert_eq!(clips(&mut s), before);
+        let long = edit(&mut s, EditRequest { version: None, label: "ä".repeat(200), edits: vec![text(json!({"text": "B"}))] }).unwrap();
+        assert_eq!(long["label"].as_str().unwrap().chars().count(), 81, "a long name is cut, not refused");
     }
 
     #[test]

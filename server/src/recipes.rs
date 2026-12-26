@@ -75,7 +75,12 @@ pub enum Recipe {
     /// Make something that should be white or grey neutral.
     WhiteBalance { clips: Vec<u64>, second: f64, area: design::Area },
     /// Clips pop in with a slight overshoot, one after another.
-    PopIn { clips: Vec<u64>, stagger_frames: i64 },
+    PopIn {
+        clips: Vec<u64>,
+        /// How much later each clip comes than the one before.
+        #[serde(default = "a_short_wait")]
+        stagger_frames: i64,
+    },
     LowerThird(design::LowerThird),
     Callout(design::Callout),
     GlassCard(design::Card),
@@ -256,6 +261,10 @@ pub enum Recipe {
         #[serde(skip)]
         from: Option<(u64, f64)>,
     },
+}
+
+const fn a_short_wait() -> i64 {
+    4
 }
 
 const fn a_light() -> f64 {
