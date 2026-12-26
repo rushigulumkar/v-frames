@@ -250,7 +250,7 @@ pub enum Recipe {
         #[serde(skip)]
         split: Split,
     },
-    /// Fill the gaps on A1 with the sound of the empty room.
+    /// Fill the gaps in the speech with the sound of the empty room.
     RoomTone {
         /// Found by the server: the recording and where its quiet second begins.
         #[serde(skip)]
@@ -294,14 +294,14 @@ const fn all() -> f64 {
     100.0
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Clip {
     pub id: u64,
     pub item: u64,
     pub start: i64,
     pub length: i64,
     pub scale: f64,
-    linked: bool,
+    pub linked: bool,
     pub track: usize,
 }
 

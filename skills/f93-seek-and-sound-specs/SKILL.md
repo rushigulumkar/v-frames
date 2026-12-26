@@ -27,7 +27,7 @@ The file starts quickly, jumps cleanly to any point, and keeps its sound quality
 2. Deliver stereo for web video, even when the voice is mono. The voice then sits in the middle.
 3. Leave the spacing of full pictures to the export's standard, unless a delivery sheet demands a number. Ask for 1 to 2 seconds in that case.
 4. If the sheet asks for something the export window doesn't offer, export ProRes as a master and tell the person which final conversion is still needed.
-5. Compare the finished file with the sheet and note each line: met, not met, can't be checked here.
+5. Compare the finished file with the sheet: `finishedFileChecks` in `get_project` gives size, frame rate, data rate, colour marks, the time between full pictures and the sound format. Note each line: met, not met, can't be checked here.
 
 ## Starting values
 
@@ -50,7 +50,7 @@ The person jumps to 5 places in the exported file: does it start cleanly each ti
 
 ## Limits today
 
-By default an H.264 export has a full picture every 2 seconds and 320 kbps AAC sound. The export window has no field to change that, and the finished-file check doesn't report it. Say so on the delivery list.
+By default an H.264 export has a full picture every 2 seconds and 320 kbps AAC sound. The export window has no field to change that. The finished-file check reports what the file really has.
 
 ## Done when
 

@@ -326,6 +326,17 @@ impl Engine {
 
     /// What the camera wrote into a file about its lens.
     pub async fn lens(self: &Arc<Self>, item: u64) -> Result<Value> {
+        let path = self.file_of(item)?;
+        Ok(json!(tokio::task::spawn_blocking(move || crate::lens::read(&path)).await.map_err(AppError::internal)?))
+    }
+
+    /// What to know about a recording whose frame rate changes, if this is one.
+    pub async fn uneven(self: &Arc<Self>, item: u64) -> Result<Option<String>> {
+        let path = self.file_of(item)?;
+        tokio::task::spawn_blocking(move || crate::inside::read(&path)?.picture?.uneven()).await.map_err(AppError::internal)
+    }
+
+    fn file_of(&self, item: u64) -> Result<PathBuf> {
         use filmcraft_engine::project::{ItemKind, MediaRef};
         let project = self.snapshot().0;
         let path = project.item(ItemId(item)).and_then(|i| match &i.kind {
@@ -335,8 +346,7 @@ impl Engine {
             },
             _ => None,
         });
-        let path = path.ok_or_else(|| AppError::not_found("There is no such file"))?;
-        Ok(json!(tokio::task::spawn_blocking(move || crate::lens::read(&path)).await.map_err(AppError::internal)?))
+        path.ok_or_else(|| AppError::not_found("There is no such file"))
     }
 
     // ---- brief, plan and findings ----
@@ -818,6 +828,15 @@ impl Engine {
         crate::files::read(&self.folders.data.join(REPORTS)).unwrap_or_default()
     }
 
+    /// The checks of the newest finished videos by file name, also from before a restart.
+    pub fn newest_reports(&self) -> Value {
+        const MOST: usize = 3;
+        let made = |name: &str| self.folders.exports.join(name).metadata().and_then(|m| m.modified()).ok();
+        let mut all: Vec<_> = self.kept_reports().into_iter().filter_map(|(name, report)| Some((made(&name)?, name, report))).collect();
+        all.sort_by_key(|(made, ..)| std::cmp::Reverse(*made));
+        all.into_iter().take(MOST).map(|(_, name, report)| json!({"file": name, "check": report})).collect()
+    }
+
     /// Every finished video in the exports folder, newest first, also from earlier days.
     pub async fn exported_files(self: &Arc<Self>) -> Result<Value> {
         self.apart(|engine| engine.list_exports()).await
@@ -1181,7 +1200,9 @@ where
             return Err(EngineError::Other("A reference video is only for studying. It can't go in the video, so nothing was changed.".into()));
         }
         Ok(results)
-    })?;
+    });
+    // taking a failed edit back gives a new version too, although nothing is different
+    let results = results.map_err(|e| AppError { now: Some(version(s)), ..e.into() })?;
     let after = clips(s);
     let added: Vec<u64> = after.keys().filter(|id| !before.contains_key(id)).copied().collect();
     let removed: Vec<u64> = before.keys().filter(|id| !after.contains_key(id)).copied().collect();
@@ -1513,6 +1534,45 @@ mod tests {
         std::fs::remove_dir_all(&data).unwrap();
     }
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_check_of_a_finished_file_says_how_it_is_stored() {
+        let data = std::env::temp_dir().join(format!("vframes-stored-{}", std::process::id()));
+        let engine = Engine::open(&data).unwrap();
+        engine.new_project(NewProject { name: "Reel".into(), width: 320, height: 240, fps: 30.0 }).await.unwrap();
+        let sound = data.join("tone.wav");
+        let tone: Vec<f32> = (0..96_000).map(|i| (i as f32 * 0.05).sin() * 0.4).collect();
+        std::fs::write(&sound, wav(48_000, &[tone])).unwrap();
+        let item = engine.add_material(sound, crate::materials::Kind::Voiceover).await.unwrap()["item"].clone();
+        engine
+            .with(move |s| {
+                s.execute("graphics.newText", json!({"text": "Hi", "position": [160, 120], "newClip": true, "seconds": 2}))?;
+                Ok(s.execute("timeline.place", json!({"item": item, "track": "A1", "time": 0}))?)
+            })
+            .await
+            .unwrap();
+        let wanted = serde_json::from_value(json!({"name": "Reel", "width": 320, "height": 240, "fps": 30, "device": "cpu"})).unwrap();
+        engine.export(wanted).await.unwrap();
+        for _ in 0..600 {
+            let jobs = engine.with(|s| Ok(s.execute("jobs.list", json!({}))?)).await.unwrap();
+            engine.finish_exports(&jobs);
+            if engine.newest_reports()[0].is_object() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        let newest = engine.newest_reports()[0].clone();
+        assert!(newest["file"].as_str().is_some_and(|f| f.ends_with(".mp4")), "{newest}");
+        let said = |about: &str| newest["check"]["findings"].as_array().unwrap().iter().find(|f| f["about"] == about).map(|f| (f["level"].clone(), f["text"].as_str().unwrap().to_string()));
+        let picture = said("Picture data").unwrap();
+        assert!(picture.1.starts_with("h264, "), "{newest}");
+        assert_eq!(said("Colour marks").unwrap().0, "pass", "{newest}");
+        assert_eq!(said("Full pictures").unwrap().0, "pass", "{newest}");
+        assert!(said("Sound format").unwrap().1.starts_with("aac, 48 kHz, stereo"), "{newest}");
+        assert_eq!(said("Even speed"), None);
+        engine.close();
+        std::fs::remove_dir_all(&data).unwrap();
+    }
+
     #[test]
     fn one_bad_edit_changes_nothing() {
         let mut s = reel();
@@ -1521,7 +1581,14 @@ mod tests {
             text(json!({"text": "Keep?", "seconds": 2})),
             Edit { id: "timeline.trim".into(), params: json!({"clip": 999_999, "edge": "in", "deltaFrames": 5}) },
         ];
-        assert!(edit(&mut s, EditRequest { version: None, label: "Bad".into(), edits }).is_err());
+        let refused = edit(&mut s, EditRequest { version: None, label: "Bad".into(), edits }).unwrap_err();
+        assert_eq!(clips(&mut s), before);
+        assert_eq!(refused.now, Some(version(&s)), "the next try needs no new reading");
+        // the last good edit is still the one that Undo takes back
+        edit(&mut s, EditRequest { version: refused.now, label: "Good".into(), edits: vec![text(json!({"text": "A"}))] }).unwrap();
+        let bad = vec![Edit { id: "timeline.trim".into(), params: json!({"clip": 999_999, "edge": "in", "deltaFrames": 5}) }];
+        assert!(edit(&mut s, EditRequest { version: None, label: "Bad".into(), edits: bad }).is_err());
+        undo(&mut s).unwrap();
         assert_eq!(clips(&mut s), before);
     }
 

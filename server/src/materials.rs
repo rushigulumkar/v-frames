@@ -277,6 +277,12 @@ impl Engine {
                 }
             }
         }
+        if !still
+            && !found["picture"].is_null()
+            && let Some(said) = self.uneven(item).await?
+        {
+            found["frameRateChanges"] = json!(said);
+        }
         found["camera"] = if found["picture"].is_null() { json!(false) } else { self.lens(item).await? };
         if found["hasSound"] == true {
             let peaks = self.waveform(item).await?;

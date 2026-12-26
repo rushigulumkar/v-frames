@@ -26,7 +26,7 @@ Faces and straight lines look natural, and shots from different lenses feel like
 
 1. Choose the take whose lens fits the job: wide for places and movement, normal for speech, long for portraits and products.
 2. In a wide shot, keep the face near the middle. For 9:16, crop so the face stays there and the stretched edges fall away.
-3. Straighten visible bending with `lens_distortion` → `curvature`, starting at 5 and moving in small steps until a wall edge looks straight. Then raise `motion` → `scale` just enough to hide the empty corners.
+3. Straighten visible bending with `lens_distortion` → `curvature`, starting at −5 and moving in small steps until a wall edge looks straight. Lines that bulge outward, the usual wide-lens fault, need a negative value; it fills the frame by itself and cuts a little off the edges. Lines that bend inward need a positive one, which leaves empty corners: raise `motion` → `scale` just enough to hide them.
 4. Between two shots with very different lenses, put an insert or a new location. A direct cut makes the room seem to change size.
 5. If the person can still film, ask for a short, exact retake: "Stand 2 metres away and use the 2x camera."
 
@@ -37,7 +37,7 @@ Faces and straight lines look natural, and shots from different lenses feel like
 | Places | 24 to 28 mm look | 24 to 28 mm look, subject central |
 | Speech | 35 to 50 mm look | 28 to 50 mm look |
 | Portrait or product | 70 to 100 mm look | 50 to 85 mm look |
-| Straightening | `curvature` 5 to 15 | `curvature` 5 to 10 |
+| Straightening | `curvature` −5 to −15 | `curvature` −5 to −10 |
 
 These are full-frame figures. On a phone, 1x is roughly 24 to 26 mm and 2x or 3x suits faces.
 

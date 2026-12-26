@@ -51,7 +51,7 @@ After export, the person looks at one frame with coloured text at full size on a
 
 ## Limits today
 
-`look` pictures are small and compressed, so they can't prove how clean an edge is. The finished-file check doesn't report the colour format.
+`look` pictures are small and compressed, so they can't prove how clean an edge is. The finished-file check names the file format, not its colour detail: H.264 is 8-bit 4:2:0, ProRes 10-bit 4:2:2.
 
 ## Done when
 

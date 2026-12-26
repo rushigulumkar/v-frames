@@ -23,6 +23,7 @@ Note the `version` from your latest `get_project`. How much time has passed sinc
 1. Plan and send the edit with this `version`.
 2. After success, use the new version for the next edit.
 3. Refused as outdated: stop. Don't send the same edit again with only a new number.
+   Refused for another reason: the answer gives the new version, and the timeline is as you last read it. Correct the edit and send it with that version.
 4. Read the project. Find out what is different: new clips, moved cuts, other text.
 5. Decide:
    - Your change is still right and doesn't touch the new work: send it with fresh ids and times.

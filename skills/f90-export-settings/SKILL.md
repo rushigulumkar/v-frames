@@ -52,7 +52,7 @@ The finished-file check opens the real file and compares size, frame rate and le
 
 ## Limits today
 
-There is no two-pass encoding, and the check doesn't report the data rate. H.265 is only written by a graphics card: NVIDIA, or AMD and Intel in Windows, or a Mac. In Linux an AMD or Intel card draws the picture and the CPU makes the file.
+There is no two-pass encoding. The finished-file check names the format and the average data rate under Picture data. H.265 is only written by a graphics card: NVIDIA, or AMD and Intel in Windows, or a Mac. In Linux an AMD or Intel card draws the picture and the CPU makes the file.
 
 ## Done when
 

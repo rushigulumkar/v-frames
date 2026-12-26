@@ -761,19 +761,36 @@ pub fn quiet_part(peaks: &[u8]) -> Option<f64> {
     (loudest <= LOUDEST).then_some(at as f64 / 20.0)
 }
 
-/// The recording that A1 uses most: its room is the one the gaps should sound like.
-pub fn main_sound(s: &mut Session) -> Step<u64> {
-    let mut used = std::collections::BTreeMap::<u64, i64>::new();
-    for clip in clips(s, "audio")?.iter().filter(|c| c.track == 0) {
-        *used.entry(clip.item).or_default() += clip.length;
-    }
-    used.into_iter().max_by_key(|(_, length)| *length).map(|(item, _)| item).ok_or_else(|| refuse("There is no speech on track A1"))
+/// The audio track with holes in its speech: A1, or the first track where one recording stops and
+/// goes on later.
+fn track_with_gaps(sounds: &[Clip]) -> usize {
+    let holes = |track: usize, same: bool| {
+        let mut on: Vec<&Clip> = sounds.iter().filter(|c| c.track == track).collect();
+        on.sort_by_key(|c| c.start);
+        on.windows(2).any(|p| p[0].start + p[0].length < p[1].start && (!same || p[0].item == p[1].item))
+    };
+    let last = sounds.iter().map(|c| c.track).max().unwrap_or(0);
+    if holes(0, false) { 0 } else { (1..=last).find(|t| holes(*t, true)).unwrap_or(0) }
 }
 
-/// Fill every gap on A1 with the sound of the empty room, taken from `item` at `second`.
+/// The recording that the speech track uses most: its room is the one the gaps should sound like.
+pub fn main_sound(s: &mut Session) -> Step<u64> {
+    let mut used = std::collections::BTreeMap::<u64, i64>::new();
+    let sounds = clips(s, "audio")?;
+    let track = track_with_gaps(&sounds);
+    for clip in sounds.iter().filter(|c| c.track == track) {
+        *used.entry(clip.item).or_default() += clip.length;
+    }
+    used.into_iter().max_by_key(|(_, length)| *length).map(|(item, _)| item).ok_or_else(|| refuse("There is no speech on the audio tracks"))
+}
+
+/// Fill every gap in the speech with the sound of the empty room, taken from `item` at `second`.
 pub fn room_tone(s: &mut Session, item: u64, second: f64) -> Step<Value> {
     const MOST: usize = 500;
-    let mut sounds: Vec<Clip> = clips(s, "audio")?.into_iter().filter(|c| c.track == 0).collect();
+    let mut sounds = clips(s, "audio")?;
+    let track = track_with_gaps(&sounds);
+    let name = format!("A{}", track + 1);
+    sounds.retain(|c| c.track == track);
     sounds.sort_by_key(|c| c.start);
     let frame = s.sequence_rate().tick_of(1).0.max(1);
     let piece = ticks(1.0) / frame * frame;
@@ -782,17 +799,17 @@ pub fn room_tone(s: &mut Session, item: u64, second: f64) -> Step<Value> {
         let (mut at, until) = (pair[0].start + pair[0].length, pair[1].start);
         while until - at >= frame {
             if filled >= MOST {
-                return Err(refuse("The gaps on A1 are too long to fill with room tone"));
+                return Err(refuse(&format!("The gaps on {name} are too long to fill with room tone")));
             }
             let length = (until - at).min(piece);
-            s.execute("timeline.place", json!({"item": item, "track": "A1", "time": at, "sourceIn": {"seconds": second}, "duration": length, "video": false}))?;
+            s.execute("timeline.place", json!({"item": item, "track": name, "time": at, "sourceIn": {"seconds": second}, "duration": length, "video": false}))?;
             (at, filled) = (at + length, filled + 1);
         }
     }
     if filled == 0 {
-        return Err(refuse("There are no gaps between the clips on A1"));
+        return Err(refuse("There are no gaps between the clips on A1, and no recording on another track that stops and goes on"));
     }
-    Ok(json!({"pieces": filled, "takenFromSecond": second}))
+    Ok(json!({"pieces": filled, "track": name, "takenFromSecond": second}))
 }
 
 pub fn adjustment_layer(s: &mut Session) -> Step<Value> {
@@ -948,6 +965,16 @@ mod tests {
         assert!(fix[8] > 0.0 && fix[9] < 0.0);
         let cut: Vec<f64> = (0..20).map(|i| if i < 10 { 20.0 } else { 60.0 }).collect();
         assert!(corrections(&cut).iter().all(|stop| stop.abs() < 1e-9));
+    }
+
+    #[test]
+    fn room_tone_fills_the_track_with_the_speech() {
+        let sound = |track, item, from: i64, length: i64| Clip { track, item, start: from, length, ..Clip::default() };
+        let music = sound(2, 9, 0, 100);
+        assert_eq!(track_with_gaps(&[sound(0, 1, 0, 10), sound(0, 2, 15, 10), music.clone()]), 0);
+        assert_eq!(track_with_gaps(&[sound(0, 1, 0, 100), sound(1, 5, 0, 10), sound(1, 5, 15, 10), music.clone()]), 1);
+        // two single effects are not a recording with a hole
+        assert_eq!(track_with_gaps(&[sound(0, 1, 0, 100), sound(3, 5, 0, 10), sound(3, 6, 15, 10)]), 0);
     }
 
     #[test]

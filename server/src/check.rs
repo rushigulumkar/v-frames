@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use crate::engine::{TICKS_PER_SECOND, decibels, round};
 use crate::error::{AppError, Result};
+use crate::inside::{self, Inside};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -113,8 +114,33 @@ pub fn run(path: &PathBuf, want: &Expected) -> Result<Value> {
         add(Level::Look, "Sound", "The file has no sound".into(), None);
     }
 
+    if let Some(inside) = inside::read(path) {
+        stored(&mut add, &inside);
+    }
+
     let worst = if found.iter().any(|f| f["level"] == "fail") { Level::Fail } else if found.iter().any(|f| f["level"] == "look") { Level::Look } else { Level::Pass };
     Ok(json!({"result": worst, "pictureCheckedEvery": round(step), "findings": found}))
+}
+
+/// How the file is stored: what a delivery sheet asks for.
+fn stored(add: &mut impl FnMut(Level, &str, String, Option<f64>), inside: &Inside) {
+    if let Some(p) = &inside.picture {
+        add(Level::Pass, "Picture data", format!("{}, {} megabits a second", p.codec, round(p.megabits)), None);
+        let (level, text) = match p.tags {
+            Some(([1, 1, 1], false)) => (Level::Pass, "BT.709 and limited range, right for the web".to_string()),
+            Some((tags, full)) => (Level::Look, format!("Marked {}/{}/{}{}, not BT.709 (1/1/1) with limited range. Fine for HDR, otherwise players may show other colours.", tags[0], tags[1], tags[2], if full { " with full range" } else { "" })),
+            None => (Level::Look, "The file doesn't name its colours, so players have to guess".to_string()),
+        };
+        add(level, "Colour marks", text, None);
+        add(if p.full_every <= 5.05 { Level::Pass } else { Level::Look }, "Full pictures", format!("At least every {} seconds. Jumping in the video is quick up to about 5.", round(p.full_every)), None);
+        if let Some(text) = p.uneven() {
+            add(Level::Look, "Even speed", text, None);
+        }
+    }
+    if let Some(s) = &inside.sound {
+        let good = s.rate == f64::from(RATE) && s.channels == 2;
+        add(if good { Level::Pass } else { Level::Look }, "Sound format", format!("{}, {} kHz, {}, {} kilobits a second", s.codec, round(s.rate / 1000.0), match s.channels { 1 => "mono".into(), 2 => "stereo".into(), n => format!("{n} channels") }, s.kilobits.round()), None);
+    }
 }
 
 fn report(add: &mut impl FnMut(Level, &str, String, Option<f64>), about: &str, fine: &str, runs: Vec<(f64, f64)>, say: impl Fn(f64, f64) -> String) {

@@ -9,13 +9,15 @@ pub struct AppError {
     /// A short word the web app can act on.
     pub code: &'static str,
     pub message: String,
+    /// The version the project has after a refused edit was taken back. Nothing else changed it.
+    pub now: Option<String>,
 }
 
 pub type Result<T> = std::result::Result<T, AppError>;
 
 impl AppError {
     pub fn new(status: StatusCode, code: &'static str, message: impl Into<String>) -> Self {
-        Self { status, code, message: message.into() }
+        Self { status, code, message: message.into(), now: None }
     }
     pub fn bad(message: impl Into<String>) -> Self {
         Self::new(StatusCode::BAD_REQUEST, "bad_request", message)
