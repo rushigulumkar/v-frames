@@ -218,7 +218,7 @@ pub fn ticks(seconds: f64) -> i64 {
     (seconds * TICKS_PER_SECOND) as i64
 }
 
-fn color(chosen: Option<&String>) -> Step<String> {
+pub fn color(chosen: Option<&String>) -> Step<String> {
     let color = chosen.map_or(ACCENT, String::as_str);
     let fine = color.len() == 7 && color.starts_with('#') && color[1..].chars().all(|c| c.is_ascii_hexdigit());
     if fine { Ok(color.into()) } else { Err(refuse("Write the colour like #ffd400")) }
@@ -301,12 +301,31 @@ impl Graphic {
         self.add(s, "graphics.newShape", json!({"shape": "path", "points": points, "position": end}), props)
     }
 
-    /// The pen draws the outline of a layer, in no more than a third of the time it is shown.
-    fn draw(&self, s: &mut Session, layer: u64, seconds: f64) -> Step<()> {
-        let end = seconds.min(self.when.seconds / 3.0);
+    /// A path through these places in the picture, in pixels.
+    pub fn path(&mut self, s: &mut Session, places: &[[f64; 2]], props: Value) -> Step<u64> {
+        let middle = |i: usize| {
+            let (low, high) = places.iter().fold((f64::MAX, f64::MIN), |(low, high), p| (low.min(p[i]), high.max(p[i])));
+            ((low + high) / 2.0).round()
+        };
+        let centre = [middle(0), middle(1)];
+        // a twentieth of a pixel is enough, and keeps the project file small
+        let mut points: Vec<[f64; 2]> = places.iter().map(|p| [0, 1].map(|i| ((p[i] - centre[i]) * 20.0).round() / 20.0)).collect();
+        if let [a, b] = points[..] {
+            points.insert(1, [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0]);
+        }
+        self.add(s, "graphics.newShape", json!({"shape": "path", "points": points, "position": centre}), props)
+    }
+
+    /// The pen follows the outline of a layer between two moments, in seconds after the start.
+    pub fn draw(&self, s: &mut Session, layer: u64, from: f64, to: f64) -> Step<()> {
         // quick in the middle, and slower where the eye should arrive
-        let keys: Vec<(f64, Value)> = [(0.0, 0.0), (0.25, 0.2), (0.5, 0.58), (0.75, 0.88), (1.0, 1.0)].iter().map(|(at, part)| (at * end, json!({"trim_end": part * 100.0}))).collect();
+        let keys: Vec<(f64, Value)> = [(0.0, 0.0), (0.25, 0.2), (0.5, 0.58), (0.75, 0.88), (1.0, 1.0)].iter().map(|(at, part)| (from + at * (to - from), json!({"trim_end": part * 100.0}))).collect();
         self.animate(s, layer, &keys)
+    }
+
+    /// Drawing takes no more than a third of the time it is shown.
+    fn brief(&self, seconds: f64) -> f64 {
+        seconds.min(self.when.seconds / 3.0)
     }
 
     /// Fade in and out, so nothing appears or leaves with a jump.
@@ -372,7 +391,7 @@ impl Callout {
                 let shape = if self.mark == Mark::Box { "rectangle" } else { "ellipse" };
                 let props = json!({"fill": false, "stroke": true, "stroke_color": accent, "stroke_width": line, "corner_radius": line * 2.0});
                 let layer = g.shape(s, shape, centre, size, props)?;
-                g.draw(s, layer, 0.5)?;
+                g.draw(s, layer, 0.0, g.brief(0.5))?;
             }
             Mark::Underline => {
                 let (left, y) = (centre[0] - size[0] / 2.0, centre[1] + size[1] / 2.0);
@@ -386,7 +405,7 @@ impl Callout {
                 let tip = [centre[0] + side * (size[0] / 2.0 + line), centre[1] + size[1] / 2.0 + line];
                 let tail = [tip[0] + side * long * 0.707, tip[1] + long * 0.707];
                 let layer = g.line(s, &[tail, tip], true, line * 1.75, &accent)?;
-                g.draw(s, layer, 0.45)?;
+                g.draw(s, layer, 0.0, g.brief(0.45))?;
             }
             Mark::Spotlight => {
                 let (left, top) = (centre[0] - size[0] / 2.0, centre[1] - size[1] / 2.0);
@@ -418,7 +437,7 @@ impl Line {
         let mut g = Graphic::new(self.when)?;
         let layer = g.line(s, &through, self.arrow, stage.short * 0.012, &accent)?;
         // the pen crosses the picture in about a second
-        g.draw(s, layer, self.draw.unwrap_or((long / stage.short).clamp(0.4, 3.0)).clamp(0.1, 60.0))?;
+        g.draw(s, layer, 0.0, g.brief(self.draw.unwrap_or((long / stage.short).clamp(0.4, 3.0)).clamp(0.1, 60.0)))?;
         g.finish(s)
     }
 }

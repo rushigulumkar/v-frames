@@ -129,7 +129,7 @@ Repair first, then match, then style. Keep this order:
 - Explain it: F38 point at something, F31 a line, F35 numbers and charts, F32 one shape becomes another.
 - Things that arrive: F21 always for added moves, F33 several in turn, F22 playful, F24 where it grows from, F25 moving together, F23 very fast, F34 handmade. No recipe fits: F20.
 - Many graphics, a series or a brand: `movement-style` first. Flashes, shake or spins: `comfortable-motion`.
-- Scenes made without footage: `map-animation`, `diagram-animation`, `whiteboard-drawing`, `isometric-scenes`, `typed-code`, `maths-animation`, `animated-infographic`, `moving-illustration`. Behind text: `moving-backgrounds`.
+- Scenes made without footage: `map-animation`, `diagram-animation`, `whiteboard-drawing`, `photo-to-sketch`, `isometric-scenes`, `typed-code`, `maths-animation`, `animated-infographic`, `moving-illustration`. Behind text: `moving-backgrounds`.
 - `logo-reveal` for a brand, `countdown-timer` for time that runs out, `particles` for a short celebration.
 - Life in a still picture: F07 slow zoom, F28 layers, F08 shake.
 - Layers that must blend: F68, F70 edges, F26 follow a target, F27 person in front of text, F69 light around a cut-out.

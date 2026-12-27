@@ -16,7 +16,9 @@ use crate::design::{self, Area};
 use crate::engine::{self, TICKS_PER_SECOND};
 use crate::error::{AppError, Result};
 use crate::materials::{self, Kind};
+use crate::pencil::SketchPhoto;
 use crate::scene;
+use crate::sketch::Sketch;
 use crate::sounds;
 use crate::stems::{self, Split};
 use crate::surface::{self, Surface};
@@ -191,6 +193,10 @@ pub enum Recipe {
     },
     /// A line that is drawn through points, such as a route.
     DrawLine(design::Line),
+    /// A shape that looks drawn by hand, with shading.
+    Sketch(Sketch),
+    /// A photo drawn again with a pencil, on nothing.
+    SketchPhoto(SketchPhoto),
     /// One shape turns into another.
     Morph(design::Morph),
     /// Give clips a look that was saved under a name.
@@ -435,6 +441,8 @@ pub fn run(s: &mut Session, version: Option<&str>, recipe: Recipe) -> Result<Val
         Recipe::OnSurface { clip, item, found, .. } => engine::change(s, version, "Put a picture on a surface", |s| surface::put(s, clip, item, &found)),
         recipe @ Recipe::FollowObject { .. } => engine::change(s, version, "Follow an object", |s| scene::run(s, &recipe)),
         Recipe::DrawLine(d) => engine::change(s, version, "Draw a line", |s| d.add(s)),
+        Recipe::Sketch(d) => engine::change(s, version, "Draw by hand", |s| d.add(s)),
+        Recipe::SketchPhoto(d) => engine::change(s, version, "Draw a photo", |s| d.add(s)),
         Recipe::Morph(d) => engine::change(s, version, "Turn one shape into another", |s| d.add(s)),
         Recipe::ThemeBackground(d) => engine::change(s, version, "Add a theme background", |s| d.add(s)),
         Recipe::ThemeGraphic(d) => engine::change(s, version, "Add a theme graphic", |s| d.add(s)),

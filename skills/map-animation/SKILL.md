@@ -30,7 +30,8 @@ The viewer knows where it happens and in which order, after one look.
 4. Route: recipe `draw_line` with `points` along the way. Add points to follow roads or bend a flight path. Start when the first pin has landed and set `draw` so the line arrives as the voice says the second place.
 5. Region: trace it as a "path" with `points`, fill it in the accent colour at 35 to 50% `opacity`, and fade it in. Darken the rest with an adjustment layer if it still competes.
 6. Camera: put map, pins, lines and labels in one clip with recipe `group`, then zoom that group with recipe `push_in`, or keyframe `motion` → `scale` and `position`. Moved apart, the pins would slide off their places.
-7. A paper style: `posterize_time` at 12 on pins and lines only, never on the map (F34).
+7. A drawn look: recipe `sketch` with `shape` "line" for the route, and "polygon" with a `fill` for a region. Its shading lets the map show through.
+8. A paper style: `posterize_time` at 12 on pins and lines only, never on the map (F34).
 
 ## Starting values
 

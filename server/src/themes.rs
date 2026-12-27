@@ -218,14 +218,14 @@ impl Wanted {
 }
 
 /// The lowest track that has nothing above it from `start` for `seconds`.
-fn above(s: &mut Session, start: f64, seconds: f64) -> Step<String> {
+pub fn above(s: &mut Session, start: f64, seconds: f64) -> Step<String> {
     let (from, to) = (ticks(start), ticks(start + seconds));
     let free = clips(s, "video")?.iter().filter(|c| c.start < to && c.start + c.length > from).map(|c| c.track + 1).max().unwrap_or(0);
     let tracks = s.active_sequence().ok_or(EngineError::NoSequence)?.video_tracks.len();
     Ok(if free < tracks { format!("V{}", free + 1) } else { "new".into() })
 }
 
-fn lay(s: &mut Session, item: &Value, track: &str, start: f64, seconds: f64) -> Step<u64> {
+pub fn lay(s: &mut Session, item: &Value, track: &str, start: f64, seconds: f64) -> Step<u64> {
     let placed = s.execute("timeline.place", json!({"item": item, "track": track, "time": ticks(start), "duration": ticks(seconds), "audio": false}))?;
     placed["clips"][0].as_u64().ok_or_else(|| refuse("It could not be placed on the timeline"))
 }

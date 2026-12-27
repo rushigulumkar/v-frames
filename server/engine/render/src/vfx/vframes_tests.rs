@@ -420,3 +420,26 @@ fn sheet_of_themes() {
         save(name, &out);
     }
 }
+
+#[test]
+fn a_pencil_drawing_shows_its_lines_first_and_takes_the_color() {
+    // left: a line that comes early. Right: shading that comes late. In shades of dark, as v-frames saves them
+    let code = |v: f32| filmcraft_color::srgb_to_linear((20.0 + v * 64.0) / 255.0);
+    let scene = move |_: f64| {
+        let mut i = Image::new(20, 10);
+        for (at, p) in i.px.chunks_exact_mut(4).enumerate() {
+            let (first, lines, last, ink) = if at % 20 < 10 { (0.1, 1.0, 0.12, 0.8) } else { (0.5, 0.0, 0.9, 0.6) };
+            p.copy_from_slice(&[code(first) * ink, code(lines) * ink, code(last) * ink, ink]);
+        }
+        i
+    };
+    let at = |done: f64| { let i = draw("pencil_drawing", &[("done", num(done)), ("color", ParamValue::Color([1.0, 0.0, 0.0, 1.0]))], &clip(scene)); (i.get(3, 5), i.get(16, 5)) };
+    assert_eq!((at(0.0).0[3], at(0.0).1[3]), (0.0, 0.0));
+    let (line, shade) = at(30.0);
+    assert!(line[3] > 0.75 && shade[3] == 0.0);
+    let half = at(70.0).1[3];
+    assert!(half > 0.1 && half < 0.5, "{half}");
+    let (line, shade) = at(100.0);
+    assert!((line[3] - 0.8).abs() < 1e-3 && (shade[3] - 0.6).abs() < 1e-3);
+    assert!((line[0] - 0.8).abs() < 1e-3 && line[1] == 0.0 && line[2] == 0.0);
+}

@@ -29,10 +29,11 @@ The viewer finds the right detail at once and can read it on a phone.
    - "underline" for words.
    - "arrow" for one point in a busy picture.
    - "spotlight" to darken everything else.
-3. Give the area a small margin, so the line doesn't touch the target.
-4. Start with the word that names it, or 2 to 4 frames earlier.
-5. Remove it before the next step begins. Return to the full view so the viewer stays oriented.
-6. Add a short label when the reason isn't obvious.
+3. A mark that looks drawn by a person: recipe `sketch` with "circle", "box" or "arrow" and a bright `color`, without `fill`, so the target stays clear. Good for teaching and reactions; for software and serious work keep `callout`.
+4. Give the area a small margin, so the line doesn't touch the target.
+5. Start with the word that names it, or 2 to 4 frames earlier.
+6. Remove it before the next step begins. Return to the full view so the viewer stays oriented.
+7. Add a short label when the reason isn't obvious.
 
 ## Starting values
 
@@ -56,7 +57,7 @@ The viewer finds the right detail at once and can read it on a phone.
 
 ## Limits today
 
-The recipe marks a fixed area. It doesn't follow scrolling or movement. There is no automatic search for a word on a screenshot.
+Both recipes mark a fixed area. They don't follow scrolling or movement. There is no automatic search for a word on a screenshot.
 
 ## Done when
 

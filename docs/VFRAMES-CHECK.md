@@ -142,7 +142,7 @@ The web app is on `localhost:3012` and passes `/api` calls to the Rust server on
 | ID | Factor | In v-frames? | Where | Missing, and how to build it | Phase |
 | --- | --- | --- | --- | --- | --- |
 | F30 | Kinetic Typography | **Yes** | Captions tab: spoken word in colour, and each new group of words pops in | One kind of movement | 1 |
-| F31 | Trim Paths / Stroke Reveal | **Yes** | Graphics tab: a line or arrow through points you click in the picture (`draw_line`); boxes, circles, arrows and underlines that draw themselves (`callout`) | Points are joined with straight pieces | 2 |
+| F31 | Trim Paths / Stroke Reveal | **Yes** | Graphics tab: a line or arrow through points you click in the picture (`draw_line`); boxes, circles, arrows and underlines that draw themselves (`callout`). AI tool: shapes with shading that look drawn by hand (`sketch`), and photos drawn again with a pencil (`sketch_photo`) | Points are joined with straight pieces | 2 |
 | F32 | Shape Morphing / Vector Tweening | **Yes** | Graphics tab: a box, circle, triangle or star turns into another (`morph`) | Not for letters, logos and imported drawings | 3 |
 | F33 | Stagger / Cascade Offset | **Yes** | Effects tab: Pop in, one after another | Three frames apart in the web app; the AI tool can choose | 1 |
 | F34 | Posterize Time | **Yes** | Effects tab: Posterize Time | Nothing known | 3 |

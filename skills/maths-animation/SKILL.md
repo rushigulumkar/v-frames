@@ -27,7 +27,7 @@ The viewer sees why it is true, not only what the formula says.
 1. Axes: two `draw_line` recipes with `arrow` true, then 3 to 5 numbers in small text.
 2. Curve: calculate 30 to 60 points, turn each into [across, down] with your scale, and send them to recipe `draw_line`. Down is larger at the bottom, so turn the height round.
 3. A point that moves on the curve: a small "ellipse" in its own clip, with `motion` → `position` keyframed through the same points.
-4. Area or triangle: a "path" from `graphics.newShape` with 30 to 50% `opacity`, faded in after its outline.
+4. Area or triangle: a "path" from `graphics.newShape` with 30 to 50% `opacity`, faded in after its outline. For a blackboard or notebook look, recipe `sketch` with "polygon" and `fill` does both; keep `wobble` at 0.5 or less where a length or angle matters.
 5. Formula: `graphics.newText` with signs such as ×, √, π, ², ₁, ≤ and Σ. Each step of a proof gets its own line below the last one.
 6. Colour ties things together: the letter in the formula has the colour of its line, with `graphics.setCharStyle`.
 7. A changing value: recipe `counter`, or keyframes on `text`, while the picture changes with it.

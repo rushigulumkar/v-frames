@@ -96,6 +96,10 @@ pub async fn prepare(engine: &Arc<Engine>, recipe: &mut Recipe, version: &mut Op
             *patch = engine.make_patch(*clip, *area, *second, *clean_second, version).await?;
             Ok(())
         }
+        Recipe::SketchPhoto(wanted) => {
+            wanted.made = engine.draw_photo(wanted, version).await?;
+            Ok(())
+        }
         Recipe::ObjectWipe { clip, pass } => {
             *pass = engine.find_pass(*clip).await?;
             Ok(())

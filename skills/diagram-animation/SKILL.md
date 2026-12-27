@@ -29,7 +29,8 @@ The viewer follows one step after another and can explain the whole at the end.
 4. Something travels: a small "ellipse" in its own clip, with `motion` → `position` keyframed along the same points as the line, at the same speed.
 5. Focus: lower the parts that aren't meant to 35% `opacity` for the length of the sentence, then bring them back.
 6. A diagram larger than the frame: recipe `group`, then move the group from part to part.
-7. Rest on the complete diagram.
+7. A friendly, hand-drawn diagram: recipe `sketch` for every box, circle and arrow instead, with the word on a `background` with `background_opacity` 100. Don't mix it with clean boxes.
+8. Rest on the complete diagram.
 
 ## Starting values
 

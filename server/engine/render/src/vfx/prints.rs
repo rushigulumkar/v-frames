@@ -192,3 +192,33 @@ pub fn old_tape(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
         }
     });
 }
+
+/// A drawing made by v-frames (`server/src/pencil.rs`), as far as the pencil has come. The red of
+/// each pixel says when its first stroke came, the blue when its last, and the green how much of the
+/// ink belongs to the lines, which are there before the shading begins.
+pub fn pencil_drawing(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
+    /// The same as in `server/src/pencil.rs`.
+    const LINES: f32 = 0.4;
+    let (done, color) = (fv(e, "done", cx) / 100.0, super::lin(cv(e, "color", cx)));
+    let when = |v: f32| (enc([v.clamp(0.0, 1.0); 3])[0] * 255.0 - 20.0) / 64.0;
+    img.px.par_chunks_exact_mut(4).for_each(|p| {
+        let much = p[3];
+        if much <= 0.0 {
+            return;
+        }
+        let (first, last) = (when(p[0] / much), when(p[2] / much));
+        let lines = when(p[1] / much).clamp(0.0, 1.0);
+        let shade = first.max(LINES);
+        let there = if done >= 1.0 {
+            1.0
+        } else if done <= 0.0 {
+            0.0
+        } else {
+            let drawn = ((done - first) / 0.015).clamp(0.0, 1.0);
+            let shaded = ((done - shade) / (last - shade).max(0.015)).clamp(0.0, 1.0);
+            lines * drawn + (1.0 - lines) * shaded
+        };
+        let ink = much * there;
+        p.copy_from_slice(&[color[0] * ink, color[1] * ink, color[2] * ink, ink]);
+    });
+}

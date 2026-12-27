@@ -104,7 +104,7 @@ mod tests {
                 assert!(text(&format!("{letter}{n:02}")).is_ok(), "{letter}{n:02}");
             }
         }
-        assert_eq!(all().count(), 154);
+        assert_eq!(all().count(), 155);
         assert!(text("basics").unwrap().contains("propose_plan"));
         assert!(text("nonsense").is_err());
         assert!(text("f3").is_err());

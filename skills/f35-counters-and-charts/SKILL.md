@@ -25,10 +25,11 @@ One number or comparison is understood in a second, and it is true.
 1. Counter: recipe `counter` with `from`, `to`, `prefix`, `suffix`, `start` and `seconds`. It counts for 60% of its time, at most 2 s, slows down and rests on the final number.
 2. Time it so the final number is reached as the voice finishes saying it: `start` = spoken end − counting time.
 3. Bars: recipe `bar_chart` with `bars` (`label`, `value`), `start`, `seconds` and `color`. Order them largest first, or in time order.
-4. Say what is measured. Add a short label with `graphics.newText`: "Orders per month, 2025".
-5. Highlight only the bar that matters.
-6. Put the source in small text for facts that need proof (F42).
-7. A quiet rising tick can go with the count, and a soft hit on the final number.
+4. Bars with pencil shading: one recipe `sketch` with "box" and `fill` for each bar. All stand on the same line, and you work out each height from its value yourself. Keep `wobble` at 1 or less.
+5. Say what is measured. Add a short label with `graphics.newText`: "Orders per month, 2025".
+6. Highlight only the bar that matters.
+7. Put the source in small text for facts that need proof (F42).
+8. A quiet rising tick can go with the count, and a soft hit on the final number.
 
 ## Starting values
 

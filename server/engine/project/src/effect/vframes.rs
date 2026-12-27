@@ -231,6 +231,12 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
+            "pencil_drawing",
+            "Pencil Drawing",
+            THEMES,
+            vec![f("done", "Drawn So Far", 100.0, 0.0, 100.0, "%"), col("color", "Pencil Color", [0.15, 0.15, 0.17, 1.0])],
+        ),
+        video(
             "old_tape",
             "Old Video Tape",
             THEMES,

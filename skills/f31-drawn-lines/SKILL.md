@@ -23,10 +23,11 @@ The line leads the eye to the right place at the right word, then stays out of t
 1. Underline: recipe `callout` with `mark` "underline" and an `area` around the text. It grows from the left in 0.4 s.
 2. Circle, box or arrow around something: recipe `callout` with the matching `mark`. The outline draws itself once around.
 3. A connection, a route or a path with corners: recipe `draw_line` with `points` in the order of drawing, each [across, down] from 0 to 1. Set `arrow` true for a head at the end and `draw` for the seconds it takes. Two points make a straight line; many close points look like a curve.
-4. Any outline of your own: `graphics.newShape` with a stroke, then keyframe `trim_end` from 0 to 100 with `graphics.set`. Move `trim_start` too, and only a piece runs along the outline. `open` true leaves the last side out.
-5. Freehand line on a picture: `write_on`, with `brush` keyframed along the path. Start with few points.
-6. A reveal that looks drawn: place the finished line as a picture and open it with a mask or the `linear_wipe` transition.
-7. Add a soft pen or tick sound only when it suits the style.
+4. By hand: recipe `sketch` draws a wobbly box, circle, line, arrow or polygon, with shading if you give it a `fill`. Use it for lessons, stories and friendly brands, not for luxury or serious news.
+5. Any outline of your own: `graphics.newShape` with a stroke, then keyframe `trim_end` from 0 to 100 with `graphics.set`. Move `trim_start` too, and only a piece runs along the outline. `open` true leaves the last side out.
+6. Freehand line on a picture: `write_on`, with `brush` keyframed along the path. Start with few points.
+7. A reveal that looks drawn: place the finished line as a picture and open it with a mask or the `linear_wipe` transition.
+8. Add a soft pen or tick sound only when it suits the style.
 
 ## Starting values
 
@@ -50,7 +51,7 @@ The line leads the eye to the right place at the right word, then stays out of t
 
 ## Limits today
 
-`draw_line` joins its points with straight pieces, and it stays where it is when the picture under it moves. Outlines of letters and of imported pictures can't be drawn along their path.
+`draw_line` joins its points with straight pieces, and it and `sketch` stay where they are when the picture under it moves. Outlines of letters and of imported pictures can't be drawn along their path.
 
 ## Done when
 

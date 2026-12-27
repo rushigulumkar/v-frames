@@ -34,6 +34,7 @@ Exports of videos made of text and shapes hardly used the graphics card: it wait
 | --- | --- |
 | 14 effects: motion blur that follows a clip's own movement, person cutout, portrait blur, depth focus, haze and parallax, light wrap, halation, film density and grain, and repairs for fringes, rolling shutter, noise and flicker bands | `project/src/effect/vframes.rs`, `render/src/vfx/people.rs`, `film.rs`, `repair.rs` |
 | For the design themes: 29 moving backgrounds, halftone, dither, photocopy, ribbed glass and old video tape, and 7 transitions | `project/src/effect/vframes.rs`, `vtransition.rs`, `render/src/vfx/backdrops.rs`, `prints.rs`, `render/src/transitions/themes.rs` |
+| Pencil drawings that grow stroke by stroke, from pictures that say when each stroke came | `project/src/effect/vframes.rs`, `render/src/vfx/prints.rs` |
 | Shapes whose outline draws itself, and shapes that turn into another | `project/src/graphic.rs`, `render/src/outline.rs`, `graphic_clip.rs` |
 | Controllers: an invisible clip whose movement others follow | `project/src/effect/vframes.rs`, `track.rs`, `render/src/lib.rs`, `plan.rs`, `still.rs` |
 | Tracking that gives every point it followed, and smooth edges for a picture pinned by its corners | `render/src/track.rs`, `vfx/distort.rs` |

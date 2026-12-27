@@ -179,7 +179,7 @@ A command that opens, writes or downloads a file is not on the list, for you or 
 | Sound | `duck_music`, `split_music`, `smooth_sound_cuts`, `loop_sound`, `room_tone`, `sound_effect` | Music drops while someone speaks; short fades on every cut; six built-in effects whose peak lands on the moment |
 | Hidden cuts | `object_wipe`, `smooth_cut`, `match_cut`; `find_matches`, `GET /api/matches/{clip}` | The footage is looked at first: what crosses the picture, where two faces fit, which shots look alike. It refuses when it can't work |
 | Clean-up | `remove_thing` | A small picture over the thing, that follows the camera. Filled by a model on this computer, or taken from another moment |
-| Graphics | `lower_third`, `callout`, `draw_line`, `morph`, `glass_card`, `progress_bar`, `counter`, `bar_chart`, `end_card`, `watermark` | Places are parts of the picture from 0 to 1, so one request fits both shapes |
+| Graphics | `lower_third`, `callout`, `draw_line`, `sketch`, `sketch_photo`, `morph`, `glass_card`, `progress_bar`, `counter`, `bar_chart`, `end_card`, `watermark` | Places are parts of the picture from 0 to 1, so one request fits both shapes |
 | Colour | `light_face`, `lut`, `smooth_gradients`, `deflicker`, `adjustment_layer`; `POST /api/luts?name=` takes a .cube file | Measured with `measure_colour`, not judged by eye alone |
 | Again | `save_look`, `look`, `saved_title`; `GET` and `POST /api/looks {clip, name}`, `POST /api/looks/delete {name}` | A clip's effects or a whole title, kept under a name for every project |
 

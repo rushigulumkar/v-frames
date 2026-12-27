@@ -43,7 +43,7 @@ const RECIPES: &[&str] = &[
     "pop_in", "lower_third", "callout", "glass_card", "progress_bar", "counter", "bar_chart", "end_card", "watermark", "split_screen", "lut",
     "loop_sound", "smooth_gradients", "deflicker", "room_tone", "sound_effect", "remove_background", "behind_person", "blur_background", "focus",
     "haze", "parallax", "follow_face", "clean_voice",
-    "light_face", "follow_object", "draw_line", "morph", "look", "saved_title",
+    "light_face", "follow_object", "draw_line", "sketch", "sketch_photo", "morph", "look", "saved_title",
     "object_wipe", "smooth_cut", "match_cut", "remove_thing", "split_music", "theme_background", "theme_graphic", "theme_icon", "theme_finish", "theme_transitions", "controller", "release_controller", "on_surface", "white_balance",
 ];
 
@@ -718,6 +718,8 @@ follow_face {clip, percent closer} keeps the main face well placed, such as in a
 light_face {clip, percent: 100 is one stop brighter} puts a soft light on the main face that moves with it, and needs no download. \
 follow_object {clip: a title or graphic, at: [across,down] where the thing is when that title begins, size of the thing as a part of the shorter side, 0.12 unless given} makes a title follow something in the footage below it. `lostAt` in its answer is the second where it lost it. \
 More graphics: draw_line {points: [[across,down],...] from 0 to 1, arrow, draw: seconds it takes, color, start, seconds} draws a line or arrow by itself; \
+sketch {shape: box|circle|line|arrow|polygon, area for box and circle, points for line, arrow and polygon, color of the pen (#222222), fill: colour of the shading or nothing, shading: lines|crossed|zigzag|dots|solid, wobble: 0 neat to 3 wild (1), seed: the same number gives the same drawing, draw: seconds the pen takes (1), 0 shows it at once, start, seconds} draws one shape as if by hand; `drawnAt` in its answer is when the pen is done, so start the next one there; \
+sketch_photo {item: a picture or video of the materials, second of a video, area it must fit in, style: pencil|ink (lines only)|color (coloured pencils in the photo's own colours), color of the pencil (dark; a light one draws like chalk, for dark backgrounds), paper: colour behind the drawing alone, for busy backgrounds, keep_background: also draw what is behind the person or thing, draw: seconds the pencil takes (4), 0 shows it at once, start, seconds} draws a real photo again stroke by stroke, true to the face or thing. The drawing is see-through from its first stroke, so put it over anything. It takes some seconds; \
 morph {shape and to_shape: box|circle|triangle|star, area, to_area, change: seconds it takes, change_at: second of the video when it begins (else the middle), color, start, seconds} turns one shape into another. \
 Hiding a cut: object_wipe {clip} lets something that crosses the picture near the end of this shot, in front of a still camera, pull in the shot that follows; \
 smooth_cut {clip, frames: 8 unless given} hides a jump between two takes of the same face at the best moment near the cut; \
@@ -734,15 +736,17 @@ theme_icon {icon, at: [across,down], size as a part of the shorter side, color, 
 theme_finish {start, seconds, percent} adds grain, tape, dots or whatever the theme has over the whole picture. Add it last. \
 While get_project says pictureLocked, footage can't be cut, moved, added or removed; titles, colour, effects and sound can still change.",
             inputs(&[
-                ("number", &["start", "seconds", "percent", "from", "to", "level", "size", "draw", "change", "change_at", "second", "clean_second", "zoom"]),
-                ("string", &["title", "subtitle", "text", "color", "mark", "layout", "corner", "prefix", "suffix", "onto", "name", "theme", "kind", "icon", "background"]),
-                ("boolean", &["top", "copy", "circle", "arrow"]),
-                ("integer", &["width", "height", "item", "time", "track", "clip", "music", "beats_per_cut", "stagger_frames", "behind", "frames"]),
+                ("number", &["start", "seconds", "percent", "from", "to", "level", "size", "draw", "change", "change_at", "second", "clean_second", "zoom", "wobble"]),
+                ("string", &["title", "subtitle", "text", "color", "mark", "layout", "corner", "prefix", "suffix", "onto", "name", "theme", "kind", "icon", "background", "fill", "paper"]),
+                ("boolean", &["top", "copy", "circle", "arrow", "keep_background"]),
+                ("integer", &["width", "height", "item", "time", "track", "clip", "music", "beats_per_cut", "stagger_frames", "behind", "frames", "seed"]),
             ], json!({"version": version,
                 "recipe": {"type": "string", "enum": RECIPES},
                 "area": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"}, "height": {"type": "number"}}},
                 "to_area": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"}, "height": {"type": "number"}}},
-                "shape": {"type": "string", "enum": ["box", "circle", "triangle", "star"]}, "to_shape": {"type": "string", "enum": ["box", "circle", "triangle", "star"]},
+                "shape": {"type": "string", "enum": ["box", "circle", "triangle", "star", "line", "arrow", "polygon"], "description": "morph: box, circle, triangle, star. sketch: box, circle, line, arrow, polygon"},
+                "style": {"type": "string", "enum": ["pencil", "ink", "color"]},
+                "shading": {"type": "string", "enum": ["lines", "crossed", "zigzag", "dots", "solid"]}, "to_shape": {"type": "string", "enum": ["box", "circle", "triangle", "star"]},
                 "points": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
                 "texts": {"type": "array", "items": {"type": "string"}},
                 "bars": {"type": "array", "items": {"type": "object", "properties": {"label": {"type": "string"}, "value": {"type": "number"}}}},

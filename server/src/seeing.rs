@@ -498,6 +498,53 @@ impl Engine {
     }
 
     /// The faces in a material at several moments.
+    /// How near each place of one picture is, from 0 to 1. None without the model.
+    pub fn nearness_in(&self, image: &Image) -> Result<Option<(usize, usize, Vec<f32>)>> {
+        if !self.has_model(DEPTH) {
+            return Ok(None);
+        }
+        let eye = Eye::open(self, Kind::Depth)?;
+        let picture = Picture::of(image);
+        let (w, h) = eye.shape(picture.w, picture.h);
+        let seen = eye.see(&picture, &Arc::new(ThreadPool::with_num_threads(4)))?;
+        Ok(Some((w, h, Scale::default().apply(&seen.map))))
+    }
+
+    /// Who is in one picture: its width, its height and how much of each pixel is a person. None
+    /// without the model, or when nobody is there. In a group each person is small, and the model
+    /// sees heads without bodies: so it looks again at everyone from close by.
+    pub fn person_in(&self, image: &Image, faces: &[Face]) -> Result<Option<(usize, usize, Vec<f32>)>> {
+        if !self.has_model(PERSON) {
+            return Ok(None);
+        }
+        let eye = Eye::open(self, Kind::People)?;
+        let picture = Picture::of(image);
+        let (w, h) = eye.shape(picture.w, picture.h);
+        let pool = Arc::new(ThreadPool::with_num_threads(4));
+        let seen = eye.see(&picture, &pool)?;
+        let mut map = agree(&seen.map, w, h, &[&seen.sure]);
+        for [left, top, wide, high] in faces.iter().take(12).filter_map(|f| around(f, image.w, image.h)) {
+            let mut part = Image::new(wide, high);
+            for (y, row) in part.px.chunks_exact_mut(wide * 4).enumerate() {
+                let from = ((top + y) * image.w + left) * 4;
+                row.copy_from_slice(&image.px[from..from + wide * 4]);
+            }
+            let picture = Picture::of(&part);
+            let (pw, ph) = eye.shape(picture.w, picture.h);
+            let seen = eye.see(&picture, &pool)?;
+            let close = agree(&seen.map, pw, ph, &[&seen.sure]);
+            for (i, v) in map.iter_mut().enumerate() {
+                let (x, y) = (((i % w) as f64 + 0.5) / w as f64 * image.w as f64 - left as f64, ((i / w) as f64 + 0.5) / h as f64 * image.h as f64 - top as f64);
+                if x >= 0.0 && y >= 0.0 && x < wide as f64 && y < high as f64 {
+                    let (x, y) = ((x / wide as f64 * pw as f64) as usize, (y / high as f64 * ph as f64) as usize);
+                    *v = v.max(close[y.min(ph - 1) * pw + x.min(pw - 1)]);
+                }
+            }
+        }
+        let much = map.iter().sum::<f32>() / map.len().max(1) as f32;
+        Ok((much > 0.02).then_some((w, h, map)))
+    }
+
     pub fn faces_in(&self, item: u64, moments: &[f64]) -> Result<Vec<Vec<Face>>> {
         let (project, provider) = self.snapshot();
         let long = project.source_size(ItemId(item)).map_or(1920, |(w, h)| w.max(h)).max(1);
@@ -574,6 +621,17 @@ pub fn faces(image: &Image) -> Result<Vec<Face>> {
     Ok(kept)
 }
 
+/// The part of a picture to look at for one person: the face with its hair, shoulders and chest, as
+/// left, top, width and height in pixels. None when that is nearly the whole picture anyway.
+fn around(face: &Face, w: usize, h: usize) -> Option<[usize; 4]> {
+    let (across, down) = (face.width * w as f64, face.height * h as f64);
+    let (x, y) = (face.x * w as f64, face.y * h as f64);
+    let (left, right) = ((x - across * 1.7).max(0.0), (x + across * 1.7).min(w as f64));
+    let (top, bottom) = ((y - down * 1.2).max(0.0), (y + down * 2.2).min(h as f64));
+    let (wide, high) = ((right - left) as usize, (bottom - top) as usize);
+    (wide >= 24 && high >= 24 && wide * high * 10 < w * h * 6).then_some([left as usize, top as usize, wide, high])
+}
+
 fn overlap(a: &Face, b: &Face) -> f64 {
     let along = |a: f64, aw: f64, b: f64, bw: f64| ((a + aw / 2.0).min(b + bw / 2.0) - (a - aw / 2.0).max(b - bw / 2.0)).max(0.0);
     let both = along(a.x, a.width, b.x, b.width) * along(a.y, a.height, b.y, b.height);
@@ -595,6 +653,16 @@ pub fn folder(data: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn it_looks_closely_at_small_people_only() {
+        let face = |x: f64, y: f64, size: f64| Face { x, y, width: size, height: size, sure: 1.0 };
+        assert_eq!(around(&face(0.5, 0.4, 0.1), 1000, 1000), Some([330, 280, 340, 340]));
+        // at the edge of the picture, only what is there
+        let [left, top, wide, high] = around(&face(0.02, 0.97, 0.1), 1000, 1000).unwrap();
+        assert!(left == 0 && left + wide <= 1000 && top + high <= 1000);
+        assert_eq!(around(&face(0.5, 0.5, 0.5), 1000, 1000), None, "a portrait is close enough");
+    }
 
     #[test]
     fn sizes_suit_the_models() {

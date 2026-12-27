@@ -652,6 +652,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) -> bool {
         "depth_haze" => people::depth_haze(img, e, cx),
         "depth_parallax" => people::depth_parallax(img, e, cx),
         "light_wrap" => people::light_wrap(img, e, cx),
+        "pencil_drawing" => prints::pencil_drawing(img, e, cx),
         "halation" => film::halation(img, e, cx),
         "film_density" => film::film_density(img, e, cx),
         "film_grain" => film::film_grain(img, e, cx),
