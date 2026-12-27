@@ -182,6 +182,9 @@ pub struct Wanted {
     /// Other colours, in the order background, letters, accent, second, third. Fewer is fine.
     #[serde(default)]
     colors: Vec<String>,
+    /// Other fonts, for titles and for the rest. One is enough.
+    #[serde(default)]
+    fonts: Vec<String>,
     /// The project's pictures, filled in by the server.
     #[serde(skip)]
     pub folder: PathBuf,
@@ -194,6 +197,11 @@ impl Wanted {
         for (own, wanted) in theme.colors.iter_mut().zip(&self.colors) {
             if !wanted.trim().is_empty() {
                 *own = hex(wanted).ok_or_else(|| refuse("Write the colours like #ffd400"))?;
+            }
+        }
+        for (own, wanted) in [&mut theme.heading, &mut theme.body].into_iter().zip(&self.fonts) {
+            if !wanted.trim().is_empty() {
+                *own = family(wanted).ok_or_else(|| refuse(&format!("v-frames has no font {wanted}. The themes in find_themes name their fonts, and there are also {}", assets::MORE_FONTS.join(", "))))?;
             }
         }
         Ok(theme)
@@ -215,6 +223,24 @@ impl Wanted {
         let added = materials::import(s, &path, Kind::Image).map_err(|e| EngineError::Other(e.message))?;
         added["item"].as_u64().ok_or_else(|| refuse("The picture could not be added"))
     }
+}
+
+/// A font by its name, however it is written.
+fn family(wanted: &str) -> Option<&'static str> {
+    let short = |name: &str| name.split_whitespace().collect::<String>().to_lowercase();
+    let own = THEMES.iter().flat_map(|t| [t.heading, t.body]);
+    assets::MORE_FONTS.iter().copied().chain(own).find(|name| short(name) == short(wanted))
+}
+
+/// The five colours that move, from a gradient. Its two ends come first: they are what people see in
+/// it, and what lies between them appears by itself where they meet.
+fn five(colors: &[String]) -> [Rgb; 5] {
+    let all: Vec<Rgb> = colors.iter().filter_map(|c| hex(c)).collect();
+    let along = |at: f64| {
+        let at = at * all.len().saturating_sub(1) as f64;
+        all.get(at.floor() as usize).zip(all.get(at.ceil() as usize)).map_or([0; 3], |(a, b)| mix(*a, *b, at.fract()))
+    };
+    if all.len() < 3 { [0.0, 1.0, 0.0, 1.0, 0.5].map(along) } else { [0.0, 1.0, 0.5, 0.25, 0.75].map(along) }
 }
 
 /// The lowest track that has nothing above it from `start` for `seconds`.
@@ -263,7 +289,22 @@ impl Background {
         let (stage, theme) = (Stage::of(s)?, self.wanted.theme()?);
         let wanted = self.background.as_deref().unwrap_or(theme.background);
         let track = above(s, self.when.start, self.when.seconds)?;
-        let [ground, _, a, b, c] = theme.colors;
+        let [ground, letters, a, b, c] = theme.colors;
+        if let Some(name) = wanted.strip_prefix("grad:") {
+            let gradient = assets::gradient(name).ok_or_else(|| refuse(&format!("There is no gradient {name}. Look for one with find_graphics, with words such as: blue purple")))?;
+            let colors = five(&gradient.colors);
+            let matte = s.execute("file.newColorMatte", json!({"color": css(colors[0]), "seconds": self.when.seconds}))?["item"].clone();
+            let clip = lay(s, &matte, &track, self.when.start, self.when.seconds)?;
+            s.execute("effects.apply", json!({"clips": [clip], "effect": "moving_background"}))?;
+            let mut values = vec![("pattern", json!("Mesh Gradient")), ("amount", json!(65)), ("seed", json!(theme.number))];
+            let names = ["color1", "color2", "color3", "color4", "color5"];
+            values.extend(names.into_iter().zip(colors).map(|(name, color)| (name, json!(css(color)))));
+            set(s, clip, "moving_background", &values)?;
+            // words may lie anywhere on it, so they must be seen on its hardest place
+            let least = |on: Rgb| colors.iter().map(|c| contrast(on, *c)).fold(f64::MAX, f64::min);
+            let best = [letters, [255; 3], [17; 3]].into_iter().max_by(|a, b| least(*a).total_cmp(&least(*b))).unwrap_or(letters);
+            return Ok(json!({"clip": clip, "theme": theme.name, "background": wanted, "track": track, "letters": css(best), "easyToRead": least(best) >= 4.5}));
+        }
         if let Some((kind, strength)) = pattern(wanted) {
             let matte = s.execute("file.newColorMatte", json!({"color": css(ground), "seconds": self.when.seconds}))?["item"].clone();
             let clip = lay(s, &matte, &track, self.when.start, self.when.seconds)?;
@@ -371,6 +412,7 @@ struct Block {
 
 impl Block {
     fn fit(text: &str, font: &'static str, heading: bool, room: Rect, most: f64) -> Self {
+        let font = assets::suited(font, text, heading);
         let style = if heading { assets::heavy(font) } else { "Regular" };
         // these are drawn as capitals; some have no small letters worth showing
         let text = if heading && ["Anton", "Bebas Neue", "Monoton", "Cinzel", "Archivo Black"].contains(&font) { text.to_uppercase() } else { text.to_string() };
@@ -648,6 +690,11 @@ impl Painter<'_> {
                 let kind = if let Some(ParamValue::Choice(kind)) = value("pattern") { patterns().get(kind as usize).copied().unwrap_or("") } else { "" };
                 let ground = if let Some(ParamValue::Color(c)) = value("color1") { [c[0], c[1], c[2]].map(|v| (v * 255.0).round() as u8) } else { [0, 0, 0] };
                 let faint = matches!(value("amount"), Some(ParamValue::Float(much)) if much <= 26.0) && !["Swirl", "Stripes", "Tiles", "Checks", "Sunburst"].contains(&kind);
+                // a gradient that is chosen for its letters needs nothing between them
+                let shades = ["color1", "color2", "color3", "color4", "color5"].map(|id| if let Some(ParamValue::Color(c)) = value(id) { [c[0], c[1], c[2]].map(|v| (v * 255.0).round() as u8) } else { ground });
+                if kind == "Mesh Gradient" && shades.iter().all(|shade| contrast(letters, *shade) >= 4.5) {
+                    return Ok(false);
+                }
                 let quiet = ["Plain", "Ruled Paper", "Scan Lines", "Grid", "Line Waves", "Stars", "Light Rays"].contains(&kind);
                 !(quiet || faint) || contrast(letters, ground) < 4.5
             }
@@ -1266,6 +1313,44 @@ mod tests {
             })
             .collect();
         assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn every_font_is_there_and_hindi_gets_one_that_has_its_letters() {
+        assets::fonts();
+        let wide = |family: &str, text: &str| filmcraft_text::measure(text, &TextStyle { family: family.into(), style: assets::heavy(family).into(), size: 100.0, ..TextStyle::default() });
+        let unknown = wide("No Such Font", "Handgloves 123");
+        for name in assets::MORE_FONTS {
+            assert!((wide(name, "Handgloves 123") - unknown).abs() > 1.0, "{name} isn't drawn");
+            assert_eq!(family(&name.to_lowercase()), Some(*name));
+        }
+        for t in THEMES.iter() {
+            for (font, heading) in [(t.heading, true), (t.body, false)] {
+                assert_eq!(assets::suited(font, "Big sale", heading), font, "English keeps the theme's font");
+                let hindi = assets::suited(font, "बड़ी सेल", heading);
+                assert!(["Baloo 2", "Poppins", "Kalam", "Khand", "Tiro Devanagari Hindi", "Yatra One"].contains(&hindi), "{}: {hindi}", t.name);
+            }
+        }
+    }
+
+    #[test]
+    fn a_gradient_is_found_by_its_colors_and_moves_behind_the_words() {
+        let found = assets::gradients("blue purple", 8);
+        assert!(found.len() == 8 && found.iter().all(|g| assets::gradient(g["name"].as_str().unwrap().strip_prefix("grad:").unwrap()).is_some()));
+        assert!(assets::gradients("qqqq", 8).is_empty());
+        let mut s = video(320, 180);
+        let done = made(&mut s, json!({"recipe": "theme_background", "theme": "Minimalism", "seconds": 3, "background": "grad:Omolon"})).unwrap();
+        assert_eq!(done["letters"], "#ffffff", "white can be read on dark blue: {done}");
+        // both ends of the gradient can be seen
+        assert_eq!(five(&["#ff0000".into(), "#0000ff".into()])[..2], [[255, 0, 0], [0, 0, 255]]);
+        assert_eq!(five(&["#ff0000".into(), "#00ff00".into(), "#0000ff".into()])[..3], [[255, 0, 0], [0, 0, 255], [0, 255, 0]]);
+        for (request, why) in [
+            (json!({"recipe": "theme_background", "theme": "Minimalism", "seconds": 3, "background": "grad:Nowhere"}), "find_graphics"),
+            (json!({"recipe": "theme_background", "theme": "Minimalism", "seconds": 3, "fonts": ["Comic Sans"]}), "no font"),
+        ] {
+            let e = made(&mut s, request).unwrap_err();
+            assert!(e.contains(why), "{e}");
+        }
     }
 
     #[test]

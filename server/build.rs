@@ -31,7 +31,7 @@ fn assets() -> String {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
     println!("cargo:rerun-if-changed={}", folder.display());
     let mut files = Vec::new();
-    for sub in ["art", "fonts", "icons", "solid", "textures"] {
+    for sub in ["art", "fonts", "gradients", "icons", "solid", "textures"] {
         println!("cargo:rerun-if-changed={}", folder.join(sub).display());
         for entry in fs::read_dir(folder.join(sub)).expect("the design materials are there").flatten() {
             let name = entry.file_name().to_string_lossy().to_string();

@@ -49,11 +49,12 @@ Places to begin. The person's own words come first; search them with `find_theme
 
 1. Search with `find_themes`, using the person's own words. If they named one style, take it. If they only described a mood, name the two best and say which one you take and why.
 2. Keep one theme for the whole video. Give the brand's own colours in `colors` when there are any.
-3. For a scene without footage, add recipe `theme_background` first, then the graphics on it. Leave it out over footage.
+3. For a scene without footage, add recipe `theme_background` first, then the graphics on it. Leave it out over footage. For colours that flow, give it a gradient from `find_graphics`, found with words such as "warm sunset"; its answer names the `letters` that can be read on it.
 4. Use recipe `theme_graphic` for every title, card, list, quote, number, chat, name banner and end card. One idea for each scene, at most eight words in a title and four cards.
-5. Look for icons with `find_graphics`. Keep to the theme's own set, so they match. Recipe `theme_icon` adds one on its own.
-6. Add recipe `theme_transitions` when the order of the shots is final.
-7. Add recipe `theme_finish` last. Some themes are clean and have none.
+5. Special letters, only for titles, go in `fonts`: "League Script" for a wedding, always large because its lines are thin, "Knewave" for a sale, "Ostrich Sans" for tall capitals. For Hindi: "Kalam" by hand, "Khand" narrow and strong, "Tiro Devanagari Hindi" elegant, "Yatra One" for a festival. The first three have no ₹ sign.
+6. Look for icons with `find_graphics`. Keep to the theme's own set, so they match. Recipe `theme_icon` adds one on its own.
+7. Add recipe `theme_transitions` when the order of the shots is final.
+8. Add recipe `theme_finish` last. Some themes are clean and have none.
 
 ## How the other skills use the theme
 
@@ -93,7 +94,7 @@ Choose the theme first. Then every other skill takes its colours and fonts from 
 
 ## Limits today
 
-A theme changes graphics, not footage. Its fonts have Latin letters; other scripts fall back to a plain font, so `look` at them. The drawings in recipes `sketch` and `sketch_photo` don't take a theme by themselves: give them its colours.
+A theme changes graphics, not footage. Hindi and Marathi get a fitting font by themselves. Other Indian scripts, Arabic or Chinese fall back to a plain font, so `look` at them. The drawings in recipes `sketch` and `sketch_photo` don't take a theme by themselves: give them its colours.
 
 ## Done when
 

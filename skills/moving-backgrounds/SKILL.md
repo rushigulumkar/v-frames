@@ -71,7 +71,7 @@ The text is the first thing seen at every moment, and the join of the loop can't
 - [F87 Seamless loops](../f87-loops/SKILL.md)
 - [F15 Texture overlays](../f15-texture-overlays/SKILL.md)
 - [Confetti, snow and sparks](../particles/SKILL.md)
-- [Design themes](../themes/SKILL.md)
+- [Design themes](../themes/SKILL.md): also for ready gradients that move
 - [Audiogram](../audiogram/SKILL.md)
 - [Countdown timer](../countdown-timer/SKILL.md)
 - [Customer quote video](../testimonial-video/SKILL.md)

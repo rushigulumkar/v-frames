@@ -149,6 +149,8 @@ v-frames stands on other people's work. Thank you to all of them.
 | [Next.js](https://nextjs.org), [React](https://react.dev) | The web app | MIT |
 | [TypeScript](https://www.typescriptlang.org) | The web app's language | Apache-2.0 |
 
+The icons, fonts, gradients, surfaces and paintings of the design themes, with where each comes from and its licence, are listed in [server/assets/SOURCES.md](server/assets/SOURCES.md).
+
 The way the hand-drawn shapes are made comes from [rough](https://github.com/rough-stuff/rough) by Preet Shihn, MIT. v-frames uses its method, not its code.
 
 These bring smaller libraries of their own. [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) names every one with its version, link and licence text, and the fonts and data that FilmCraft carries. A check refuses a new library whose licence doesn't fit.

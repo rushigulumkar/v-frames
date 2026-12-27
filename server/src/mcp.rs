@@ -281,7 +281,7 @@ impl Tools {
             "find_graphics" => {
                 let wanted: Words = read(args)?;
                 let icons = assets::search(&wanted.words, wanted.set.as_deref(), 24);
-                text(&json!({"icons": icons, "sets": assets::sets().collect::<Vec<_>>(), "patterns": themes::patterns(), "surfaces": assets::surfaces().iter().map(|s| format!("tex:{s}")).collect::<Vec<_>>(), "paintings": assets::paintings()}))
+                text(&json!({"icons": icons, "sets": assets::sets().collect::<Vec<_>>(), "patterns": themes::patterns(), "surfaces": assets::surfaces().iter().map(|s| format!("tex:{s}")).collect::<Vec<_>>(), "paintings": assets::paintings(), "gradients": assets::gradients(&wanted.words, 8)}))
             }
             "find_matches" => text(&engine.matches_of(read::<ClipOf>(args)?.clip).await?),
             "save_look" => {
@@ -729,8 +729,8 @@ split_music {clips} takes a song apart into drums, bass, melody and vocals, each
 on_surface {clip: the footage, item: a picture or video, corners: [[across,down],...] of the flat surface in the video from 0 to 1, always top left, top right, bottom right, bottom left, second: when the corners are there} puts the material on a screen, page, sign or wall and follows it with its perspective, and needs no download. Look at that second first and mark the corners exactly. `lostAt` in its answer is where it lost the surface. \
 white_balance {clips,second,area} makes a spot that should be white or grey neutral, at any strength, and gives all the clips the same correction; controller {clips} adds one empty clip above them that they all follow: change or keyframe its motion, and the clips move, turn and grow together around its middle, each keeping its own movement. release_controller {clips} lets them go again. \
 Saved with save_look: look {clips, name} gives clips a saved look; saved_title {name, start, texts} adds a saved title with other words. \
-Design themes give a whole video one style; find_themes names them, and read_skill themes explains how to use them. All take {theme, colors: up to five instead of the theme's own, in the order background, letters, accent, second, third}: \
-theme_background {start, seconds, background: a pattern, tex: or art: name from find_graphics instead of the theme's own} makes a moving background on the lowest free track, so add it before what stands on it; \
+Design themes give a whole video one style; find_themes names them, and read_skill themes explains how to use them. All take {theme, colors: up to five instead of the theme's own, in the order background, letters, accent, second, third, fonts: [titles, the rest] instead of the theme's own}. Hindi and Marathi get a fitting font by themselves. Besides the themes' fonts there are Kalam (handwriting), Khand (narrow), Tiro Devanagari Hindi (elegant) and Yatra One (festive), also for Hindi, and League Script (wedding), Knewave (brush) and Ostrich Sans (tall capitals), which have no ₹: \
+theme_background {start, seconds, background: a pattern, tex:, art: or grad: name from find_graphics instead of the theme's own} makes a moving background on the lowest free track, so add it before what stands on it; \
 theme_graphic {kind: title|card|cards|quote|number|banner|list|chat|window|end, title, text, icon, cards: [{title,text,icon},...] for cards, list and chat, and one with the button's words for end, start, seconds, area}; \
 theme_icon {icon, at: [across,down], size as a part of the shorter side, color, start, seconds}; theme_transitions {clips, frames} puts the theme's transitions on the cuts; \
 theme_finish {start, seconds, percent} adds grain, tape, dots or whatever the theme has over the whole picture. Add it last. \
@@ -752,7 +752,7 @@ While get_project says pictureLocked, footage can't be cut, moved, added or remo
                 "bars": {"type": "array", "items": {"type": "object", "properties": {"label": {"type": "string"}, "value": {"type": "number"}}}},
                 "clips": {"type": "array", "items": {"type": "integer"}}, "items": {"type": "array", "items": {"type": "integer"}},
                 "cards": {"type": "array", "items": {"type": "object", "properties": {"title": {"type": "string"}, "text": {"type": "string"}, "icon": {"type": "string"}}}},
-                "colors": {"type": "array", "items": {"type": "string"}},
+                "colors": {"type": "array", "items": {"type": "string"}}, "fonts": {"type": "array", "maxItems": 2, "items": {"type": "string"}},
                 "shift": {"type": "array", "items": {"type": "number"}}, "at": {"type": "array", "items": {"type": "number"}}, "then": {"type": "array", "items": {"type": "number"}},
                 "corners": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "array", "items": {"type": "number"}}},
                 "sound": {"type": "string", "enum": ["whoosh", "pop", "click", "hit", "riser", "ding"]}})),
@@ -824,8 +824,8 @@ Use two to four plain words. If nothing fits, search the library in `next` with 
             json!({"clip": {"type": "integer"}}), &["clip"], false),
         tool("find_themes", "The 215 design themes, such as glassmorphism, bento grid, neubrutalism, cyberpunk, VHS or art deco. With words: the six that suit best, each with its colours, fonts, movement and transitions. Without: the names of all. Use it when the person names or describes a style.",
             json!({"words": {"type": "string", "description": "A style, mood or subject, such as: modern tech"}}), &[], false),
-        tool("find_graphics", "Search 13,000 icons and small pictures, and list the patterns, surfaces and paintings for backgrounds. All may be used in any video. Use what it finds in the recipes theme_icon, theme_graphic and theme_background.",
-            json!({"words": {"type": "string", "description": "In English, such as: rocket"}, "set": {"type": "string", "enum": assets::sets().collect::<Vec<_>>(), "description": "Only from this set"}}), &["words"], false),
+        tool("find_graphics", "Search 13,000 icons and small pictures, and list the patterns, surfaces, paintings and the gradients that suit the words, for backgrounds. All may be used in any video. Use what it finds in the recipes theme_icon, theme_graphic and theme_background.",
+            json!({"words": {"type": "string", "description": "In English, such as: rocket. For gradients, colours or a mood: blue purple"}, "set": {"type": "string", "enum": assets::sets().collect::<Vec<_>>(), "description": "Only from this set"}}), &["words"], false),
     ]
 }
 

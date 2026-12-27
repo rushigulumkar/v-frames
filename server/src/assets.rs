@@ -1,4 +1,4 @@
-//! The design materials that come with v-frames: icons, fonts, surfaces and paintings. All of them
+//! The design materials that come with v-frames: icons, fonts, gradients, surfaces and paintings. All of them
 //! may be used in any video. Where each comes from: `assets/SOURCES.md`.
 
 use std::collections::{BTreeMap, HashMap};
@@ -31,9 +31,11 @@ fn names(folder: &'static str, ending: &'static str) -> impl Iterator<Item = &'s
 pub fn fonts() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
-        for name in names("fonts", ".ttf") {
-            if let Some(data) = file(&format!("fonts/{name}.ttf")) {
-                filmcraft_text::fonts::add_font_data(data.to_vec());
+        for ending in [".ttf", ".otf"] {
+            for name in names("fonts", ending) {
+                if let Some(data) = file(&format!("fonts/{name}{ending}")) {
+                    filmcraft_text::fonts::add_font_data(data.to_vec());
+                }
             }
         }
     });
@@ -44,6 +46,95 @@ pub fn fonts() {
 pub fn heavy(family: &str) -> &'static str {
     let short: String = family.split_whitespace().collect();
     if family == "Inter" || names("fonts", "-Bold.ttf").any(|n| n == short) { "Bold" } else { "Regular" }
+}
+
+/// Fonts that no theme has by itself: for Hindi and Marathi, and for special titles.
+pub const MORE_FONTS: &[&str] = &["Kalam", "Khand", "Tiro Devanagari Hindi", "Yatra One", "League Script", "Knewave", "Ostrich Sans"];
+
+/// Whether a text has letters of Hindi, Marathi or Nepali.
+fn devanagari(text: &str) -> bool {
+    text.chars().any(|c| ('\u{900}'..='\u{97f}').contains(&c))
+}
+
+/// The font itself, or for Hindi and Marathi one of the same character that has their letters.
+pub fn suited(font: &'static str, text: &str, heading: bool) -> &'static str {
+    const HAVE: &[&str] = &["Baloo 2", "Poppins", "Kalam", "Khand", "Tiro Devanagari Hindi", "Yatra One"];
+    const BY_HAND: &[&str] = &["Caveat", "Gaegu", "Permanent Marker", "Special Elite", "League Script", "Knewave"];
+    const SERIF: &[&str] = &["Playfair", "Playfair Display", "Cormorant", "Fraunces", "Newsreader", "Instrument Serif", "Cinzel", "UnifrakturCook"];
+    const TIGHT: &[&str] = &["Anton", "Bebas Neue", "Archivo Black", "Ostrich Sans", "Oxanium", "Chakra Petch", "Michroma", "Audiowide", "Press Start 2P", "VT323", "JetBrains Mono", "Rubik Glitch"];
+    const FESTIVE: &[&str] = &["Righteous", "Limelight", "Monoton", "Poiret One"];
+    match font {
+        _ if !devanagari(text) || HAVE.contains(&font) => font,
+        _ if BY_HAND.contains(&font) => "Kalam",
+        _ if SERIF.contains(&font) => "Tiro Devanagari Hindi",
+        _ if TIGHT.contains(&font) => "Khand",
+        _ if FESTIVE.contains(&font) && heading => "Yatra One",
+        "Fredoka" | "Nunito" => "Baloo 2",
+        _ => "Poppins",
+    }
+}
+
+/// Colours that flow into one another.
+#[derive(Deserialize)]
+pub struct Gradient {
+    pub name: String,
+    from: String,
+    pub colors: Vec<String>,
+}
+
+static GRADIENTS: LazyLock<Vec<Gradient>> = LazyLock::new(|| file("gradients/gradients.json").and_then(|f| serde_json::from_slice(f).ok()).unwrap_or_default());
+
+pub fn gradient(name: &str) -> Option<&'static Gradient> {
+    GRADIENTS.iter().find(|g| g.name.eq_ignore_ascii_case(name.trim()))
+}
+
+/// The gradients that suit these words, by their name and their colours: "blue purple", "sunset".
+pub fn gradients(words: &str, most: usize) -> Vec<Value> {
+    let words = plain(words);
+    let mut found: Vec<(f64, &Gradient)> = GRADIENTS
+        .iter()
+        .map(|g| {
+            let name = plain(&g.name);
+            let fit = words.iter().map(|w| {
+                let colored = g.colors.iter().filter(|c| is_called(c, w)).count() as f64 / g.colors.len() as f64;
+                if name.contains(w) { 2.0 } else { colored }
+            });
+            (fit.sum(), g)
+        })
+        .filter(|(fit, _)| *fit > 0.0)
+        .collect();
+    found.sort_by(|a, b| b.0.total_cmp(&a.0));
+    found.into_iter().take(most).map(|(_, g)| json!({"name": format!("grad:{}", g.name), "colors": g.colors})).collect()
+}
+
+/// Whether people would call a colour like #ff8800 by this word.
+fn is_called(color: &str, word: &str) -> bool {
+    let part = |i: usize| color.get(i..i + 2).and_then(|v| u8::from_str_radix(v, 16).ok()).map_or(0.0, |v| f64::from(v) / 255.0);
+    let (r, g, b) = (part(1), part(3), part(5));
+    let (high, low) = (r.max(g).max(b), r.min(g).min(b));
+    let (span, light) = (high - low, (high + low) / 2.0);
+    let hue = if span <= 0.0 { 0.0 } else if high == r { 60.0 * ((g - b) / span).rem_euclid(6.0) } else if high == g { 60.0 * ((b - r) / span + 2.0) } else { 60.0 * ((r - g) / span + 4.0) };
+    let colored = span > 0.15;
+    let within = |from: f64, to: f64| colored && (from..to).contains(&hue);
+    match word {
+        "dark" => light < 0.25,
+        "light" | "pastel" | "soft" => light > 0.75,
+        "white" => light > 0.93,
+        "black" => light < 0.1,
+        "grey" | "gray" | "silver" => !colored && (0.1..0.93).contains(&light),
+        "red" => light < 0.8 && (within(345.0, 361.0) || within(0.0, 14.0)),
+        "orange" => within(14.0, 42.0),
+        "yellow" => within(42.0, 68.0),
+        "gold" | "golden" => within(35.0, 55.0) && light < 0.7,
+        "green" => within(68.0, 165.0),
+        "turquoise" | "teal" | "cyan" => within(160.0, 195.0),
+        "blue" => within(190.0, 252.0),
+        "purple" | "violet" => within(252.0, 295.0),
+        "pink" | "magenta" => within(295.0, 345.0) || light > 0.75 && (within(345.0, 361.0) || within(0.0, 12.0)),
+        "warm" => within(0.0, 60.0) || within(330.0, 361.0),
+        "cool" | "cold" => within(165.0, 270.0),
+        _ => false,
+    }
 }
 
 #[derive(Deserialize)]
@@ -262,6 +353,7 @@ pub fn source(name: &str) -> Source {
             (format!("{}, {by}. The Cleveland Museum of Art, {}", part("title"), part("page")), "CC0")
         }
         "tex" => (format!("The surface “{short}”, from ambientCG"), "CC0"),
+        "grad" => (format!("The gradient “{short}”, from {}", gradient(short).map_or("uiGradients", |g| &g.from)), "MIT"),
         "solid" => ("3dicons".into(), "CC0"),
         "people" => ("Open Peeps and Notionists".into(), "CC0"),
         "line" => ("Lucide icons".into(), "ISC"),
