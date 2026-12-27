@@ -172,7 +172,7 @@ fn devanagari(c: char) -> bool {
     ('\u{900}'..='\u{97f}').contains(&c)
 }
 
-/// Names such as VisionWrapper are clearer as two words.
+/// Names such as VisionWrapper are clearer as two words, and without the w that nobody says.
 fn spoken(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 8);
     let mut before = ' ';
@@ -183,7 +183,19 @@ fn spoken(text: &str) -> String {
         out.push(c);
         before = c;
     }
-    out
+    let mut before = ' ';
+    let mut letters = out.chars().peekable();
+    let mut said = String::with_capacity(out.len());
+    while let Some(c) = letters.next() {
+        if !before.is_alphanumeric() && matches!((c, letters.peek()), ('W' | 'w', Some('r'))) {
+            letters.next();
+            said.push(if c == 'W' { 'R' } else { 'r' });
+        } else {
+            said.push(c);
+        }
+        before = c;
+    }
+    said
 }
 
 fn check(text: &str) -> Result<()> {
@@ -495,7 +507,8 @@ mod tests {
             assert!(check_letters(bad).is_err(), "{bad}");
         }
         assert!(check("").is_err() && check(&"क".repeat(5001)).is_err());
-        assert_eq!(spoken("VisionWrapper के साथ, YouTube पर, OTP"), "Vision Wrapper के साथ, You Tube पर, OTP");
+        assert_eq!(spoken("VisionWrapper के साथ, YouTube पर, OTP"), "Vision Rapper के साथ, You Tube पर, OTP");
+        assert_eq!(spoken("write, Wrong, WRAP, playwright, w"), "rite, Rong, WRAP, playwright, w");
     }
 
     #[test]
