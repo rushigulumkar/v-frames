@@ -431,14 +431,15 @@ pub async fn voice_over(engine: &Arc<Engine>, words: &str, voice: &str) -> Resul
     engine.notes().await?;
     let title: String = words.split_whitespace().take(5).collect::<Vec<_>>().join(" ");
     let path = engine.material_path(Kind::Voiceover, &format!("{} {title}.wav", voice::name(voice)))?;
-    let indian = crate::indian::find(voice);
-    match indian {
+    let made = match crate::indian::find(voice) {
         Some(person) => engine.speak_indian(words, person, &path).await?,
-        None => voice::speak(words, voice, &path).await?,
-    }
+        None => {
+            voice::speak(words, voice, &path).await?;
+            voice::source(voice)
+        }
+    };
     let added = engine.add_material(path, Kind::Voiceover).await?;
     let item = added["item"].as_u64().unwrap_or_default();
-    let made = indian.map_or_else(|| voice::source(voice), crate::indian::Voice::source);
     engine.change_notes(move |n| Ok(drop(n.sources.insert(item, made)))).await?;
     Ok(added)
 }
@@ -811,7 +812,7 @@ While get_project says pictureLocked, footage can't be cut, moved, added or remo
         tool("speech_to_text", "Listen to materials with speech and write down every word with its time. Waits until it is done and gives the sentences with their seconds in the file.",
             json!({"items": {"type": "array", "items": {"type": "integer"}}, "language": {"type": "string", "description": "A code such as en, hi or mr. Leave it out to find it out."}}), &["items"], true),
         tool("make_voiceover", "Speak a text with a computer voice and add it to the voiceovers. It isn't on the timeline yet: use the recipe place. Only with a script the person wrote or approved.",
-            json!({"text": {"type": "string"}, "voice": {"type": "string", "enum": voice::list(true)["voices"].as_array().into_iter().flatten().map(|v| v["id"].clone()).collect::<Vec<_>>(),
+            json!({"text": {"type": "string"}, "voice": {"type": "string", "enum": voice::list(json!({"ready": true}))["voices"].as_array().into_iter().flatten().map(|v| v["id"].clone()).collect::<Vec<_>>(),
                 "description": "The names that end in _hindi, _marathi and _hinglish speak that; the same ten people speak all three. For them write Hindi and Marathi words in their own letters and English words in English letters: आपका brand. Write a name or brand as it sounds if it comes out wrong. The others speak English, except daan (Dutch), estelle (French), giovanni (Italian) and lola (Spanish)"}}), &["text", "voice"], true),
         tool("make_sound", "Make instrumental music, a sound effect or the ambience of a place from words, on this computer, and add it to the materials. It takes about a minute, so make only what the plan needs, one at a time. \
 It isn't on the timeline yet: use the recipe place. For a plain whoosh, pop, click, hit, riser or ding, the recipe sound_effect is ready at once.",

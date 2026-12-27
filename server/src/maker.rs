@@ -142,41 +142,61 @@ struct Running {
     used: Instant,
 }
 
+/// The programs that fill the graphics card. Only one of them is loaded at a time.
+#[derive(Default)]
+pub struct Card {
+    sounds: Option<Running>,
+    pub voice: Option<crate::indian::Speaker>,
+}
+
+impl Card {
+    pub async fn stop(&mut self) {
+        if let Some(mut r) = self.sounds.take() {
+            // wait for its end: only then is the graphics memory free
+            let _ = r.child.kill().await;
+        }
+        if let Some(speaker) = self.voice.take() {
+            speaker.stop().await;
+        }
+    }
+}
+
 /// Whoever holds the lock has the graphics card.
 #[derive(Default)]
-pub struct Maker(Mutex<Option<Running>>);
+pub struct Maker(Mutex<Card>);
 
 impl Maker {
+    /// Wait for the graphics card.
+    pub async fn hold(&self) -> MutexGuard<'_, Card> {
+        self.0.lock().await
+    }
+
     /// Free the graphics card for an export, which has begun by the time the guard is dropped.
     pub async fn give_way(&self) -> Result<impl Drop + '_> {
-        let mut running = self.0.try_lock().map_err(|_| AppError::busy("A sound is being made, and it needs the graphics card. Export when it is ready."))?;
-        stop(&mut running).await;
-        Ok(running)
+        let mut card = self.0.try_lock().map_err(|_| AppError::busy("A sound or a voiceover is being made, and it needs the graphics card. Export when it is ready."))?;
+        card.stop().await;
+        Ok(card)
     }
 
     /// Stop the program when nobody has needed it for a while.
     pub async fn rest(&self) {
-        if let Ok(mut running) = self.0.try_lock()
-            && running.as_ref().is_some_and(|r| r.used.elapsed() > REST_AFTER)
+        if let Ok(mut card) = self.0.try_lock()
+            && card.sounds.as_ref().map(|r| r.used).or(card.voice.as_ref().map(|s| s.used)).is_some_and(|used| used.elapsed() > REST_AFTER)
         {
-            stop(&mut running).await;
+            card.stop().await;
         }
     }
 
     /// v-frames is closing.
     pub fn close(&self) {
-        if let Ok(mut running) = self.0.try_lock()
-            && let Some(mut r) = running.take()
-        {
-            let _ = r.child.start_kill();
+        if let Ok(mut card) = self.0.try_lock() {
+            if let Some(r) = card.sounds.as_mut() {
+                let _ = r.child.start_kill();
+            }
+            if let Some(speaker) = card.voice.as_mut() {
+                speaker.end();
+            }
         }
-    }
-}
-
-async fn stop(running: &mut MutexGuard<'_, Option<Running>>) {
-    if let Some(mut r) = running.take() {
-        // wait for its end: only then is the graphics memory free
-        let _ = r.child.kill().await;
     }
 }
 
@@ -221,15 +241,18 @@ impl Engine {
             return Err(AppError::busy("An export is running, and it needs the graphics card. Make the sound when it is finished."));
         }
         // Taken out while it works: if the person stops waiting, this is dropped, and the work stops too.
-        let still_there = held.take().and_then(|mut r| r.child.try_wait().is_ok_and(|end| end.is_none()).then_some(r));
+        let still_there = held.sounds.take().and_then(|mut r| r.child.try_wait().is_ok_and(|end| end.is_none()).then_some(r));
         let mut running = match still_there {
             Some(running) => running,
-            None => start(&program, &folder).await?,
+            None => {
+                held.stop().await;
+                start(&program, &folder).await?
+            }
         };
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.subsec_nanos() ^ d.as_secs() as u32) >> 1;
         let answer = ask(&mut running, &folder, &wanted.request(seed)).await?;
         running.used = Instant::now();
-        *held = Some(running);
+        held.sounds = Some(running);
         drop(held);
 
         let sort = wanted.kind;

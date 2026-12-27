@@ -7,8 +7,8 @@ import { Action } from "./ui";
 
 interface Voices {
   ready: boolean;
-  /** Whether the Hindi, Marathi and Hinglish voices are on this computer. */
-  indian: boolean;
+  /** Hindi, Marathi and Hinglish: what is here, and what a download would bring. */
+  indian: { ready: boolean; model: string | null; best: string; gb: number; better: boolean };
   voices: { id: string; name: string; language: string; sounds?: string; credit: string | null; ready: boolean }[];
 }
 
@@ -30,7 +30,10 @@ export function Voice() {
   const [made, setMade] = useState<{ item: number; name: string } | null>(null);
 
   useEffect(() => {
-    get<Voices>("/api/voices").then(setList, fail);
+    get<Voices>("/api/voices").then((found) => {
+      setList(found);
+      if (found.indian.ready) setLanguage("hinglish");
+    }, fail);
   }, [fail]);
 
   if (!list) return <p>Loading voices…</p>;
@@ -66,9 +69,11 @@ export function Voice() {
           ))}
         </select>
       </label>
-      {indian && !list.indian && (
+      {indian && (!list.indian.ready || list.indian.better) && (
         <>
-          <p>Ten voices for Hindi, Marathi and Hinglish. They are free, run on this computer without the internet, and may be used in ads. The download takes up to 3 GB on the disk.</p>
+          <p>
+            {list.indian.ready ? "Better voices fit this computer" : "Ten voices for Hindi, Marathi and Hinglish"}: {list.indian.best}. They are free, run on this computer without the internet, and may be used in ads. They take about {list.indian.gb} GB on the disk, and the download can take an hour.
+          </p>
           <Action className="primary" onPress={download}>
             Download the Indian voices
           </Action>
@@ -108,7 +113,7 @@ export function Voice() {
         </a>
       )}
       <p className="hint">
-        Speech is made on this computer.{indian ? "" : " A voice you haven’t used before is downloaded first."} You may use it in any video, ads too
+        Speech is made on this computer.{indian ? (list.indian.model === "Maya 2 Native" ? " The first voiceover takes half a minute longer, and none can be made during an export." : "") : " A voice you haven’t used before is downloaded first."} You may use it in any video, ads too
         {voice.credit ? <>, with this line in the description: “{voice.credit}”</> : ""}.
       </p>
     </div>

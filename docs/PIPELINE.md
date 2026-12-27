@@ -91,11 +91,11 @@ A video whose picture can't be shown is refused, and the message says what to ch
 | `GET /api/items/{item}/waveform` | – | One byte for each 1/20 second, 0 to 255 |
 | `POST /api/notes/source` | `{item, source: {origin, licence, madeWithAi}}` | The notes. The check in stage 7 asks for this |
 
-**Voice** is made here too: English and a few European languages by Pocket TTS, and Hindi, Marathi and Hinglish by Mithi v2. Both are separate programs on this computer:
+**Voice** is made here too: English and a few European languages by Pocket TTS, and Hindi, Marathi and Hinglish by Maya 2 Native, or by Mithi v2 where there is no strong graphics card. They are separate programs on this computer. Maya 2 fills 5 GB of the card, so it follows the same rules as the sound maker below: one at a time, never during an export, and it is stopped after two quiet minutes:
 
 | Address | In | Out |
 | --- | --- | --- |
-| `GET /api/voices` | – | `{ready, indian, tool, voices: [{id, name, language, credit, ready}]}`; `indian` says whether the Hindi, Marathi and Hinglish voices are here. All of them may be used for business; `credit` is the line to give, or null |
+| `GET /api/voices` | – | `{ready, indian, tool, voices: [{id, name, language, credit, ready}]}`; `indian` is `{ready, model, best, gb, better}` for the Hindi, Marathi and Hinglish voices: what is here, and what a download would bring. All of them may be used for business; `credit` is the line to give, or null |
 | `POST /api/voices/speak` | `{text, voice, place?}`; up to 5000 characters | `{item, name, kind}`: a new WAV among the voiceovers |
 | `POST /api/voices/indian` | – | Downloads the Indian voices, then the same list as above |
 | `GET /api/items/{item}/voiceover` | – | The WAV file of a voiceover made or added here |

@@ -61,7 +61,7 @@ const MAX_CHARS: usize = 5000;
 static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 const TIME_LIMIT: Duration = Duration::from_secs(600);
 
-pub fn list(indian: bool) -> Value {
+pub fn list(indian: Value) -> Value {
     let ready = programs::find("pocket-tts").is_some();
     let mut voices: Vec<Value> = VOICES
         .iter()
@@ -70,7 +70,7 @@ pub fn list(indian: bool) -> Value {
             json!({"id": id, "name": name(id), "language": language, "credit": credit, "ready": ready})
         })
         .collect();
-    voices.extend(crate::indian::list(indian));
+    voices.extend(crate::indian::list(indian["ready"] == true));
     json!({"ready": ready, "indian": indian, "tool": "Pocket TTS", "voices": voices})
 }
 

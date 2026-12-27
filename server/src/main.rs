@@ -197,9 +197,11 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/items/{item}/shots", get(shots))
         .route("/api/items/{item}/lens", get(|State(app): App, Path(item): Path<u64>| async move { app.engine.lens(item).await.map(Json) }))
         // voice, sounds, words and captions
-        .route("/api/voices", get(|State(app): App| async move { Json(voice::list(app.engine.has_indian_voices())) }))
+        .route("/api/voices", get(|State(app): App| async move { Json(voice::list(app.engine.indian_voices().await)) }))
         .route("/api/voices/speak", post(speak))
-        .route("/api/voices/indian", post(|State(app): App| async move { app.engine.get_indian_voices().await.map(|()| Json(voice::list(true))) }))
+        .route("/api/voices/indian", post(|State(app): App| async move { app.engine.get_indian_voices().await?;
+            Ok::<_, AppError>(Json(voice::list(app.engine.indian_voices().await)))
+         }))
         .route("/api/items/{item}/voiceover", get(voiceover_file))
         .route("/api/sounds", get(|State(app): App| async move { Json(maker::describe(&app.engine)) }))
         .route("/api/sounds/make", post(make_sound))
