@@ -15,6 +15,7 @@ The viewer trusts the words, because they see who said them.
 
 - A written quote that is really theirs, with permission to use it.
 - With filmed customers, cut the interview instead (F85, F11).
+- People say: customer reviews with stars, what our clients say, feedback, rating.
 
 ## Look first
 
@@ -71,3 +72,4 @@ Quote, stars and person are exact and allowed, and everything can be read once w
 - [Moving backgrounds](../moving-backgrounds/SKILL.md)
 - [Ad versions for testing](../ad-versions/SKILL.md)
 - [Design themes](../themes/SKILL.md)
+- [Photo to pencil sketch](../photo-to-sketch/SKILL.md)

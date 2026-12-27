@@ -15,6 +15,7 @@ Afterwards the viewer can repeat the idea in one sentence.
 
 - Something is unknown, invisible or complicated.
 - Not to show a screen step by step (`product-demo`) and not to create excitement (`launch-video`).
+- People say: explain what our startup does, how it works, short animation about our service.
 
 ## Look first
 
@@ -72,3 +73,8 @@ One sentence, one comparison, one example and one next step, and nothing that se
 - [F36 Captions and subtitles](../f36-captions/SKILL.md)
 - [Graphics over a talking person](../graphics-over-speech/SKILL.md)
 - [Diagrams and flowcharts](../diagram-animation/SKILL.md)
+- [Design themes](../themes/SKILL.md)
+- [Formulas and graphs](../maths-animation/SKILL.md)
+- [Presentation as a video](../presentation-video/SKILL.md)
+- [Whiteboard drawing](../whiteboard-drawing/SKILL.md)
+- [Photo to pencil sketch](../photo-to-sketch/SKILL.md)

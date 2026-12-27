@@ -13,6 +13,7 @@ The viewer learns who is speaking, once, without losing the sentence.
 
 - First clear appearance of a speaker, and again after a long gap in long videos.
 - Not during the hook's first line in short videos, and not when the name is already on screen in another way.
+- People say: show who is speaking, name and job on screen.
 
 ## Look first
 
@@ -64,3 +65,5 @@ Name and role match the brief exactly, the banner belongs to the visible person,
 - [F39 Backing pills, glass cards and shadows](../f39-text-backing/SKILL.md)
 - [F42 End cards, watermarks and calls to action](../f42-end-cards-and-marks/SKILL.md)
 - [F43 Safe areas](../f43-safe-areas/SKILL.md)
+- [Customer quote video](../testimonial-video/SKILL.md)
+- [Design themes](../themes/SKILL.md)

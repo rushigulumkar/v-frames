@@ -15,6 +15,7 @@ Regular viewers feel at home, new viewers aren't kept waiting, and the last seco
 
 - A series or channel with a fixed look.
 - Not at the start of short vertical videos. The hook comes first there.
+- People say: intro for my YouTube channel, outro, subscribe screen, opening of every episode.
 
 ## Look first
 
@@ -69,3 +70,4 @@ The intro is under 5 seconds, sits on its sound, and nothing lies under the futu
 - [F74 Small sound effects](../f74-sound-effects/SKILL.md)
 - [F43 Safe areas](../f43-safe-areas/SKILL.md)
 - [Logo reveal](../logo-reveal/SKILL.md)
+- [Design themes](../themes/SKILL.md)

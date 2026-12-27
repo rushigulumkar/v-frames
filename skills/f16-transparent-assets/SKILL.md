@@ -65,3 +65,4 @@ Edges are clean on light and dark, sizes and colours match the original asset, a
 - [F68 Blend modes](../f68-blend-modes/SKILL.md)
 - [F70 Mask feather and edge choke](../f70-mask-edges/SKILL.md)
 - [F96 Licences, credits, AI labels and video details](../f96-rights-and-details/SKILL.md)
+- [Photo to pencil sketch](../photo-to-sketch/SKILL.md)

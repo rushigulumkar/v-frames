@@ -15,6 +15,7 @@ The viewer knows what is new, why it matters and where to get it.
 
 - One new thing with a name and a date.
 - Not for long explanations (`explainer-video`) and not for a price offer (`sale-promo`).
+- People say: announce our new app, teaser, coming soon, we are opening, new product reveal.
 
 ## Look first
 
@@ -71,3 +72,5 @@ The reveal sits on the beat, all facts have a source, and the last card can be c
 - [F74 Small sound effects](../f74-sound-effects/SKILL.md)
 - [Logo reveal](../logo-reveal/SKILL.md)
 - [Typed code and terminal scenes](../typed-code/SKILL.md)
+- [Design themes](../themes/SKILL.md)
+- [Sale and offer video](../sale-promo/SKILL.md)

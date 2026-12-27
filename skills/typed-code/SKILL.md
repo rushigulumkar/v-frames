@@ -15,6 +15,7 @@ The viewer reads the command, sees the answer and believes it.
 
 - The command or the code is the product, or the style is a computer screen.
 - Not for long listings. Show the 3 to 8 lines that matter.
+- People say: show code being typed, terminal, programming tutorial.
 
 ## Look first
 
@@ -70,3 +71,4 @@ A person could type along and get the same result.
 - [H23 Safety and privacy](../h23-safety-and-privacy/SKILL.md)
 - [Launch and release video](../launch-video/SKILL.md)
 - [Product demo from screenshots](../product-demo/SKILL.md)
+- [Design themes](../themes/SKILL.md)

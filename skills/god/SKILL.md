@@ -22,7 +22,7 @@ Bring them decisions, not homework. If you can find something out yourself, don'
 
 1. Call `get_project`. It tells you which stage you are in, whatever you remember. The person may have edited meanwhile. Its `taste` is what `pioneer` knows about this person: let it decide between two good ways.
 2. Sort the request with the table below. Do that much and no more.
-3. Choose the skills from the map. Read the ones for the stage you are starting, all in one `read_skill` call, each only once in a chat.
+3. Choose the skills from the map, and use `find_skills` with their own words when the map leaves you unsure. Read the ones for the stage you are starting, all in one `read_skill` call, each only once in a chat.
 4. Work in small steps: edit, look, correct, go on.
 5. Pass the gate of the stage before you begin the next.
 6. Save where you are with `remember`: "STAGE 5 done, timing locked. Next: colour of the kitchen shots".
@@ -65,7 +65,7 @@ If two skills disagree, this order decides: what the person says now, the brief,
 
 ### When the person names a style or wants designed graphics
 
-- Always: `themes`. Choose the theme with the brief and keep it for the whole video.
+- Always: `themes`, chosen with the brief and kept for the whole video. Its tables say which styles suit which video, and what every other skill takes from the theme. So read it together with the skill of the video or scene.
 
 ### In every stage: working safely
 
@@ -129,7 +129,8 @@ Repair first, then match, then style. Keep this order:
 - Explain it: F38 point at something, F31 a line, F35 numbers and charts, F32 one shape becomes another.
 - Things that arrive: F21 always for added moves, F33 several in turn, F22 playful, F24 where it grows from, F25 moving together, F23 very fast, F34 handmade. No recipe fits: F20.
 - Many graphics, a series or a brand: `movement-style` first. Flashes, shake or spins: `comfortable-motion`.
-- Scenes made without footage: `map-animation`, `diagram-animation`, `whiteboard-drawing`, `photo-to-sketch`, `isometric-scenes`, `typed-code`, `maths-animation`, `animated-infographic`, `moving-illustration`. Behind text: `moving-backgrounds`.
+- A real face, animal or place that should look drawn: `photo-to-sketch`. It needs a photo.
+- Scenes made without footage: `map-animation`, `diagram-animation`, `whiteboard-drawing`, `isometric-scenes`, `typed-code`, `maths-animation`, `animated-infographic`, `moving-illustration`. Behind text: `moving-backgrounds`.
 - `logo-reveal` for a brand, `countdown-timer` for time that runs out, `particles` for a short celebration.
 - Life in a still picture: F07 slow zoom, F28 layers, F08 shake.
 - Layers that must blend: F68, F70 edges, F26 follow a target, F27 person in front of text, F69 light around a cut-out.
@@ -164,7 +165,11 @@ Keep this order:
 
 | They say | Look first at | Then |
 |---|---|---|
-| A style, "modern graphics" | `themes` | F30, F65, F37 |
+| A style, "modern graphics" | `themes` | `movement-style`, F30, F37, F65 |
+| "Draw it", "a sketch of me" | `photo-to-sketch` for a photo, `whiteboard-drawing` for an idea | `themes`, F31, F75 |
+| "I only have photos" | `photo-slideshow` | `photo-to-sketch`, F07, F28, F81 |
+| "I have nothing to film" | `explainer-video`, `free-media` | `themes`, the scenes of stage 7 |
+| "Advertise it", an offer, a launch | `sale-promo` or `launch-video` | `themes`, `ad-versions`, F83 |
 | "Boring", "too slow" | F83, F84, F85 | F11, F46, F81 |
 | "Make it professional" | F54, F62, F82, F36 | F21, F43, F80 |
 | "Cinematic" | F54, F62, F65 | F03, F07, F75, F51 |
@@ -221,7 +226,7 @@ The person's own wishes beat every number here. Three things you can't judge: mo
 
 - One request may use 150 tools and 45 minutes. Read skills together, look at up to 8 moments at once, and stop at a gate with everything saved instead of rushing.
 - Only a person can add files, approve a plan, export, download speech models, press the smaller-copy button for heavy files, or publish.
-- v-frames can't do these properly today: read a lens (F02), cut a person out by itself (F27), melt one drawing into another (F32), haze by distance (F58), wrap light around a cut-out (F69). Their skills hold honest replacements. Say so before planning a video around them.
+- v-frames can't do these properly today: read most lenses (F02), melt letters or logos into one another (F32), draw a true face without a photo (`photo-to-sketch`). Cut-outs, depth and haze (F27, F58) need a free model that the person downloads. Say so before planning a video around them.
 - Say that something is done only when a tool shows it.
 
 ## Done when

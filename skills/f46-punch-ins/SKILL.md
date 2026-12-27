@@ -14,6 +14,7 @@ A jump becomes a deliberate change of closeness.
 - One camera, one speaker, several removals.
 - To add weight to a key sentence.
 - Not where a supporting shot covers the cut anyway, and not on a source too small to enlarge.
+- People say: cut out my mistakes, remove the parts where I stumble.
 
 ## Look first
 
@@ -68,3 +69,4 @@ Each jump is hidden by a clear size change, eye height is steady, and the closes
 - [F07 Slow zoom and push-in](../f07-slow-zoom/SKILL.md)
 - [F11 Main speech and B-roll](../f11-main-and-supporting-shots/SKILL.md)
 - [F85 Dead air, fillers and breaths](../f85-dead-air/SKILL.md)
+- [F50 Morph cuts](../f50-morph-cuts/SKILL.md)

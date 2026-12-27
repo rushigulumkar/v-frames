@@ -14,6 +14,7 @@ White things look white, skin looks alive, and the mood of the place stays.
 - Orange indoor footage, blue shade, green office light.
 - Clips from two cameras in the same place.
 - Not on a sunset, candles or coloured stage light, where the colour is the story.
+- People say: too orange, too blue, wrong colours.
 
 ## Look first
 

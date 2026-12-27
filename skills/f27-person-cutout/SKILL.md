@@ -15,6 +15,7 @@ Convincing depth between the subject and what is behind, without a shimmering ed
 - A short, important shot with a still subject and clear edges.
 - Footage in front of a green or blue screen.
 - Not for loose hair in wind, fast hands, or long shots. Use the honest replacements below.
+- People say: remove the background behind me, change my background, no green screen, text behind me.
 
 ## Look first
 
@@ -68,3 +69,4 @@ The edge holds at each moment you looked at, the headline is readable, or an hon
 - [F28 Parallax and depth layers](../f28-depth-layers/SKILL.md)
 - [F69 Light wrap](../f69-light-wrap/SKILL.md)
 - [F70 Mask feather and edge choke](../f70-mask-edges/SKILL.md)
+- [Photo to pencil sketch](../photo-to-sketch/SKILL.md)

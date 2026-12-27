@@ -15,6 +15,7 @@ Without sound, people see that somebody speaks, read the words and want to liste
 
 - Podcast quotes, interviews, voice messages, songs.
 - Not if there is footage of the speaker. A face is stronger.
+- People say: podcast clip without a picture, voice note, only sound, sound wave.
 
 ## Look first
 
@@ -70,3 +71,4 @@ It works with and without sound, and the wave, the words and the voice agree.
 - [F40 Progress bars and chapter marks](../f40-progress/SKILL.md)
 - [F42 End cards, watermarks and calls to action](../f42-end-cards-and-marks/SKILL.md)
 - [Moving backgrounds](../moving-backgrounds/SKILL.md)
+- [Design themes](../themes/SKILL.md)

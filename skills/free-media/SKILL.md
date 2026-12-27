@@ -9,6 +9,8 @@ description: "Find free videos, pictures, music and sounds on Pexels, Pixabay an
 
 The gap is filled with a clean, sharp work that anyone may use for free, also in an ad, and its source is written down.
 
+- People say: find free music, stock footage, I have no videos, need pictures.
+
 ## Where the works come from
 
 | Kind | Asked in this order |
@@ -83,3 +85,4 @@ Each gap has a work the person chose, you looked at it and found no watermark, `
 - [F17 Stock footage and music](../f17-music-and-stock/SKILL.md)
 - [F62 Shot matching](../f62-shot-matching/SKILL.md)
 - [F96 Licences, credits, AI labels and video details](../f96-rights-and-details/SKILL.md)
+- [References: take the idea, make your own](../references/SKILL.md)

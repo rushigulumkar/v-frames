@@ -15,6 +15,7 @@ Each sentence is shown in the way that explains it best, and the speaker stays t
 
 - One person talks, and there are few supporting shots.
 - With real supporting shots, start with F11 and use this for the rest.
+- People say: graphics while I talk to the camera, make my talking video less boring, pictures beside me.
 
 ## Look first
 
@@ -76,3 +77,5 @@ The list of letters matches the timeline, no answer is given away early, and the
 - [F84 Pattern interrupts](../f84-pattern-interrupts/SKILL.md)
 - [F36 Captions and subtitles](../f36-captions/SKILL.md)
 - [Diagrams and flowcharts](../diagram-animation/SKILL.md)
+- [Design themes](../themes/SKILL.md)
+- [Explainer video](../explainer-video/SKILL.md)

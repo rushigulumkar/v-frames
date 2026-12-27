@@ -16,6 +16,7 @@ The viewer watches the drawing grow and knows at once who or what it is.
 - A real person, pet, building or product that should look drawn, true to life.
 - Not for boxes, arrows and charts. Those are recipe `sketch`.
 - Not without a photo. A name or a description isn't enough for a true face; v-frames makes no pictures from words.
+- People say: draw my photo, pencil sketch, make a drawing of this person, coloured pencil portrait, hand-drawn picture of my dog.
 
 ## Look first
 
@@ -74,3 +75,9 @@ Someone who knows the person or place recognises it, and the video shows clearly
 - [F75 Ambience and foley](../f75-ambience-and-foley/SKILL.md)
 - [F96 Licences, credits, AI labels and video details](../f96-rights-and-details/SKILL.md)
 - [Free media](../free-media/SKILL.md)
+- [Design themes](../themes/SKILL.md)
+- [Photo slideshow](../photo-slideshow/SKILL.md)
+- [Explainer video](../explainer-video/SKILL.md)
+- [Customer quote video](../testimonial-video/SKILL.md)
+- [Moving illustration and collage](../moving-illustration/SKILL.md)
+- [F27 Cutting out a person or object](../f27-person-cutout/SKILL.md)

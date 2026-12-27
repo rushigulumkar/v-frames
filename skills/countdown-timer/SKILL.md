@@ -15,6 +15,7 @@ The viewer sees how much time is left, and zero falls exactly on the event.
 
 - "Starting soon", a quiz with time to think, an exercise, the last seconds before a reveal.
 - Not for how far a video has come (F40), and never as false pressure to buy.
+- People say: countdown to midnight, timer, 10 seconds left, starts soon.
 
 ## Look first
 
@@ -69,3 +70,4 @@ Each looked-at second is right, and zero and the event share one frame.
 - [F83 Hook and open loops](../f83-hook/SKILL.md)
 - [Moving backgrounds](../moving-backgrounds/SKILL.md)
 - [Sale and offer video](../sale-promo/SKILL.md)
+- [Design themes](../themes/SKILL.md)

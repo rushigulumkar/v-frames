@@ -13,6 +13,7 @@ Dull time disappears, the important moment gets longer, and nothing else falls o
 
 - Walking, pouring, building, driving: fast through the boring part, slow on the payoff.
 - Not on speech, except tiny changes, and not on news-like proof where speed would mislead.
+- People say: slow motion, speed it up, fast forward, time-lapse.
 
 ## Look first
 

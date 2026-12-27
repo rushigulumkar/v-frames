@@ -13,6 +13,7 @@ Clear faces, real blacks, clean whites, and detail in both.
 
 - On all footage, before white balance is final and before any look.
 - Not on finished graphics, logos or well-made screen recordings.
+- People say: too dark, too bright, looks grey, can't see my face.
 
 ## Look first
 

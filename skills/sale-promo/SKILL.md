@@ -15,6 +15,7 @@ The viewer knows what they save, on what, until when and how.
 
 - One true offer with a clear end.
 - Two offers are two videos.
+- People say: 50 percent off, discount, Diwali offer, Black Friday, coupon code.
 
 ## Look first
 
@@ -70,3 +71,5 @@ All numbers fit together, the code can be copied from a paused picture, and one 
 - [F83 Hook and open loops](../f83-hook/SKILL.md)
 - [Countdown timer](../countdown-timer/SKILL.md)
 - [Ad versions for testing](../ad-versions/SKILL.md)
+- [Design themes](../themes/SKILL.md)
+- [Launch and release video](../launch-video/SKILL.md)

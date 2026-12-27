@@ -15,6 +15,7 @@ Everything moves as if one hand had made it.
 
 - Every video with more than a few graphics, and every series.
 - When single parts are good, but the whole looks put together.
+- People say: everything moves differently, same animation everywhere, consistent motion.
 
 ## Look first
 

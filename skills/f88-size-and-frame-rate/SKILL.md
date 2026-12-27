@@ -13,6 +13,7 @@ The video has the right shape for its platform, is as sharp as the source allows
 
 - Before the first edit. Changing it later moves graphics and rounding.
 - When a long video becomes a short one.
+- People say: make it vertical for Instagram, square version, YouTube Shorts size, resize.
 
 ## Look first
 
@@ -65,3 +66,4 @@ Size and frame rate match the brief, no shot is stretched or empty at the edge, 
 - [F41 Split screen, picture-in-picture and grids](../f41-split-screen/SKILL.md)
 - [F43 Safe areas](../f43-safe-areas/SKILL.md)
 - [F90 Container, codec and bitrate](../f90-export-settings/SKILL.md)
+- [Ad versions for testing](../ad-versions/SKILL.md)

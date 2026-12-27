@@ -15,6 +15,7 @@ The viewer follows the argument without a person on the stage.
 
 - Slides, a report or an outline that somebody must understand alone.
 - With a filmed talk, show speaker and slides together (F41).
+- People say: turn my slides into a video, PowerPoint, pitch deck for investors, report for the team.
 
 ## Look first
 
@@ -71,3 +72,4 @@ Somebody who has never seen the slides can repeat the claim, the proof and the r
 - [F85 Dead air, fillers and breaths](../f85-dead-air/SKILL.md)
 - [F40 Progress bars and chapter marks](../f40-progress/SKILL.md)
 - [Explainer video](../explainer-video/SKILL.md)
+- [Design themes](../themes/SKILL.md)

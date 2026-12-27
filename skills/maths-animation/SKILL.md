@@ -15,6 +15,7 @@ The viewer sees why it is true, not only what the formula says.
 
 - A relation, a function, a proof in steps, a geometric idea.
 - Not for comparing a few numbers (F35).
+- People say: explain a theorem, Pythagoras, equation, graph of a function, physics lesson.
 
 ## Look first
 
@@ -69,3 +70,4 @@ All numbers are right, and the picture alone gives the idea.
 - [F33 Staggered entrances](../f33-stagger/SKILL.md)
 - [Explainer video](../explainer-video/SKILL.md)
 - [Diagrams and flowcharts](../diagram-animation/SKILL.md)
+- [Design themes](../themes/SKILL.md)

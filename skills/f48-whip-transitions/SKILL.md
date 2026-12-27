@@ -64,3 +64,4 @@ Both sides move the same way, the seam is inside the blur, and the sound peaks w
 - [F44 Hard cuts](../f44-hard-cuts/SKILL.md)
 - [F51 Dissolves, fades and dips](../f51-dissolves-and-fades/SKILL.md)
 - [F74 Small sound effects](../f74-sound-effects/SKILL.md)
+- [Comfortable and safe motion](../comfortable-motion/SKILL.md)

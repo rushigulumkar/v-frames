@@ -13,6 +13,7 @@ The words are clear, and the voice still sounds human.
 
 - Fans, air conditioning, mains hum, bathroom echo, street noise, hissing S.
 - Not on clean recordings "to be safe". Every tool takes something away.
+- People say: remove noise from my voice, wind, echo, fan in the background, bad microphone.
 
 ## Look first
 

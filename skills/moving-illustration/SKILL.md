@@ -15,6 +15,7 @@ One clear picture idea that the viewer feels before the words explain it.
 
 - Abstract subjects: time, stress, growth, home.
 - Not where proof is needed. Use real pictures there.
+- People say: animate a poem, story with drawings, bring an illustration to life.
 
 ## Look first
 
@@ -71,3 +72,5 @@ A person can say what it is about without reading the words.
 - [F75 Ambience and foley](../f75-ambience-and-foley/SKILL.md)
 - [F96 Licences, credits, AI labels and video details](../f96-rights-and-details/SKILL.md)
 - [Free videos, pictures, music and sounds](../free-media/SKILL.md)
+- [Design themes](../themes/SKILL.md)
+- [Photo to pencil sketch](../photo-to-sketch/SKILL.md)

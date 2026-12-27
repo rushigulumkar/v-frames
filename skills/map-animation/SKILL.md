@@ -15,6 +15,7 @@ The viewer knows where it happens and in which order, after one look.
 
 - A route, a spread, a distance or several places that belong together.
 - Not for one well-known city. A name banner (F37) is quicker.
+- People say: show the route, where we travelled, from Pune to Goa, countries on a map.
 
 ## Look first
 
@@ -70,3 +71,4 @@ Places, order and names are right, nothing slides on the map, and the last pictu
 - [F25 Moving things together](../f25-linked-movement/SKILL.md)
 - [F34 Stop-motion look](../f34-stepped-motion/SKILL.md)
 - [F96 Licences, credits, AI labels and video details](../f96-rights-and-details/SKILL.md)
+- [Design themes](../themes/SKILL.md)

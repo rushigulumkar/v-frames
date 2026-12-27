@@ -9,6 +9,8 @@ description: "Study reference pictures and videos, from Pinterest or elsewhere, 
 
 The finished video feels like the references, and nothing in it is copied from them.
 
+- People say: copy the style of this, like this video, inspiration, moodboard.
+
 ## What a reference is
 
 - A file of the kind "reference": a picture or a video. You can `look` at it. v-frames refuses it on the timeline, for you and for the person.

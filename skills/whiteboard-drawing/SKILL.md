@@ -15,6 +15,7 @@ Each drawing grows with its sentence, so the viewer builds the idea step by step
 
 - An idea with 3 to 8 parts that simple shapes can show.
 - Not for real places, products or people. Show them.
+- People say: explain it on a whiteboard, hand-drawn arrows and boxes, sketch the idea, draw while I talk.
 
 ## Look first
 
@@ -70,3 +71,4 @@ With the sound off, the finished board explains the idea.
 - [F35 Counters and charts](../f35-counters-and-charts/SKILL.md)
 - [F75 Ambience and foley](../f75-ambience-and-foley/SKILL.md)
 - [Explainer video](../explainer-video/SKILL.md)
+- [Design themes](../themes/SKILL.md)

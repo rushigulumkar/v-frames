@@ -13,6 +13,7 @@ The viewer knows the one thing to do next, and the brand appears exactly as its 
 
 - The brief asks for an ending, a logo, a contact line or a credit.
 - Never add branding, a logo, a slogan or an end card that nobody asked for or approved.
+- People say: follow me at the end, call to action, watermark.
 
 ## Look first
 
@@ -68,3 +69,4 @@ One clear action is shown, all brand parts are the approved files, contact detai
 - [F96 Licences, credits, AI labels and video details](../f96-rights-and-details/SKILL.md)
 - [Logo reveal](../logo-reveal/SKILL.md)
 - [Channel intro and outro](../channel-intro-and-outro/SKILL.md)
+- [Design themes](../themes/SKILL.md)

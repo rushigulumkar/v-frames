@@ -15,6 +15,7 @@ The viewer feels "that's me", and shares the last card.
 
 - Five or more true numbers or facts about one person, team, club or channel.
 - With one number, use F35.
+- People say: our year in numbers, yearly recap, milestones, like Spotify Wrapped.
 
 ## Look first
 
@@ -74,3 +75,4 @@ All numbers are true, the climax is the strongest moment, and the last card work
 - [F43 Safe areas](../f43-safe-areas/SKILL.md)
 - [F65 Colour harmony and split toning](../f65-colour-harmony/SKILL.md)
 - [Moving backgrounds](../moving-backgrounds/SKILL.md)
+- [Design themes](../themes/SKILL.md)

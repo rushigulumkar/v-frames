@@ -15,6 +15,7 @@ The picture lives, and nobody notices the background.
 
 - Text or graphics on an otherwise empty frame.
 - Not behind footage, and not when a still colour is stronger.
+- People say: moving background behind my text, animated background, not a plain background.
 
 ## Look first
 
@@ -71,3 +72,7 @@ The text is the first thing seen at every moment, and the join of the loop can't
 - [F15 Texture overlays](../f15-texture-overlays/SKILL.md)
 - [Confetti, snow and sparks](../particles/SKILL.md)
 - [Design themes](../themes/SKILL.md)
+- [Audiogram](../audiogram/SKILL.md)
+- [Countdown timer](../countdown-timer/SKILL.md)
+- [Customer quote video](../testimonial-video/SKILL.md)
+- [Year in review and personal recap](../year-in-review/SKILL.md)

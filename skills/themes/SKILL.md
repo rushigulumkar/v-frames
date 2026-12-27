@@ -5,6 +5,8 @@ description: "Make a video in a design style, such as glassmorphism, bento grid,
 
 # Design themes
 
+Category: Graphics & Components
+
 ## Goal
 
 The whole video looks as if one designer made it: the same colours, fonts, cards, movement and transitions from the first second to the last.
@@ -13,8 +15,37 @@ The whole video looks as if one designer made it: the same colours, fonts, cards
 
 - The person names a style, or says "modern", "retro", "luxury", "cute" and the like.
 - A video is made of words and graphics, or footage needs titles that belong together.
+- Not to cover weak footage, and not over a brand's own fixed design.
+- People say: modern look, retro 80s style, neon titles, premium and clean design, make it pretty, choose a style.
 
-## Do it
+## Look first
+
+1. Read the brief: who watches, on what, and what they should feel.
+2. `look` at the footage or the logo. Which colours are there already?
+3. Is there a sure lesson about style in the person's taste? It wins over the table below.
+
+## Which style for which video
+
+Places to begin. The person's own words come first; search them with `find_themes`.
+
+| Video | Calm choice | Bold choice |
+|---|---|---|
+| Explainer, presentation, lesson | Flat design, Swiss / International | Bento grid, Bold / exaggerated minimalism |
+| App, software, product demo | Glassmorphism (Frosted Touch), Material design | Aurora, Bento grid |
+| Launch, technology | Dark mode (OLED), Spatial / VisionOS | Cyberpunk, Holographic |
+| Sale, offer, event | Vibrant block colour, Flat design | Neubrutalism, Pop art |
+| Luxury, beauty, jewellery | Mono luxury, Editorial / magazine | Art Deco, Metal and chrome |
+| Customer review, trust | Soft UI Evolution, Minimalism | Editorial / magazine, Bento grid |
+| Wedding, family, memories | Watercolour, Vintage film | Collage (Type Collage), Boho-Chic |
+| Children, playful | Naive design, Claymorphism | Kidcore, Kawaii |
+| Lesson with drawings, sketches | Hand-drawn / Human Scribble, E-ink / paper | Chalkboard, Blueprint |
+| Food, nature, wellness | Organic / biophilic, Japandi | Risograph, Paper cut |
+| Podcast, music | Grainy blur, Gradient mesh | Synthwave / Outrun, Punk grunge / zine |
+| Gaming | HUD / sci-fi, Pixel art | Retro video game, Glitch |
+| Numbers, year in review | Data dashboard, Bento grid | Dopamine design, Kinetic typography |
+| News, history, documentary | Broadcast news, Vintage film | Constructivism, Swiss Modernism 2.0 |
+
+## Steps
 
 1. Search with `find_themes`, using the person's own words. If they named one style, take it. If they only described a mood, name the two best and say which one you take and why.
 2. Keep one theme for the whole video. Give the brand's own colours in `colors` when there are any.
@@ -24,18 +55,52 @@ The whole video looks as if one designer made it: the same colours, fonts, cards
 6. Add recipe `theme_transitions` when the order of the shots is final.
 7. Add recipe `theme_finish` last. Some themes are clean and have none.
 
+## How the other skills use the theme
+
+Choose the theme first. Then every other skill takes its colours and fonts from it instead of its own starting values.
+
+| Skills | What they take from the theme |
+|---|---|
+| Whole videos: explainer, launch, demo, sale, quote, slideshow, presentation, review of the year | Titles, cards, numbers and end cards with `theme_graphic`, joins with `theme_transitions` |
+| Drawings: `photo-to-sketch`, `whiteboard-drawing` | `color` of the pen is the colour of the letters: dark on a light background, light like chalk on a dark one. `fill` is the accent |
+| Maps, diagrams, formulas, infographics, block scenes | Lines and boxes in the letters' colour, one accent for what matters now |
+| `chat-messages`, `testimonial-video`, `audiogram` | `theme_graphic` with "chat" or "quote", and the background |
+| `moving-backgrounds` | Leave it to `theme_background`, unless the theme has a plain one |
+| `movement-style`, F21, F33 | The theme has its own way to arrive. Use it for added graphics too |
+| Captions F36, name banners F37, end cards F42 | The text font, the letters' colour and the accent |
+| `logo-reveal`, `channel-intro-and-outro` | Background and finish. The logo keeps its own colours |
+| Colour of footage F65 | Move the look of the footage gently towards the theme, never the skin |
+
 ## Starting values
 
-- A title stays 2.5 to 4 seconds, cards and lists 4 to 7. Give people time to read everything twice.
-- Vary the kind of graphic from scene to scene, not the style.
+| | Long-form 16:9 | Short-form 9:16 |
+|---|---|---|
+| A title stays | 3 to 4 s | 2.5 to 3 s |
+| Cards and lists stay | 5 to 7 s | 4 to 5 s |
+| Words in a title | Up to 8 | Up to 6 |
+| Cards at once | Up to 4 | Up to 3 |
+
+## What separates good from poor
+
+- The kind of graphic changes from scene to scene, the style never.
+- Two themes in one video look like two videos.
+- No shaking or glitching letters in a calm subject.
+- A strong finish over small letters makes them hard to read. Lower `percent`, or end it before them.
 
 ## Check
 
-- See each scene with `look` in its middle: every word can be read, nothing covers a face, nothing is cut off.
-- Where a theme has `suitsAPicture`, it lives from such a picture. Ask the person for one or tell them it is missing. Don't pretend that shapes are the same.
+`look` at the middle of each scene: every word can be read, nothing covers a face, nothing is cut off. Where a theme has `suitsAPicture`, it lives from such a picture. Ask the person for one or tell them it is missing. Don't pretend that shapes are the same.
 
-## Common mistakes
+## Limits today
 
-- Two themes in one video.
-- Shaking or glitching letters in a calm subject.
-- A strong finish over small letters. Lower `percent`, or end it before them.
+A theme changes graphics, not footage. Its fonts have Latin letters; other scripts fall back to a plain font, so `look` at them. The drawings in recipes `sketch` and `sketch_photo` don't take a theme by themselves: give them its colours.
+
+## Done when
+
+Any two frames of the video clearly belong together, and the style suits the people who watch.
+
+## Related skills
+
+- [Movement style](../movement-style/SKILL.md)
+- [Moving backgrounds](../moving-backgrounds/SKILL.md)
+- [References](../references/SKILL.md)

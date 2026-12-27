@@ -69,3 +69,4 @@ The person chose the hook, it is complete in time, every promise has an answer, 
 - [F87 Seamless loops](../f87-loops/SKILL.md)
 - [H05 Brief](../h05-brief/SKILL.md)
 - [H06 Story and shot plan](../h06-story-plan/SKILL.md)
+- [Launch and release video](../launch-video/SKILL.md)

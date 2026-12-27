@@ -13,6 +13,7 @@ The speaker sounds clear and quick, and still like a human being.
 
 - Every recorded talk, interview or voiceover.
 - Gentle on emotional, funny or thoughtful parts. There the pause is the content.
+- People say: remove the silence, cut out the ums, pauses, too long.
 
 ## Look first
 

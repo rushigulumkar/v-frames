@@ -15,6 +15,7 @@ The viewer reads along as if looking at a phone, and waits for the next message.
 
 - Short dialogues with a turn or a joke.
 - Never as proof. An invented chat with a real person or company deceives. Show it only as clearly made-up, and use real chats only with permission and without private data (H23).
+- People say: WhatsApp chat, text message story, fake conversation, DM.
 
 ## Look first
 
@@ -70,3 +71,4 @@ It can be read easily on a phone, no message comes early, and nobody could take 
 - [F74 Small sound effects](../f74-sound-effects/SKILL.md)
 - [H23 Safety and privacy](../h23-safety-and-privacy/SKILL.md)
 - [Design themes](../themes/SKILL.md)
+- [F30 Kinetic typography](../f30-moving-text/SKILL.md)

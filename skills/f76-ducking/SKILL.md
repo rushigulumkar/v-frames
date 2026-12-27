@@ -13,6 +13,7 @@ Every word is easy to understand, and the music still feels alive.
 
 - Any mix of speech and music.
 - Not when the music is already quiet and even through the whole video. A constant level is then calmer.
+- People say: music is too loud when I speak, lower the music.
 
 ## Look first
 

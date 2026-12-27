@@ -15,6 +15,7 @@ A short burst of feeling that never covers the message.
 
 - A goal reached, a prize, a birthday, winter, a spark on impact.
 - Not on serious subjects, and not as lasting decoration.
+- People say: confetti, snow, sparkles, fireworks, hearts.
 
 ## Look first
 
@@ -69,3 +70,5 @@ The moment feels bigger, the message is still read, and nothing is left over.
 - [F28 Parallax and depth layers](../f28-depth-layers/SKILL.md)
 - [F15 Texture overlays](../f15-texture-overlays/SKILL.md)
 - [Free videos, pictures, music and sounds](../free-media/SKILL.md)
+- [Design themes](../themes/SKILL.md)
+- [Moving backgrounds](../moving-backgrounds/SKILL.md)

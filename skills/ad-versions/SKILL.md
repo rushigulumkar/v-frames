@@ -15,6 +15,7 @@ After the test, the person knows which hook, offer or call works better, and why
 
 - A finished advert that will run with a budget.
 - Not before the base version is good. Ten versions of a weak ad stay weak.
+- People say: three versions of my ad, test different hooks, A/B test.
 
 ## Look first
 
@@ -70,3 +71,6 @@ Every version has a clear name and one noted difference, all claims are proven, 
 - [F96 Licences, credits, AI labels and video details](../f96-rights-and-details/SKILL.md)
 - [H18 Approval gates](../h18-approvals/SKILL.md)
 - [H24 Test set with human scores](../h24-scored-tests/SKILL.md)
+- [Design themes](../themes/SKILL.md)
+- [Sale and offer video](../sale-promo/SKILL.md)
+- [Customer quote video](../testimonial-video/SKILL.md)

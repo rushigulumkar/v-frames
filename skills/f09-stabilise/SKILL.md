@@ -13,6 +13,7 @@ The camera feels held by a steady hand, and the viewer never sees the correction
 
 - Shaking pulls attention from the subject.
 - Not for deliberate handheld energy, and not when a steadier take exists. A better take always beats a repaired one.
+- People say: shaky, wobbly, handheld, filmed while walking.
 
 ## Look first
 

@@ -67,3 +67,4 @@ The subject wins attention, no edge can be seen, and the mask holds through the 
 - [F56 Vignette](../f56-vignette/SKILL.md)
 - [F64 Skin tones and selected colours](../f64-skin-and-selected-colours/SKILL.md)
 - [F70 Mask feather and edge choke](../f70-mask-edges/SKILL.md)
+- [F58 Haze and atmospheric depth](../f58-haze-and-depth/SKILL.md)

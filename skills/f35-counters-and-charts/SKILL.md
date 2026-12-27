@@ -70,3 +70,5 @@ The final values equal the source, the unit is visible, and the result stays lon
 - [Animated infographic](../animated-infographic/SKILL.md)
 - [Formulas and graphs](../maths-animation/SKILL.md)
 - [Map animation](../map-animation/SKILL.md)
+- [Year in review and personal recap](../year-in-review/SKILL.md)
+- [Countdown timer](../countdown-timer/SKILL.md)

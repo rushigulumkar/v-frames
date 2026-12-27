@@ -15,6 +15,7 @@ The viewer takes away one insight and three to five facts, and the last picture 
 
 - Several different facts that support one statement.
 - Not for one number or one chart (F35), and not for a process (`diagram-animation`).
+- People say: infographic with icons and numbers, statistics, facts about us, survey.
 
 ## Look first
 

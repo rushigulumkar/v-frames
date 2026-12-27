@@ -15,6 +15,7 @@ The scene looks solid, and its building order explains the idea.
 
 - Things that lie on top of each other or fit into each other.
 - Not for real objects that the camera must travel around.
+- People say: 3D blocks, isometric building, city from above, layers of our software.
 
 ## Look first
 
@@ -70,3 +71,4 @@ All angles and tones agree, and the building order matches the words.
 - [F33 Staggered entrances](../f33-stagger/SKILL.md)
 - [F22 Anticipation and overshoot](../f22-overshoot/SKILL.md)
 - [Diagrams and flowcharts](../diagram-animation/SKILL.md)
+- [Design themes](../themes/SKILL.md)

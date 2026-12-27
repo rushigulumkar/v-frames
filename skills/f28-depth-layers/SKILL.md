@@ -67,3 +67,4 @@ Near and far move by clearly different amounts, no gap shows, and the move helps
 - [F20 Keyframes](../f20-keyframes/SKILL.md)
 - [F25 Moving things together](../f25-linked-movement/SKILL.md)
 - [F27 Cutting out a person or object](../f27-person-cutout/SKILL.md)
+- [Moving illustration and collage](../moving-illustration/SKILL.md)

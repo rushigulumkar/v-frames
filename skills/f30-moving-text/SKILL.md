@@ -67,3 +67,5 @@ Each phrase appears with its word, can be read at phone size, is spelled correct
 - [F39 Backing pills, glass cards and shadows](../f39-text-backing/SKILL.md)
 - [F43 Safe areas](../f43-safe-areas/SKILL.md)
 - [Typed code and terminal scenes](../typed-code/SKILL.md)
+- [Chat message story](../chat-messages/SKILL.md)
+- [Design themes](../themes/SKILL.md)

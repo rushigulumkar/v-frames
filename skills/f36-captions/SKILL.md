@@ -13,6 +13,7 @@ A person with the sound off understands everything, and no name is spelled wrong
 
 - Any speech. Short videos get styled captions in the picture. Long videos get a normal caption track and only a few styled words.
 - Not twice: burned-in captions and an identical subtitle file on the same upload cover each other.
+- People say: subtitles, words on the screen, captions like TikTok.
 
 ## Look first
 
@@ -68,3 +69,5 @@ Text matches the speech, names are right, reading speed and place are inside the
 - [F85 Dead air, fillers and breaths](../f85-dead-air/SKILL.md)
 - [F91 Colour detail and bit depth](../f91-chroma-and-bit-depth/SKILL.md)
 - [H04 Source time and edit time](../h04-time-mapping/SKILL.md)
+- [Audiogram](../audiogram/SKILL.md)
+- [Design themes](../themes/SKILL.md)

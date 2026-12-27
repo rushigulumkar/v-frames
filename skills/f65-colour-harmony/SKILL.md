@@ -14,6 +14,7 @@ Footage and graphics feel designed together, and people recognise the channel at
 - At the start of a design, and after shots are matched.
 - For a mood: warm and close, cool and clear, faded and nostalgic.
 - Not if the brand has strict rules: then follow those.
+- People say: cinematic colours, movie look, warm mood, filter.
 
 ## Look first
 
@@ -68,3 +69,4 @@ A small palette is used everywhere, skin looks natural, brand colours are exact,
 - [F64 Skin tones and selected colours](../f64-skin-and-selected-colours/SKILL.md)
 - [F68 Blend modes](../f68-blend-modes/SKILL.md)
 - [H19 Style memory](../h19-style-memory/SKILL.md)
+- [Design themes](../themes/SKILL.md)

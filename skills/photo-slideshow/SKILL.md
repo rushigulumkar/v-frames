@@ -15,6 +15,7 @@ It feels like a story, not like a folder.
 
 - Ten to sixty photos, with or without short clips between them.
 - For one photo use F07, and for depth in a photo F28.
+- People say: wedding photos with music, birthday video from pictures, album of our trip, only have photos.
 
 ## Look first
 
@@ -72,3 +73,5 @@ Every photo has a reason, no move repeats, and the last picture and the last not
 - [F62 Shot matching](../f62-shot-matching/SKILL.md)
 - [F86 Eye trace and continuity](../f86-eye-trace/SKILL.md)
 - [H07 Whole-video shot assignment](../h07-shot-assignment/SKILL.md)
+- [Design themes](../themes/SKILL.md)
+- [Photo to pencil sketch](../photo-to-sketch/SKILL.md)

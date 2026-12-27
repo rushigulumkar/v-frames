@@ -15,6 +15,7 @@ The viewer follows one step after another and can explain the whole at the end.
 
 - Parts that act on each other. The arrows carry the meaning.
 - Not for a plain list (F33) and not for amounts (F35).
+- People say: flowchart, our process step by step, how the system works, org chart.
 
 ## Look first
 
@@ -69,3 +70,8 @@ Every arrow is true, every step has its moment, and the last picture works as a 
 - [F38 Callouts and pointers](../f38-callouts/SKILL.md)
 - [F25 Moving things together](../f25-linked-movement/SKILL.md)
 - [Block scenes seen from above](../isometric-scenes/SKILL.md)
+- [Design themes](../themes/SKILL.md)
+- [Animated infographic](../animated-infographic/SKILL.md)
+- [Explainer video](../explainer-video/SKILL.md)
+- [Graphics over a talking person](../graphics-over-speech/SKILL.md)
+- [Formulas and graphs](../maths-animation/SKILL.md)

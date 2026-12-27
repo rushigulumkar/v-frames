@@ -15,6 +15,7 @@ Nobody gets ill from the video, and nobody misses its meaning.
 
 - Flashes, strobes, glitch effects, camera shake, whips, spinning, large zooms.
 - When the person, a client or a law asks for accessible video.
+- People say: flashing makes people sick, too much shaking, safe for epilepsy, dizzy.
 
 ## Look first
 
@@ -68,3 +69,4 @@ No second has more than three flashes, and no meaning hangs on movement or colou
 - [F48 Whip-pan transitions](../f48-whip-transitions/SKILL.md)
 - [F84 Pattern interrupts](../f84-pattern-interrupts/SKILL.md)
 - [F97 Final end-to-end check](../f97-final-check/SKILL.md)
+- [Design themes](../themes/SKILL.md)

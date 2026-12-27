@@ -63,3 +63,4 @@ Every still has a purposeful, slow move that stays sharp, covers the frame and e
 - [F28 Parallax and depth layers](../f28-depth-layers/SKILL.md)
 - [F38 Callouts and pointers](../f38-callouts/SKILL.md)
 - [F46 Punch-ins on jump cuts](../f46-punch-ins/SKILL.md)
+- [Photo slideshow](../photo-slideshow/SKILL.md)

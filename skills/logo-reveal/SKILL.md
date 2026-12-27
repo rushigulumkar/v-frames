@@ -15,6 +15,7 @@ The viewer recognises the brand, and the logo ends exactly as its owner designed
 
 - The first appearance of a brand, or the last picture of a film.
 - Not on every logo in a video. A corner mark just fades in (F42).
+- People say: animate my logo, logo intro, show our brand.
 
 ## Look first
 
@@ -73,3 +74,5 @@ The last frame equals the approved logo and sits exactly on the sound.
 - [F74 Small sound effects](../f74-sound-effects/SKILL.md)
 - [F32 Shape morphing](../f32-shape-change/SKILL.md)
 - [Channel intro and outro](../channel-intro-and-outro/SKILL.md)
+- [Design themes](../themes/SKILL.md)
+- [Launch and release video](../launch-video/SKILL.md)

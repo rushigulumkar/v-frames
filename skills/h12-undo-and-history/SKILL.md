@@ -63,3 +63,4 @@ The wanted state is back, nobody else's work was lost, and the history can be re
 - [H11 Outdated edits](../h11-version-check/SKILL.md)
 - [H16 Before-and-after review](../h16-before-and-after/SKILL.md)
 - [H18 Approval gates](../h18-approvals/SKILL.md)
+- [H22 Same input, same output](../h22-repeatable-results/SKILL.md)

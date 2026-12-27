@@ -15,6 +15,7 @@ The viewer sees what to click, what happens and what it is good for.
 
 - A short way through a program: 1 to 5 steps.
 - With a good screen recording, use it with F38 and F07.
+- People say: show how my website works, app walkthrough, screenshots of our software, show the features.
 
 ## Look first
 
@@ -69,3 +70,4 @@ A new user could do it afterwards, every click hits, and no private data is visi
 - [F89 Variable to constant frame rate](../f89-constant-frame-rate/SKILL.md)
 - [H23 Safety and privacy](../h23-safety-and-privacy/SKILL.md)
 - [Typed code and terminal scenes](../typed-code/SKILL.md)
+- [Design themes](../themes/SKILL.md)
