@@ -99,8 +99,15 @@ struct Shared {
 type App = State<Arc<Shared>>;
 type Answer = Result<Json<Value>>;
 
-#[tokio::main]
-async fn main() -> std::io::Result<()> {
+fn main() -> std::io::Result<()> {
+    // before there are any other threads
+    if !vframes_memory::settle() {
+        eprintln!("Linux keeps its own memory limits: v-frames may hold more than it needs.");
+    }
+    tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(serve_app())
+}
+
+async fn serve_app() -> std::io::Result<()> {
     hardware::register();
     let data = std::env::var_os("VFRAMES_DATA").map_or_else(|| PathBuf::from("../data"), PathBuf::from);
     std::fs::create_dir_all(&data)?;
@@ -115,10 +122,14 @@ async fn main() -> std::io::Result<()> {
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", PORT)).await?;
     println!("v-frames server is ready. Open http://localhost:{WEB_PORT}");
     let work = tokio::spawn(engine.clone().run());
-    tokio::spawn(async {
+    let resting = engine.clone();
+    tokio::spawn(async move {
         loop {
             tokio::time::sleep(Duration::from_secs(5)).await;
             vframes_memory::release_unused();
+            if resting.resting().await {
+                let _ = tokio::task::spawn_blocking(vframes_memory::tidy).await;
+            }
         }
     });
     let web = axum::serve(listener, router(shared.clone())).with_graceful_shutdown(async {

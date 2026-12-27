@@ -116,3 +116,12 @@ export const toHex = (color: number[]) =>
 export function paramOf(clip: Clip, effect: string, param: string) {
   return readValue(clip.effects.find((e) => e.effect === effect)?.params[param]?.value);
 }
+
+/** Which of a clip's effects holds its words, or -1 if it is not a text clip. */
+export const textEffect = (clip: Clip) => clip.effects.findIndex((e) => typeof readValue(e.params.text?.value) === "string");
+
+/** What to call a clip: a text clip by the words it shows now, not by those it was made with. */
+export function clipName(clip: Clip) {
+  const words = readValue(clip.effects[textEffect(clip)]?.params.text.value);
+  return (typeof words === "string" && words.trim()) || clip.name;
+}
