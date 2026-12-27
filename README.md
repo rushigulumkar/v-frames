@@ -65,6 +65,8 @@ Then open <http://localhost:3012>. `npm run dev` starts the Rust server and the 
 
 Optional, for the voices: `pip install pocket-tts "tokenizers<1"`. If your system doesn't let pip install programs, as on macOS with Homebrew and on newer Linux, use [uv](https://docs.astral.sh/uv/): `uv tool install pocket-tts --with "tokenizers<1"`.
 
+**Hindi, Marathi and Hinglish voices:** in the Editor, open **Voice**, choose the language and press **Download the Indian voices**. Ten voices, free, also for ads. They run on the processor, without the internet, and take up to 3 GB on the disk, all of it in `data/voice-maker`. Write Hindi and Marathi words in their own letters, and English words in English letters: “आपका brand”.
+
 ### Music and sounds from words
 
 Optional. It uses [audio.cpp](https://github.com/0xShug0/audio.cpp), a separate free program, and two free models. Together they take about 12 GB on the disk. This was only tried with an NVIDIA card with 8 GB of memory, in Linux inside Windows.
@@ -158,6 +160,7 @@ These bring smaller libraries of their own. [THIRD-PARTY-NOTICES.txt](THIRD-PART
 **Separate programs and models it can work with**
 
 - [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) by Kyutai, for voices. The program is under MIT, and the [speech model](https://huggingface.co/kyutai/pocket-tts) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its makers forbid imitating a real person without their consent, and passing speech off as a real recording.
+- [Mithi v2](https://huggingface.co/Oomni/mithi-v2-flash) by Oomni, for the Hindi, Marathi and Hinglish voices, under Apache 2.0. It is downloaded when you ask for it, with a Python of its own by [uv](https://github.com/astral-sh/uv) (MIT or Apache 2.0) and the libraries it needs. Two of them, espeak-ng and phonemizer, are under GPL 3: v-frames runs them as a separate program and doesn't contain them.
 - The [recordings behind the voices](https://huggingface.co/kyutai/tts-voices): Alba MacKenna; the CSTR VCTK Corpus, University of Edinburgh; and the CML-TTS dataset, all CC BY 4.0. Others were given to everyone under CC0, by volunteers and by readers of LibriVox. v-frames leaves out four voices of Pocket TTS that may not be used for business or whose licence isn't stated.
 - Models that look and listen, all run on your own computer. All but the last are downloaded only when you ask for them:
   - Finding people: [MODNet](https://github.com/ZHKKKe/MODNet) by Zhanghan Ke and others, and [PP-HumanSeg](https://github.com/opencv/opencv_zoo) by PaddlePaddle, both Apache-2.0.

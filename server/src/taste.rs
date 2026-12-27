@@ -504,7 +504,7 @@ pub fn measure(s: &mut Session, notes: &Notes) -> Result<Settings> {
     let used: Vec<u64> = sounds.iter().filter_map(|c| c["item"].as_u64()).collect();
     let mut voices = BTreeMap::new();
     for item in &used {
-        if let Some(voice) = notes.sources.get(item).and_then(|s| s.origin.strip_prefix("Pocket TTS, voice ")) {
+        if let Some(voice) = notes.sources.get(item).and_then(|s| Some(s.origin.split_once(" TTS, voice ").or_else(|| s.origin.split_once("Mithi v2, voice "))?.1)) {
             *voices.entry(voice.to_string()).or_insert(0) += 1;
         }
     }

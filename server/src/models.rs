@@ -14,11 +14,11 @@ use sha2::{Digest, Sha256};
 use crate::engine::Engine;
 use crate::error::{AppError, Result};
 
-struct File {
-    name: &'static str,
-    from: &'static str,
-    sha256: &'static str,
-    bytes: u64,
+pub struct File<'a> {
+    pub name: &'a str,
+    pub from: &'a str,
+    pub sha256: &'a str,
+    pub bytes: u64,
 }
 
 pub struct About {
@@ -26,7 +26,7 @@ pub struct About {
     pub name: &'static str,
     does: &'static str,
     licence: &'static str,
-    files: &'static [File],
+    files: &'static [File<'static>],
 }
 
 pub const PERSON: &About = &About {
@@ -107,6 +107,11 @@ const ALL: [&About; 5] = [PERSON, DEPTH, VOICE, MUSIC, FILL];
 /// Each model downloads once, however often the button is pressed.
 static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+/// Whether a file is there with all its bytes.
+pub fn whole(path: &std::path::Path, bytes: u64) -> bool {
+    path.metadata().is_ok_and(|m| m.len() == bytes)
+}
+
 impl About {
     fn bytes(&self) -> u64 {
         self.files.iter().map(|f| f.bytes).sum()
@@ -119,7 +124,7 @@ impl Engine {
     }
 
     pub fn has_model(&self, about: &About) -> bool {
-        about.files.iter().all(|f| self.model_path(f.name).metadata().is_ok_and(|m| m.len() == f.bytes))
+        about.files.iter().all(|f| whole(&self.model_path(f.name), f.bytes))
     }
 
     pub fn models(&self) -> Value {
@@ -152,20 +157,31 @@ impl Engine {
         let working = self.working(format!("Downloading {}", about.name), false);
         for file in about.files {
             let path = self.model_path(file.name);
-            let half = path.with_extension("half");
-            let result = self.fetch(file, &half, |bytes| {
+            self.save_file(file, &path, |bytes| {
                 done += bytes;
                 working.at(done as f64 / about.bytes() as f64);
-            }).await;
-            if let Err(e) = result.and_then(|()| Ok(std::fs::rename(&half, &path)?)) {
-                let _ = std::fs::remove_file(&half);
-                return Err(e);
-            }
+            }).await?;
         }
         Ok(self.models())
     }
 
-    async fn fetch(&self, file: &File, to: &std::path::Path, mut got: impl FnMut(u64)) -> Result<()> {
+    /// Download a file to its place. It is only there when it is whole and the one that was tested.
+    pub async fn save_file(&self, file: &File<'_>, path: &std::path::Path, got: impl FnMut(u64)) -> Result<()> {
+        if let Some(folder) = path.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        let mut half = path.as_os_str().to_owned();
+        half.push(".half");
+        let half = PathBuf::from(half);
+        let result = self.fetch(file, &half, got).await;
+        if let Err(e) = result.and_then(|()| Ok(std::fs::rename(&half, path)?)) {
+            let _ = std::fs::remove_file(&half);
+            return Err(e);
+        }
+        Ok(())
+    }
+
+    async fn fetch(&self, file: &File<'_>, to: &std::path::Path, mut got: impl FnMut(u64)) -> Result<()> {
         use tokio::io::AsyncWriteExt;
         let offline = |e: reqwest::Error| AppError::new(axum::http::StatusCode::BAD_GATEWAY, "offline", format!("The model could not be downloaded: {}. Check the internet connection, then try again.", e.without_url()));
         let client = reqwest::Client::builder().connect_timeout(std::time::Duration::from_secs(20)).read_timeout(std::time::Duration::from_secs(60)).build().map_err(offline)?;

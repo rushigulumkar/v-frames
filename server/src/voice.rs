@@ -61,15 +61,17 @@ const MAX_CHARS: usize = 5000;
 static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 const TIME_LIMIT: Duration = Duration::from_secs(600);
 
-pub fn list() -> Value {
-    let voices: Vec<Value> = VOICES
+pub fn list(indian: bool) -> Value {
+    let ready = programs::find("pocket-tts").is_some();
+    let mut voices: Vec<Value> = VOICES
         .iter()
         .map(|(id, language, from)| {
             let credit = if let Rights::Credit(line) = from { Some(line) } else { None };
-            json!({"id": id, "name": name(id), "language": language, "credit": credit})
+            json!({"id": id, "name": name(id), "language": language, "credit": credit, "ready": ready})
         })
         .collect();
-    json!({"ready": programs::find("pocket-tts").is_some(), "tool": "Pocket TTS", "voices": voices})
+    voices.extend(crate::indian::list(indian));
+    json!({"ready": ready, "indian": indian, "tool": "Pocket TTS", "voices": voices})
 }
 
 /// `bill_boerst` is shown as `Bill Boerst`.

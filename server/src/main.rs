@@ -17,6 +17,7 @@ mod files;
 mod follow;
 mod footage;
 mod hardware;
+mod indian;
 mod inside;
 mod joins;
 mod lens;
@@ -196,8 +197,10 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/items/{item}/shots", get(shots))
         .route("/api/items/{item}/lens", get(|State(app): App, Path(item): Path<u64>| async move { app.engine.lens(item).await.map(Json) }))
         // voice, sounds, words and captions
-        .route("/api/voices", get(|| async { Json(voice::list()) }))
+        .route("/api/voices", get(|State(app): App| async move { Json(voice::list(app.engine.has_indian_voices())) }))
         .route("/api/voices/speak", post(speak))
+        .route("/api/voices/indian", post(|State(app): App| async move { app.engine.get_indian_voices().await.map(|()| Json(voice::list(true))) }))
+        .route("/api/items/{item}/voiceover", get(voiceover_file))
         .route("/api/sounds", get(|State(app): App| async move { Json(maker::describe(&app.engine)) }))
         .route("/api/sounds/make", post(make_sound))
         .route("/api/transcript", get(transcript).post(transcribe))
@@ -729,6 +732,11 @@ async fn exported(State(app): App, Path(job): Path<u64>, request: Request) -> Re
 
 async fn exported_named(State(app): App, Path(name): Path<String>, request: Request) -> Result<Response> {
     serve(app.engine.exported_file_named(&name)?, request).await
+}
+
+/// A voiceover as a file, for the person to keep or use somewhere else.
+async fn voiceover_file(State(app): App, Path(item): Path<u64>, request: Request) -> Result<Response> {
+    serve(app.engine.voiceover_file(item)?, request).await
 }
 
 async fn serve(path: PathBuf, request: Request) -> Result<Response> {

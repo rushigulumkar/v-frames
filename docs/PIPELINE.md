@@ -91,12 +91,14 @@ A video whose picture can't be shown is refused, and the message says what to ch
 | `GET /api/items/{item}/waveform` | – | One byte for each 1/20 second, 0 to 255 |
 | `POST /api/notes/source` | `{item, source: {origin, licence, madeWithAi}}` | The notes. The check in stage 7 asks for this |
 
-**Voice** is made here too, by Pocket TTS, a separate program on this computer:
+**Voice** is made here too: English and a few European languages by Pocket TTS, and Hindi, Marathi and Hinglish by Mithi v2. Both are separate programs on this computer:
 
 | Address | In | Out |
 | --- | --- | --- |
-| `GET /api/voices` | – | `{ready, tool, voices: [{id, name, language, credit}]}`. All of them may be used for business; `credit` is the line to give, or null |
+| `GET /api/voices` | – | `{ready, indian, tool, voices: [{id, name, language, credit, ready}]}`; `indian` says whether the Hindi, Marathi and Hinglish voices are here. All of them may be used for business; `credit` is the line to give, or null |
 | `POST /api/voices/speak` | `{text, voice, place?}`; up to 5000 characters | `{item, name, kind}`: a new WAV among the voiceovers |
+| `POST /api/voices/indian` | – | Downloads the Indian voices, then the same list as above |
+| `GET /api/items/{item}/voiceover` | – | The WAV file of a voiceover made or added here |
 
 **Music and sounds from words** are made by audio.cpp, another separate program, with one model for music and one for effects and ambience. v-frames takes the silence off the ends, brings the sound to a normal level and notes the model and its licence. The models fill most of a graphics card, so one sound is made at a time and an export and a sound never run together: the second one is refused with `busy`. The program is stopped before an export and after two quiet minutes.
 

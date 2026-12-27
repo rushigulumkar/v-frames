@@ -348,6 +348,13 @@ impl Engine {
         tokio::task::spawn_blocking(move || crate::inside::read(&path)?.picture?.uneven()).await.map_err(AppError::internal)
     }
 
+    /// Where a voiceover lies on the disk. Other materials are not handed out this way.
+    pub fn voiceover_file(&self, item: u64) -> Result<PathBuf> {
+        let path = self.file_of(item)?;
+        let ours = self.folders.media.join(Kind::Voiceover.folder());
+        if path.starts_with(ours) { Ok(path) } else { Err(AppError::not_found("This is not a voiceover made here")) }
+    }
+
     fn file_of(&self, item: u64) -> Result<PathBuf> {
         use filmcraft_engine::project::{ItemKind, MediaRef};
         let project = self.snapshot().0;
