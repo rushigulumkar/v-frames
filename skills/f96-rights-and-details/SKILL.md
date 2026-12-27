@@ -65,3 +65,4 @@ Each used file has a source and permission noted, credits and AI labels are read
 - [F42 End cards, watermarks and calls to action](../f42-end-cards-and-marks/SKILL.md)
 - [F97 Final end-to-end check](../f97-final-check/SKILL.md)
 - [H23 Safety and privacy](../h23-safety-and-privacy/SKILL.md)
+- [Voiceover from a script](../voiceover/SKILL.md)

@@ -27,7 +27,7 @@ Afterwards the viewer can repeat the idea in one sentence.
 
 1. Write the words first: problem, what it costs, the answer, how it works in 1 to 3 steps, what is better now, one next step.
 2. Read aloud and count: about 2.3 words a second. Send words and scenes with `propose_plan`.
-3. Voice: the person records, or `make_voiceover`. Place it before any picture.
+3. Voice: the person records, or you make it (`voiceover`). Place it before any picture.
 4. Give each sentence one scene. Choose the kind: footage, `diagram-animation`, `whiteboard-drawing`, `isometric-scenes`, or a chart (F35).
 5. Keep one place for the whole film, such as one phone or one house. The next scene grows out of the last one, with a push-in or a match (F47).
 6. The subject fills most of the frame. Few words stand beside it, at most six.
@@ -78,3 +78,4 @@ One sentence, one comparison, one example and one next step, and nothing that se
 - [Presentation as a video](../presentation-video/SKILL.md)
 - [Whiteboard drawing](../whiteboard-drawing/SKILL.md)
 - [Photo to pencil sketch](../photo-to-sketch/SKILL.md)
+- [Voiceover from a script](../voiceover/SKILL.md)

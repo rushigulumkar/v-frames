@@ -168,6 +168,9 @@ impl Tool {
 struct Saved {
     /// Each tool keeps its own memory of the chat, found again by this id.
     sessions: BTreeMap<Tool, String>,
+    /// What v-frames could do when that memory began. A program keeps the tools and rules it was first
+    /// given, so after an update it would go on with the old ones.
+    knew: BTreeMap<Tool, String>,
     tool: Tool,
     messages: Vec<Value>,
     /// An answer is being written. Still true when v-frames starts again: it was cut off.
@@ -425,7 +428,14 @@ impl Agent {
             chat.saved.tool = tool;
             chat.saved.working = true;
             chat.saved.last = Used::default();
-            (chat.saved.sessions.get(&tool).cloned(), earlier(&chat.saved.messages))
+            let current = chat.saved.knew.get(&tool).is_some_and(|k| k == abilities());
+            let session = chat.saved.sessions.get(&tool).filter(|_| current || tool.is_service()).cloned();
+            let updated = session.is_none() && chat.saved.sessions.contains_key(&tool);
+            let mut earlier = earlier(&chat.saved.messages);
+            if updated {
+                earlier.push_str(UPDATED);
+            }
+            (session, earlier)
         };
         if let Err(e) = self.engine.keep_open_version(text.clone()).await {
             eprintln!("An earlier version could not be kept: {}", e.message);
@@ -645,7 +655,13 @@ impl<'a> Turn<'a> {
         let (agent, project) = (self.agent, self.job.project.as_str());
         match step {
             Step::Session(id) => {
-                agent.chat().saved.sessions.insert(self.job.tool, id);
+                {
+                    let saved = &mut agent.chat().saved;
+                    // an answer that goes on in an old memory says its id again
+                    if saved.sessions.insert(self.job.tool, id.clone()).as_ref() != Some(&id) {
+                        saved.knew.insert(self.job.tool, abilities().into());
+                    }
+                }
                 agent.save(project);
             }
             Step::Typing(text) => agent.engine.announce(json!({"type": "chat", "working": true, "typing": text})),
@@ -709,6 +725,19 @@ fn earlier(messages: &[Value]) -> String {
 
 fn service_only(tool: Tool) -> Result<()> {
     if tool.is_service() { Ok(()) } else { Err(AppError::bad(format!("{} has no settings here: sign in to it in a terminal", tool.name()))) }
+}
+
+/// Told to an AI that starts again after an update.
+const UPDATED: &str = "\n\nv-frames was updated since then. Your tools, voices and skills may do more now than was said above, also where it says that something isn't possible: look at your tools before you say so again.";
+
+/// A fingerprint of the rules and tools an AI gets.
+fn abilities() -> &'static str {
+    static NOW: LazyLock<String> = LazyLock::new(|| {
+        use sha2::{Digest, Sha256};
+        let all = format!("{}{}", rules(), json!(mcp::list()));
+        Sha256::digest(all.as_bytes()).iter().take(8).map(|b| format!("{b:02x}")).collect()
+    });
+    &NOW
 }
 
 /// The working rules with the skills `god` and `basics`. The same text for every message.

@@ -25,7 +25,7 @@ Good work with few mistakes, that the person can follow and take back.
 - A later command can use what an earlier one made: `"$1/clips/0"`.
 - Prefer a recipe. If none fits, use `find_commands` (H09).
 - An added effect must be applied with `effects.apply` before its values can be set. Every picture clip already has `motion` and `opacity`, every sound clip has `volume`.
-- Speech becomes text with `speech_to_text`, a script becomes a voice with `make_voiceover`.
+- Speech becomes text with `speech_to_text`, a script becomes a voice with `make_voiceover`, also in Hindi, Hinglish and Marathi (`voiceover`).
 - Some things are only for people: adding or deleting materials, exporting, presets, downloads. Ask for them.
 
 ## Time

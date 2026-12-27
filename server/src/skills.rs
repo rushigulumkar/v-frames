@@ -133,7 +133,7 @@ mod tests {
                 assert!(text(&format!("{letter}{n:02}")).is_ok(), "{letter}{n:02}");
             }
         }
-        assert_eq!(all().count(), 155);
+        assert_eq!(all().count(), 156);
         assert!(text("basics").unwrap().contains("propose_plan"));
         assert!(text("nonsense").is_err());
         assert!(text("f3").is_err());
@@ -281,6 +281,10 @@ mod tests {
             ("it wobbles because I was walking", "f09-stabilise"),
             ("I speak hindi, add subtitles", "f36-captions"),
             ("make it look like a movie", "f65-colour-harmony"),
+            ("use charvi for voiceover and use hinglish", "voiceover"),
+            ("voiceover computer voice Hindi charvi", "voiceover"),
+            ("read my script in a marathi voice", "voiceover"),
+            ("I need a narration for this script", "voiceover"),
             ("I need a square version too", "f88-size-and-frame-rate"),
         ] {
             let found = find(job);

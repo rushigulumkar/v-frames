@@ -82,7 +82,7 @@ If two skills disagree, this order decides: what the person says now, the brief,
 ### 2. Material
 
 - Always: H01 study every file you may use, H03 save what you learn.
-- Speech: `speech_to_text`, then read all of it. A script without a voice: offer `make_voiceover`.
+- Speech: `speech_to_text`, then read all of it. A script without a voice: `voiceover`.
 - Something is missing: F17, and `free-media` before any search for stock. The person added references, or wants ideas: `references`. A logo or cut-out picture: F16. Several cameras or a separate recorder: F95. Heavy files that stutter: F19.
 - Faults to know before planning: sound that drifts F89, choppy movement F05, flat grey or HDR pictures F60, a bent wide lens F02, a planned focus pull F04, light that can't be saved F53.
 - **Gate:** you can say what every file holds and what it is worth, speech is text, and gaps are named.

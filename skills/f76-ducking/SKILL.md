@@ -67,3 +67,4 @@ Speech stands clearly above the music everywhere, changes are smooth, and the re
 - [F77 Equaliser for voice](../f77-voice-eq/SKILL.md)
 - [F78 Compression and limiting](../f78-compression-and-limiting/SKILL.md)
 - [F82 Loudness, peaks and mono safety](../f82-loudness/SKILL.md)
+- [Voiceover from a script](../voiceover/SKILL.md)
