@@ -70,6 +70,7 @@ pub fn register() {
         export::register_cqp_probe(export::Format::H264, filmcraft_platform::nvenc::available);
         export::register_cqp_probe(export::Format::Hevc, filmcraft_platform::nvenc::hevc_available);
     }
+    export::room::register_free_memory(filmcraft_platform::memory::available_physical_memory);
     export::register_frame_renderer(|| Some(Box::new(Renderer(filmcraft_gpu::ExportRenderer::new()?))));
 }
 
@@ -201,6 +202,40 @@ mod tests {
         assert!(threads_for(1080, 1920, 4 << 30) > 16);
         assert_eq!(threads_for(2160, 3840, 4 << 30), 6);
         assert_eq!(threads_for(2160, 3840, 1 << 30), 2);
+    }
+
+    #[test]
+    fn an_export_draws_fewer_frames_at_once_when_memory_gets_short() {
+        use export::room::at_once;
+        let four_k = |gb: u64| at_once(8, 3840, 2160, Some(gb << 30));
+        assert_eq!((four_k(8), four_k(4), four_k(3), four_k(2), four_k(0)), (8, 5, 2, 1, 1));
+        assert_eq!(at_once(16, 1920, 1080, Some(4 << 30)), 16);
+        // Windows and Mac don't tell
+        assert_eq!(at_once(8, 3840, 2160, None), 8);
+    }
+
+    #[test]
+    fn an_export_that_runs_short_goes_on_with_one_frame_at_a_time_and_misses_none() {
+        use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+        let (drawing, most, done) = (AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0));
+        let draw = |frame: i64| {
+            let now = drawing.fetch_add(1, SeqCst) + 1;
+            // the first of each task began while there was room
+            if done.load(SeqCst) >= 8 {
+                most.fetch_max(now, SeqCst);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            drawing.fetch_sub(1, SeqCst);
+            done.fetch_add(1, SeqCst);
+            frame
+        };
+        let frames = export::room::draw_all(100, 140, 4, || done.load(SeqCst) >= 4, draw);
+        assert_eq!(frames, (100..140).collect::<Vec<i64>>());
+        assert_eq!(most.load(SeqCst), 1);
+        // short from the start, and with room all the time
+        for short in [true, false] {
+            assert_eq!(export::room::draw_all(0, 9, 4, || short, |frame| frame), (0..9).collect::<Vec<i64>>());
+        }
     }
 
     #[test]

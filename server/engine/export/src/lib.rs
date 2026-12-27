@@ -27,6 +27,7 @@ mod pcm;
 mod pipeline;
 pub mod presets;
 mod raster;
+pub mod room;
 pub mod settings;
 pub mod still;
 pub use audio_out::LoudnessReport;
