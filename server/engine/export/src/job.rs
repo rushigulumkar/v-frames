@@ -61,13 +61,12 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use filmcraft_isobmff::{Brand, Mp4Writer, PcmConfig, SampleEntry, TrackConfig, WriteSample, WriterOptions};
 use filmcraft_project::{ItemId, Project};
 use filmcraft_render::SourceProvider;
 use filmcraft_time::FrameRate;
-use rayon::prelude::*;
 
 use crate::audio_out::AudioOut;
 use crate::mkv_out::{EncodedAudio, MkvMux};
@@ -142,18 +141,11 @@ fn render_batch(
         }
         frame
     };
-    // One task per renderer, each taking the next frame as soon as it is free: the card gets no
-    // pause until the whole batch is drawn. No more tasks than renderers, because a frame's nested
-    // work may steal another task (see `Pipeline::render_batch_limit`).
-    let tasks = usize::try_from(pipe.render_batch_limit(end - f)).unwrap_or(1);
-    let next = AtomicI64::new(f);
-    let mut frames: Vec<(i64, Frame)> = (0..tasks)
-        .into_par_iter()
-        .with_max_len(1)
-        .flat_map_iter(|_| std::iter::from_fn(|| Some(next.fetch_add(1, Ordering::Relaxed)).filter(|fi| *fi < end).map(|fi| (fi, draw(fi)))))
-        .collect();
-    frames.sort_unstable_by_key(|(fi, _)| *fi);
-    (!pending.load(Ordering::Relaxed)).then(|| frames.into_iter().map(|(_, frame)| frame).collect())
+    // No more tasks than renderers, because a frame's nested work may steal another task (see
+    // `Pipeline::render_batch_limit`), and no more than fit the memory.
+    let limit = usize::try_from(pipe.render_batch_limit(end - f)).unwrap_or(1);
+    let frames = crate::room::draw_batch(f, end, limit, (pipe.w, pipe.h), draw);
+    (!pending.load(Ordering::Relaxed)).then_some(frames)
 }
 
 /// What encoding a batch came to.
